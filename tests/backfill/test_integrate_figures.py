@@ -12,10 +12,11 @@ import os
 import sys
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+_ROOT = os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, _ROOT)
 
-import integrate_figures  # noqa: E402
+import backfill.integrate_figures as integrate_figures  # noqa: E402
 
 NOTE = """---
 title: Demo

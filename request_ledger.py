@@ -39,7 +39,7 @@ import config  # the one place the model lane is configured
 
 _APPEND_LOCK = threading.Lock()
 
-LEDGER_PATH = os.environ.get("REQUEST_LEDGER_PATH", config.AI_LEDGER_FILE)
+LEDGER_PATH = config.AI_LEDGER_FILE
 
 SCHEMA = "secondbrain-request-ledger/1"
 

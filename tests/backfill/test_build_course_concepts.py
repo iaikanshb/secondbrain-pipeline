@@ -9,12 +9,12 @@ import sys
 import tempfile
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, HERE)
+_ROOT = os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, _ROOT)
 
-import build_course_concepts as drv
-import build_spine
+import backfill.build_course_concepts as drv  # noqa: E402
+import build_spine  # noqa: E402
 
 
 BODY = """> [!abstract]
@@ -39,7 +39,7 @@ Marked (constructed).
 """
 
 
-def _source_area(tmp: str) -> str:
+def _source_area(tmp: str) -> tuple[str, list[str]]:
     src = os.path.join(tmp, "v2-course-TN")
     os.makedirs(os.path.join(src, "stage", "proposals"))
     sources = []
@@ -281,7 +281,7 @@ class WholeNoteRepairRecording(ReviewerFindingTests):
         manifest = json.load(open(os.path.join(
             self.area, "course-manifest.json")))
         mods = drv._modules(self.area)
-        from build_course_v2 import _note_pages, _record_repair
+        from backfill.build_course_v2 import _note_pages, _record_repair
         note_pages = _note_pages(self.area, mods)
         owner = "TN-concept-unit-0-000"
         pages = sorted(note_pages[owner])

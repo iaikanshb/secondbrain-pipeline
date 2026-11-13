@@ -13,10 +13,11 @@ import unittest
 from unittest import mock
 import types
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_ROOT = os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, _ROOT)
 
-import build_course_v2 as drv  # noqa: E402
+import backfill.build_course_v2 as drv  # noqa: E402
 
 SHA = "a" * 64
 PAGE_FULL = f"sha256:{SHA}:p000001"

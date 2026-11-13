@@ -122,7 +122,9 @@ AI_KEY_FILES = (
 
 # HOW: bounded retries, per (key, model) cooldowns, and the 503 breaker.
 AI_COOLDOWN_FILE = os.path.join(PROJECT_ROOT, "key_cooldowns.json")
-AI_LEDGER_FILE = os.path.join(PROJECT_ROOT, "logs", "request_ledger.jsonl")
+AI_LEDGER_FILE = os.environ.get(
+    "REQUEST_LEDGER_PATH",
+    os.path.join(PROJECT_ROOT, "logs", "request_ledger.jsonl"))
 AI_TIMEOUT_S = 90
 AI_ATTEMPT_HEADROOM = 3      # attempts = len(keys) + this
 AI_BREAKER_THRESHOLD = 4     # consecutive 503s before a tag counts as down

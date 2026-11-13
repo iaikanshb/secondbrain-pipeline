@@ -15,7 +15,7 @@ from unittest.mock import Mock, patch
 
 _SPEC = importlib.util.spec_from_file_location(
     "vault_ownership",
-    Path(__file__).resolve().parent / "vault_ownership.py")
+    Path(__file__).resolve().parent.parent / "vault_ownership.py")
 assert _SPEC is not None and _SPEC.loader is not None
 vo = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(vo)

@@ -20,10 +20,15 @@ never written by anything. The legacy backfill pipeline was removed
   dependencies without asking.
 - Secrets in `.env` (auto-loaded by `config.py`) and the Gemini key file
   (path from `.env`); never commit, never print values.
-- Offline test suites (root + `backfill/`, `PYTHONPATH=. .venv/bin/python
-  -m unittest discover -s . -p "test_*.py" -t .`): provider-touching
-  code is injected/mocked; the suite needs no keys. Run the related
-  modules for any change you make.
+- Offline test suite (`tests/`):
+  `REQUEST_LEDGER_PATH=$(mktemp) PYTHONPATH=. .venv/bin/python -m unittest
+  discover -s tests -t tests`. Provider-touching code is injected/mocked, so
+  it needs no keys. The ledger override matters: the suite records real
+  attempts, and against the shared `logs/request_ledger.jsonl` a couple of
+  runs inside one hour hit the failed-attempt ceiling and the later run fails
+  closed. The slow backfill driver tests live in `tests/backfill/` and are run
+  explicitly, not by that command. Run the related modules for any change you
+  make.
 
 ## Architecture conventions
 
