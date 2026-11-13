@@ -245,10 +245,12 @@ def load_usage_record(usage_dir, provider, now=None, codex_profile=None):
             return None, "limit entry without label"
         if "week" in label.lower():
             pct = lim.get("percent")
-            valid = (not isinstance(pct, bool) and isinstance(pct, (int, float))
-                     and math.isfinite(pct) and 0 <= pct <= 1)
+            percent: float | None = None
+            if (isinstance(pct, (int, float)) and not isinstance(pct, bool)
+                    and math.isfinite(pct) and 0 <= pct <= 1):
+                percent = float(pct)
             windows.append({"label": label, "class": "weekly",
-                            "percent": float(pct) if valid else None,
+                            "percent": percent,
                             "resetsAt": lim.get("resetsAt"),
                             "informational_only": True})
             continue
@@ -262,7 +264,8 @@ def load_usage_record(usage_dir, provider, now=None, codex_profile=None):
         resets = lim.get("resetsAt")
         if not isinstance(resets, str):
             return None, f"missing resetsAt for {label!r} (fail closed)"
-        inactive = provider == "zai" and label == "Session (5h)" and pct == 0 and resets == ""
+        inactive = (provider == "zai" and pct == 0 and resets == ""
+                    and _window_label_key(label) == _window_label_key("Session (5h)"))
         if not inactive:
             try:
                 rts = parse_ts(resets)
@@ -300,6 +303,18 @@ def load_usage_record(usage_dir, provider, now=None, codex_profile=None):
 
 def scheduling_windows(windows):
     return [w for w in windows if w["class"] != "weekly"]
+
+
+def _window_label_key(label):
+    """Canonical identity for the window-disappeared check.
+
+    The Z.ai widget has renamed the same window between "Session (5h)"
+    and "Session (5-hour)"; a rename must not read as a disappeared
+    window (permanent fail-closed).  Hour synonyms collapse to "h".
+    """
+    key = str(label).strip().lower()
+    key = re.sub(r"\s*hours?\b|\s*hrs?\b", "h", key)
+    return re.sub(r"[^a-z0-9]", "", key)
 
 
 def reservations_fit(provider, used, count):
@@ -1727,8 +1742,10 @@ class Supervisor:
         for provider in providers:
             detail = q["providers"][provider]
             labels = {w["label"] for w in scheduling_windows(detail.get("windows", []))}
+            label_keys = {_window_label_key(w) for w in labels}
             previous = {label for label in previous_labels.get(provider, [])
                         if "week" not in label.lower()}
+            previous_keys = {_window_label_key(label) for label in previous}
             go_monthly_transition = (
                 provider == "codex" and codex_profile == "go_monthly" and
                 labels == {"720h window"} and
@@ -1736,7 +1753,8 @@ class Supervisor:
                     w.get("label") == "720h window" and
                     w.get("class") == "monthly"
                     for w in detail["windows"]))
-            if previous and not previous <= labels and not go_monthly_transition:
+            if (previous and not previous_keys <= label_keys
+                    and not go_monthly_transition):
                 q["wait_for"].add(provider)
                 q["reasons"].append(provider + ": previously reported window disappeared")
             elif labels:

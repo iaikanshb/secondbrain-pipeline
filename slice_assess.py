@@ -70,6 +70,13 @@ TASK, for THIS page only:
    NOT make the verdict INCOMPLETE. Judge only what THIS page contains.
    Judge the verdict on THIS page alone: a claim about another page is
    neither an omission nor a contradiction here.
+7. TEXTBOOK-PASSAGE EXEMPTION: a claim the note attributes to a cited
+   textbook passage -- written in the pattern "(<Book>.pdf p.N)" -- is NOT
+   judged against the page image and must NOT fail this page's verdict;
+   judge such a claim only for being attributed to a real indexed book of
+   the course.  A worked example marked "(constructed)" on its first line
+   is judged for internal correctness only.  Every OTHER claim stays
+   judged exactly as strictly as above against this page image.
 
 Answer with JSON only, in exactly this shape:
 {"page_items": ["..."], "claims": [{"id": "C1", "claim": "...",

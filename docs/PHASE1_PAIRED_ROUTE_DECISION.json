@@ -1,0 +1,54 @@
+{
+ "schema": "secondbrain.phase1.paired-route-decision/1",
+ "status": "STAGED_NOT_ADOPTED",
+ "date": "2026-10-25",
+ "recorded_by": "agent, verbatim from the primary's judgment message (paired-comparison review of the phase1_review_bundle judgment pack)",
+ "subject": "Route choice for figure-class pages after the 8-page paired comparison (cached OCR 'Route A' vs paired visual request 'Route B')",
+ "evidence": {
+  "bundle": "~/.local/state/secondbrain-development/phase1_review_bundle/ (bundle.json + raw responses phase1_paired_v2_raw_1..3.json)",
+  "zips": "~/Downloads/phase1_review_bundle.zip, ~/Downloads/phase1_judgment_pack.zip",
+  "requests": "3 logical gemini_client._post calls (one per pair), ledger 4639 -> 4645 (+6 lines), all ID/order checks ok",
+  "note": "The bundle and zips are point-in-time records made BEFORE the L3 p12 expectation correction; they preserve the text the primary judged against"
+ },
+ "per_page_verdicts": [
+  {"page": "CMM_L5.pdf p11", "choice": "B", "note": "B has the axes, the '09' quirk, the three curves and the Control Zone. A has labels only. B says the Active curve peaks near 10.5 lbs, but it's about 10."},
+  {"page": "CMM_L5.pdf p22", "choice": "B (with a defect)", "note": "B covers all four expectations, but it says six circles (3 recruited, 3 not). The slide has seven (3 and 4). A has no circles and no 'Size Principle' box."},
+  {"page": "CMM_L5.pdf p5", "choice": "B", "note": "A is cut off at 'Muscul', so it has no brain/nerve labels and no muscle names. B gets both figures and the legend but not the title or every named muscle."},
+  {"page": "CMM_L5.pdf p7", "choice": "B", "note": "B has all three figures and both arrow directions. It adds claims the slide doesn't make (afferent/efferent, the skeleton 'protects' the CNS). A is cut off before the arrows."},
+  {"page": "CMM_L5.pdf p21", "choice": "B", "note": "A is cut off at 'M'. B has the anatomy and the purple/red motor-unit pairing, and the slide agrees."},
+  {"page": "CMM_L3.pdf p11", "choice": "B", "note": "A is the title plus dashes. B misses the headset glasses with eye cameras."},
+  {"page": "CMM_L3.pdf p12", "choice": "B", "note": "A is title only. B correctly shows a stimulus face on the left monitor and tracking software on the right. The expectation said the left monitor shows the participant's face, which is wrong, and that line has been fixed in the ledger. B also says the control monitor shows 'the participant's face'; it actually shows a screen preview and eye close-ups."},
+  {"page": "CMM_L2.pdf p21", "choice": "BOTH-OK", "note": "Both have the heading. A's transcript also contains captioning chatter ('The image contains the text...') that must be stripped."}
+ ],
+ "policy_choice": "3 — visual-first for these page classes, with exact text kept from OCR or native text. That means figure, photo, diagram and graph slides, and sparse-text slides with figures. B won 7 of 8 pages and tied the eighth. A can't capture figure relationships at all, and its three label-heavy pages are cut off mid-word.",
+ "conditions": [
+  "Scope: figure-class pages only. None of the 8 pages were equation-heavy (EML ridge/LASSO); the pages were picked because they're hard. OCR-first stays for text-dense and equation pages until they are tested separately.",
+  "Keep OCR or native text for exact labels, numbers and symbols. B skipped many individual muscle names and omitted some titles. Use the visual response for structure and relationships, and OCR for strings.",
+  "Authoring guard: require explicit counts of repeated items, since the circle miscount is a counting failure.",
+  "Authoring guard: mark plot readings as approximate.",
+  "Authoring guard: separate what the slide says from what the model explains. B's added claims on p7 and p21 (ventral horn) would otherwise end up in notes as if they were on the slide.",
+  "Route A's truncation was unresolved at judgment time (text ends mid-word on p5, p7, p11 and p21). Agent check 2026-10-25: the transcripts cache stores NO fuller transcript for any of the 8 judged pages — the 'raw' field is empty on all 8 (it is populated on 11 other pages across the same three caches), so the mid-word cutoffs are everything Route A holds. The decision stands; still verify nothing else regressed before deleting any OCR code.",
+  "The decision is staged, not adopted. Per the H1/H2 constraints, no route becomes the default until a whole course passes, and Gemini assessments stay advisory. This choice only authorizes visual analysis for figure-class pages in the staged slice."
+ ],
+ "ledger_correction": {
+  "file": "docs/PHASE1_SLICE_EXPECTATIONS.json",
+  "entry": "CMM-L3-p12-eye-tracker-monitors",
+  "change": "must_contain now reads 'the left one shows a face stimulus' (was 'the participant's face'); a 'correction' field records the primary's full clarification (left monitor = face stimulus; control monitor = screen preview and eye close-ups). Applied 2026-10-25, JSON re-validated, p5 double entry preserved."
+ },
+ "staged_execution": {
+  "executed": "2026-10-25",
+  "script": "backfill/figure_visual_stage.py (offline tests backfill/test_figure_visual_stage.py, 10/10 pass; independent pre-run subagent review verdict SAFE TO RUN, rerun-safety and mismatch-stop fixes applied before execution)",
+  "scope": "figure-class pages of the adopted CMM_L3+CMM_L4 slice: classifier (native text <= 130 chars AND image area >= 25%) UNION primary-typed figure expectations",
+  "counts": {"figure_class_pages": 12, "reused_existing": 2, "requested_new": 10, "pairs": 5},
+  "results": "all 5 pairs OK, page IDs verified once-each-in-order, 33-74s per pair; ledger 4645 -> 4655 (+10 lines, exactly 2 per request, no key rotation)",
+  "records": "~/.local/state/secondbrain-development/figure_stage_v1/{figure_stage_records.json, manifest.json, raw_pair_1..5.json}",
+  "guards_in_output": "not_on_slide field present in 10/10 new responses; count-breakdown and approx. guards are prompt-level (content-dependent in output)",
+  "borderline_excluded_pages": ["CMM_L3.pdf p8", "CMM_L4.pdf p15", "CMM_L4.pdf p19"],
+  "status_unchanged": "STAGED_NOT_ADOPTED; the whole-course gate still precedes any default-route change"
+ },
+ "not_adopted_reminders": [
+  "No default-route change, no promotion, no production author dispatch.",
+  "Phase 1 gate still requires explicit reconciliation against H1/H2.",
+  "This record is uncommitted working-tree state; the primary owns committing it."
+ ]
+}

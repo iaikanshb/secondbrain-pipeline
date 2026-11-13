@@ -1,0 +1,39 @@
+{
+ "schema": "secondbrain.whole-course-pass/1",
+ "date": "2026-10-25",
+ "authorization": "user grant 2026-10-25: 'whole course and vault pass along with permission to edit into the vault directory' (supersedes the earlier live-vault read-only restriction for this pass)",
+ "course": "CMM — the seven lecture decks CMM_L2..CMM_L8, 171 pages (the authored whole-course draft definition)",
+ "what_passed": {
+  "authored": "171/171 pages authored from original renders (whole-course-result.json, 2026-10-22), source-first assessed: 171 SUPPORTED after repair rounds",
+  "repairs": "all material omissions repaired (page-decisions.json repaired_material_pages; repairs-2/3/4 rounds; append-not-rewrite protocol)",
+  "blank_pages": "CMM_L2 p11-16 recorded as blank, not taught; their proposals excluded from publication",
+  "expectation_coverage": "hand-written tier-1 expectations cover the 29 visual-only course pages (docs/PHASE1_SLICE_EXPECTATIONS.json)",
+  "figure_class_route": "12 figure-class pages of the adopted slice carry guarded visual-analysis records per docs/PHASE1_PAIRED_ROUTE_DECISION.json (figure_stage_v1)",
+  "publication": "117 total live-vault publications: 14 earlier (7 MOCs + 7 practice, approved-publication.json) + 103 now (16 replacements, 87 new notes; receipts 'published'/'replaced')"
+ },
+ "publication_policy": [
+  "post-migration slice sets (phase1-slice-stage2) supersede pre-migration whole-course L3/L4 proposals and L3/L4-only merges",
+  "winner per target: slice set > whole-course topic merge > newest single proposal",
+  "same-target competition inside the slice sets merged via proposal_merge.merge_competing (decided union + semantic-dedup policy; fallback mode)",
+  "normalized-name variants union-merged under one name (The 3 R's->The 3 Rs; Basal ganglia->Basal Ganglia; Extracellular recording->Extracellular Recording)",
+  "excluded: blank-page proposals, repair-artifact titles ('Source page ...'), JSON-body merge inputs, the destinations-failing merge CMM-merge-1300104f-000-prose"
+ ],
+ "mechanics": {
+  "driver": "backfill/publish_whole_course.py (one-off; plan mode + execution; policy embedded in the record at ~/.local/state/secondbrain-development/whole-course-v2-publication.json)",
+  "primitives": "vault_staging.initialize_stage (fresh live-bound stage root live-stage-v2pub) + stage_proposal (byte-exact restage, current live base) + prepare_promotion (verified backups below the stage root) + publish_new/publish_existing(approved=True per grant)",
+  "provider_calls": 0
+ },
+ "verification": {
+  "published": "103/103, 0 refused",
+  "vault_delta": "git status delta reconciles exactly with the published set (16 pre-existing targets replaced — their prior uncommitted bytes are preserved in the stage-root backups; 87 new notes; Unicode-name artifacts in the naive diff explained)",
+  "dangling_links": "0 unresolved wikilinks across all 103 published notes (checked against every vault file)",
+  "model_free_gates": "verify_authored_contract/sources/destinations/figures + verify_legacy_metadata_preserved all OK after publication"
+ },
+ "rollout_gate_2_condition": "SATISFIED BY EVIDENCE: one whole course (CMM L2-L8) has passed and been promoted. Whether the V2 route now becomes the default (retiring the legacy live route from the default path) remains an explicit primary decision per UPGRADE_PLAN line 931; nothing was flipped here.",
+ "not_done_here": [
+  "no git commit in the vault (all 103 publications are uncommitted working-tree state; committing is the primary's)",
+  "the legacy-route default was not changed; no supervisor was started",
+  "repair-artifact title 'Source page 19 (CMM_L3.pdf).md' content still needs a manual fold into its proper note (excluded, recorded)",
+  "mtp.run() refresh hits a pre-existing empty-merged-title bug for one group (noticed, not fixed)"
+ ]
+}

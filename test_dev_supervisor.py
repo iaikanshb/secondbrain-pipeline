@@ -976,6 +976,38 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(sup.tick()["state"], "CHECKPOINTING")
         self.assertEqual(len(tr.sent), 1)
 
+    def test_window_rename_does_not_trip_disappeared_guard(self):
+        """The widget renamed "Session (5h)" to "Session (5-hour)" on
+        25 Oct 2026; a rename of the SAME window must not read as a
+        disappeared window (which wait-forever'd the live daemon)."""
+        sup, tr = self.sup()
+        init_op(sup)
+        st = sup.load()
+        assert st is not None
+        st["known_window_labels"] = {"zai": ["Session (5h)"],
+                                     "codex": ["5h window"]}
+        sup.save(st)
+        z = fresh(ZAI_FIXTURE)
+        z["limits"][0]["label"] = "Session (5-hour)"
+        z["limits"][0]["percent"] = .01
+        write_usage(self.usage_dir, "zai", z)
+        write_usage(self.usage_dir, "codex", fresh(CODEX_FIXTURE))
+        self.assertEqual(sup.tick()["state"], "CHECKPOINTING")
+        self.assertEqual(len(tr.sent), 1)
+
+    def test_inactive_zero_session_survives_rename(self):
+        """The zai inactive-session special case (0%, empty reset) must
+        still be recognized under the renamed label."""
+        sup, tr = self.sup()
+        init_op(sup)
+        z = fresh(ZAI_FIXTURE)
+        z["limits"][0]["label"] = "Session (5-hour)"
+        z["limits"][0]["percent"] = 0
+        z["limits"][0]["resetsAt"] = ""
+        write_usage(self.usage_dir, "zai", z)
+        write_usage(self.usage_dir, "codex", fresh(CODEX_FIXTURE))
+        self.assertEqual(sup.tick()["state"], "CHECKPOINTING")
+
     def test_healthy_provider_does_not_need_reset(self):
         sup, tr = self.sup(); init_op(sup)
         c = fresh(CODEX_FIXTURE); c["limits"][0]["percent"] = .94

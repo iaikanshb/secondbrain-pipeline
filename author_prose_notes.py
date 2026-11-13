@@ -37,8 +37,10 @@ VAULT = os.path.join(AREA, "vault")
 MODEL = os.environ.get("PROSE_MODEL", "gemini-flash-latest")
 
 PROSE_PROMPT = """You are AUTHORING one teaching note from a verified analysis of a
-lecture page.  The analysis below is the source of truth: it was read off the
-ORIGINAL page.  Do NOT invent anything that is not in it.
+lecture page.  The analysis below is the source of truth for WHAT THE PAGE
+CONTAINS: it was read off the ORIGINAL page.  Do not attribute anything to
+the page that the analysis does not record -- but the note must TEACH, not
+describe the page.
 
 ANALYSIS OF THE PAGE(S):
 {analysis}
@@ -50,28 +52,69 @@ with these headings:
 One sentence: the single question this note answers.
 
 ## Explanation
-Plain prose that teaches (120-260 words).  Introduce every definition and
-symbol exactly where it is needed, never as a glossary.  State the mechanism,
-the assumptions it rests on and how the result follows.
+Plain prose that TEACHES (150-320 words).  It must answer WHY the result
+happens, not just what is shown: state the mechanism, the assumptions it
+rests on, and how the result follows from them.  Introduce every definition
+and symbol exactly where it is needed, never as a glossary.  When a TEXTBOOK
+PASSAGES block is supplied below, ground the mechanism in those passages and
+attribute every such sentence inline, e.g. "(CMM_Book.pdf p.212)".  If no
+passages are supplied, teach as deeply as the analysis allows and mark every
+teaching claim derived beyond it with "(inferred)".
 
 ## Figures
-For every figure the analysis records: what it shows, its axes with their
-ranges, its curves/objects and every label it carries.  If the analysis
+For every figure the analysis records: what the figure DEMONSTRATES and HOW
+TO READ IT -- what to look at, what a shape, slope, shift or intersection
+means physically.  End each figure with ONE compact caption line of its key
+labels.  Do NOT write an exhaustive label inventory.  If the analysis
 records no figure, write "This page carries no figure."
 
 ## Worked example
-One concrete example with numbers or steps, worked through.
+If the analysis records the page's own worked example, work THAT example
+through concretely.  Otherwise CONSTRUCT a small concrete example that
+exercises the mechanism, and mark its first line with "(constructed)".
 
 ## Where each source item went
 One line per source item of the page (figure, table, formula, example),
 naming the section above it went to and why.
 
 ## Sources
-The source document(s) and page(s) this note was built from, as links.
+The source document(s) and page(s) this note was built from, as links, plus
+EVERY textbook passage used with its page number (e.g. "CMM_Book.pdf p.212").
 
-Rules: no headings beyond those above; no JSON; no meta commentary; use only
-what the analysis records; if the analysis records a figure label, keep the
-label exactly as it is written."""
+Rules: no headings beyond those above; no JSON; no meta commentary; the
+analysis is the truth about the page -- textbook passages extend the
+TEACHING, they never add page content; if the analysis records a figure
+label, keep the label exactly as it is written."""
+
+
+def _textbook_block(course: str, payload: dict[str, Any]) -> str:
+    """The TEXTBOOK PASSAGES block appended after the prompt (may be empty)."""
+    import textbook_index
+    if not textbook_index.has_book_for(course):
+        return ("\nTEXTBOOK PASSAGES\nNone available for this course.  "
+                "Teach as deeply as the analysis allows and mark every "
+                "teaching claim derived beyond it with \"(inferred)\".\n")
+    query = " ".join(str(x) for x in (
+        payload.get("title"), payload.get("topic"),
+        payload.get("central_question")) if x)
+    if not query:
+        return ("\nTEXTBOOK PASSAGES\nNone retrieved for this page.  "
+                "Teach as deeply as the analysis allows and mark every "
+                "teaching claim derived beyond it with \"(inferred)\".\n")
+    passages = textbook_index.search(course, query, top_k=3)
+    if not passages:
+        return ("\nTEXTBOOK PASSAGES\nNone retrieved for this page.  "
+                "Teach as deeply as the analysis allows and mark every "
+                "teaching claim derived beyond it with \"(inferred)\".\n")
+    lines = ["", "TEXTBOOK PASSAGES (ground the mechanism in these; "
+                  "attribute each such sentence inline as "
+                  "\"(book.pdf p.page)\" and list every passage used in "
+                  "Sources with its page number):"]
+    for passage in passages:
+        text = " ".join(str(passage.get("text", "")).split())
+        lines.append(f"[{passage.get('book', 'book.pdf')} "
+                     f"p.{passage.get('page', '?')}] {text}")
+    return "\n".join(lines) + "\n"
 
 
 def _analysis_text(payload: dict[str, Any]) -> str:
@@ -583,12 +626,37 @@ def guarded_author_request(area: str, proposal_id: str, guard: RequestGuard,
 
 
 def author_one(candidate: dict[str, Any]) -> str | None:
-    text = _call(PROSE_PROMPT.format(
-        analysis=_analysis_text(candidate["payload"])))
+    prompt = PROSE_PROMPT.format(
+        analysis=_analysis_text(candidate["payload"]))
+    prompt += _textbook_block(
+        _course_for(candidate["payload"], AREA), candidate["payload"])
+    text = _call(prompt)
     text = (text or "").strip()
     if len(text) < 120:
         return None
     return text
+
+
+def _course_for(payload: dict[str, Any], area: str) -> str:
+    """The note's course: the payload, else the area's course manifest.
+
+    Loud failure when neither records a course: guessing a course
+    misfiles every proposal, so the run stops instead.
+    """
+    course = payload.get("course")
+    if course:
+        return str(course)
+    manifest_path = os.path.join(area, "course-manifest.json")
+    try:
+        with open(manifest_path, encoding="utf-8") as handle:
+            course = json.load(handle).get("course")
+    except (OSError, ValueError):
+        course = None
+    if not course:
+        raise ValueError(
+            f"no course identity: payload has no 'course' and "
+            f"{manifest_path} has no 'course' key -- refusing to guess")
+    return str(course)
 
 
 def run(area: str = AREA, limit: int = 4,
@@ -622,12 +690,13 @@ def run(area: str = AREA, limit: int = 4,
                 done[candidate["id"]] = {"status": "author_failed"}
                 continue
             payload = candidate["payload"]
+            course = _course_for(payload, area)
             proposal_id = candidate["id"] + "-prose"
             if stage:
                 vault.stage_markdown(
                     "note",
                     title=payload.get("title"),
-                    course="CMM",
+                    course=course,
                     tags=["whole-course"],
                     source=payload.get("source_name") or "",
                     created="2026-01-01",

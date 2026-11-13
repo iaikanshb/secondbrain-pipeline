@@ -368,9 +368,10 @@
   {
    "audit_grade": "hand-written by the primary from the ORIGINAL RENDER",
    "id": "CMM-L3-p12-eye-tracker-monitors",
+   "correction": "2026-10-25: corrected by the primary after judging the paired comparison — the LEFT monitor shows a face stimulus (not the participant's face), and the control monitor shows a screen preview and eye close-ups",
    "must_contain": [
     "the title 'Eye-Tracker Session'",
-    "a photograph of the participant at the desk looking at TWO monitors: the left one shows the participant's face, the right one shows the eye-tracking software with the eye images and the gaze overlay"
+    "a photograph of the participant at the desk looking at TWO monitors: the left one shows a face stimulus, the right one shows the eye-tracking software with the eye images and the gaze overlay"
    ],
    "page": "CMM_L3.pdf p12",
    "type": "figure"

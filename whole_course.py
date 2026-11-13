@@ -38,13 +38,66 @@ import slice_author  # noqa: E402
 import slice_route  # noqa: E402
 import vault_staging as vs  # noqa: E402
 
-COURSES: Dict[str, List[str]] = {
-    # the CMM neuro-motor-control course: the seven lecture decks
-    "CMM": ["CMM_L2.pdf", "CMM_L3.pdf", "CMM_L4.pdf", "CMM_L5.pdf",
-            "CMM_L6.pdf", "CMM_L7.pdf", "CMM_L8.pdf"],
-}
-RESOURCES = "/home/iaikansh/Documents/second-brain/02-Resources"
+CATALOG_PATH = os.path.join(HERE, "docs", "COURSES_V2.json")
+RESOURCE_ENV = "SECONDBRAIN_V2_RESOURCES"
+DEFAULT_RESOURCES = "/home/iaikansh/Documents/second-brain/02-Resources"
 AREA = "/home/iaikansh/.local/state/secondbrain-development/whole-course"
+
+_CATALOG_KEYS = {"decks", "textbook", "readings", "practice"}
+
+
+def resources_root() -> str:
+    """The source-PDF directory: env override, else the legacy vault path."""
+    return os.environ.get(RESOURCE_ENV) or DEFAULT_RESOURCES
+
+
+def load_catalog(path: str = CATALOG_PATH) -> dict[str, dict[str, Any]]:
+    """The validated V2 course catalog (loud, called at build time only).
+
+    Importing this module never reads the catalog; the first build call
+    does, and a bad catalog fails the build loudly instead of silently
+    degrading to a guessed course list.
+    """
+    try:
+        with open(path, encoding="utf-8") as handle:
+            catalog = json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"unreadable course catalog {path}: {exc}") from exc
+    if not isinstance(catalog, dict) or not catalog:
+        raise ValueError(f"course catalog {path} must be a non-empty object")
+    for course, spec in sorted(catalog.items()):
+        if not isinstance(spec, dict):
+            raise ValueError(f"catalog entry {course}: not an object")
+        unknown = sorted(set(spec) - _CATALOG_KEYS)
+        if unknown:
+            raise ValueError(f"catalog entry {course}: unknown keys {unknown}")
+        decks = spec.get("decks")
+        if not isinstance(decks, list) or not decks or \
+                not all(isinstance(d, str) and d for d in decks):
+            raise ValueError(f"catalog entry {course}: 'decks' must be a "
+                             "non-empty list of file names")
+        for key in ("readings", "practice"):
+            value = spec.get(key, [])
+            if not isinstance(value, list) or \
+                    not all(isinstance(d, str) and d for d in value):
+                raise ValueError(f"catalog entry {course}: '{key}' must be "
+                                 "a list of file names")
+        textbook = spec.get("textbook")
+        if textbook is not None and not isinstance(textbook, str):
+            raise ValueError(f"catalog entry {course}: 'textbook' must be a "
+                             "file name or null")
+    return catalog
+
+
+def course_decks(course: str,
+                 catalog: dict[str, dict[str, Any]] | None = None
+                 ) -> list[str]:
+    """The lecture decks of one catalogued course (loud on unknown course)."""
+    catalog = catalog if catalog is not None else load_catalog()
+    if course not in catalog:
+        raise ValueError(f"unknown course {course!r}: not in {CATALOG_PATH} "
+                         f"(known: {sorted(catalog)})")
+    return list(catalog[course]["decks"])
 
 
 def _sha256_file(path: str) -> str:
@@ -56,12 +109,21 @@ def _sha256_file(path: str) -> str:
     return digest.hexdigest()
 
 
-def build_manifest(course: str, area: str) -> Dict[str, Any]:
+def build_manifest(course: str, area: str,
+                   catalog_path: str = CATALOG_PATH) -> dict[str, Any]:
     """The course manifest: the trusted identity of every lecture page."""
     import pymupdf
+    catalog = load_catalog(catalog_path)
+    if course not in catalog:
+        raise ValueError(f"unknown course {course!r}: not in {CATALOG_PATH} "
+                         f"(known: {sorted(catalog)})")
+    resources = resources_root()
     sources = []
-    for name in COURSES[course]:
-        path = os.path.join(RESOURCES, name)
+    for name in catalog[course]["decks"]:
+        path = os.path.join(resources, name)
+        if not os.path.exists(path):
+            raise ValueError(f"catalog entry {course}: deck {name!r} missing "
+                             f"in resources root {resources}")
         with pymupdf.open(path) as doc:
             pages = doc.page_count
         sources.append({"file": path, "document_sha256": _sha256_file(path),
@@ -187,7 +249,8 @@ class patch_config:
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--course", default="CMM", choices=sorted(COURSES))
+    parser.add_argument("--course", default="CMM",
+                        choices=sorted(load_catalog()))
     parser.add_argument("--area", default=AREA)
     parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args()

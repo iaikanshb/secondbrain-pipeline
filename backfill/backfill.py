@@ -25,9 +25,11 @@ Normal ingestion is unchanged. Anki changes are outside this command.
 """
 import contextlib
 import datetime
+import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 
@@ -41,6 +43,7 @@ import glm_ocr  # noqa: E402
 import ground_ocr  # noqa: E402
 import moc  # noqa: E402
 import practice  # noqa: E402
+import proposal_merge  # noqa: E402
 import protected_route  # noqa: E402
 import textbook_index  # noqa: E402
 import vault  # noqa: E402
@@ -880,6 +883,13 @@ def main() -> None:
     if "--wipe" in sys.argv:
         wipe()
         return
+    if "--legacy-live" not in sys.argv:
+        raise SystemExit(
+            "Rollout gate 2 passed (docs/WHOLE_COURSE_PASS.json): the V2 staged "
+            "route is the default and the legacy direct-write live ladder has "
+            "left the default path. To opt back in, re-run with '--legacy-live "
+            "--protected-stage <abs-stage-root>' (staged, protected) or "
+            "'--legacy-live' alone (old direct-write route).")
     smoke = "--smoke" in sys.argv
     protected_stage = _protected_stage_root(sys.argv)
 
@@ -891,15 +901,20 @@ def main() -> None:
 
 
 def _protected_stage_root(argv) -> "str | None":
-    """Explicit opt-in protected route: stage documents instead of writing them.
+    """Stage root for the protected route (no longer the default path).
 
-    The legacy live route stays the default.  ``--protected-stage <dir>``
-    requires an ABSOLUTE, already initialized outside-vault stage root; the
-    route never auto-initializes one (that would adopt unknown artifacts).
+    Since rollout gate 2 the legacy direct-write live route requires an
+    explicit ``--legacy-live`` opt-in (docs/ROLLOUT_GATE_2_DECISION.json).
+    ``--protected-stage <dir>`` / ``--legacy-live <dir>`` require an
+    ABSOLUTE, already initialized outside-vault stage root; the route never
+    auto-initializes one (that would adopt unknown artifacts).
     """
-    if "--protected-stage" not in argv:
+    if "--protected-stage" in argv:
+        index = argv.index("--protected-stage")
+    elif "--legacy-live" in argv:
+        index = argv.index("--legacy-live")
+    else:
         return None
-    index = argv.index("--protected-stage")
     if index + 1 >= len(argv):
         raise SystemExit("--protected-stage requires an absolute stage root path")
     root = argv[index + 1]
@@ -1004,6 +1019,230 @@ def _process_doc_protected(pdf_path: str, stage_root: str) -> dict:
     for proposal in proposals:
         print(f"    {proposal['relative_path']} [{proposal['ownership']}]")
     return manifest
+
+
+_FRONT_SOURCE_KEY_RE = re.compile(r"^source:\s*$")
+_FRONT_SOURCE_ITEM_RE = re.compile(r"^\s*-\s+(.+?)\s*$")
+
+
+def _frontmatter_sources(text: str) -> "list[str]":
+    """Parse the `source:` list items from a markdown frontmatter block."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return []
+    end = None
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            end = i
+            break
+    if end is None:
+        return []
+    sources: list[str] = []
+    in_source = False
+    for line in lines[1:end]:
+        if _FRONT_SOURCE_KEY_RE.match(line):
+            in_source = True
+            continue
+        if in_source:
+            item = _FRONT_SOURCE_ITEM_RE.match(line)
+            if item:
+                sources.append(item.group(1))
+            else:
+                in_source = False
+    return sources
+
+
+def _source_doc_from_set(set_name: str) -> str:
+    """Source label from a staged set name: doc-<name>-<seq> -> <name>."""
+    if set_name.startswith("doc-"):
+        rest = set_name[4:]
+        head, sep, tail = rest.rpartition("-")
+        if sep and tail.isdigit():
+            return head
+        return rest
+    return set_name
+
+
+def _read_set_file(set_dir: str, set_name: str, fname: str) -> bytes:
+    """Read one artifact of a staged proposal set; fail loud when missing."""
+    path = os.path.join(set_dir, fname)
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except OSError as exc:
+        raise RuntimeError(
+            f"staged set {set_name} has unreadable {fname}: {exc}") from exc
+
+
+def merge_stage_conflicts(stage_root: str, merge_fn=None) -> dict:
+    """Replace competing staged proposal sets with one merged set (offline).
+
+    Scans <stage_root>/proposals/*/manifest.json and groups sets by
+    manifest.relative_path. Groups of exactly 1 are untouched. Groups of
+    >=2 are merged via proposal_merge.merge_competing against their shared
+    base.md (all sets must agree on manifest.base.sha256, else RuntimeError
+    -- no guessing) and REPLACED: a new set
+    merged-<sanitized stem>-<short hash of sorted ids>/ is written first
+    (base.md copied, proposal.md = merged text, intent.json = first intent
+    with the merged proposal block plus "merged_from", manifest.json =
+    same schema with "supersedes" and "merge_mode"), and only after it is
+    fully written are the original set directories removed. A failure
+    during the merged write removes the partial merged directory and
+    re-raises (originals untouched); a failure while removing an original
+    propagates loudly (merged set plus remaining originals are kept -- no
+    silent loss; the stage is left for operator inspection).
+
+    merge_fn: optional injectable semantic merge callable for
+    proposal_merge (offline default None -> fallback mode; a real model
+    call must go through the existing counted clients).
+
+    Returns {"conflicts_found": n, "merged": [{"target", "supersedes",
+    "mode"} ...], "stage_root": stage_root}. Deterministic; never writes
+    the vault.
+    """
+    if not isinstance(stage_root, str) or not stage_root:
+        raise ValueError("stage_root must be a non-empty string")
+    proposals_dir = os.path.join(stage_root, "proposals")
+    if not os.path.isdir(proposals_dir):
+        raise RuntimeError(f"no proposals directory under {stage_root}")
+
+    try:
+        dir_names = sorted(os.listdir(proposals_dir))
+    except OSError as exc:
+        raise RuntimeError(
+            f"cannot list proposals directory {proposals_dir}: {exc}") \
+            from exc
+    staged_sets: list[dict] = []
+    for name in dir_names:
+        manifest_path = os.path.join(proposals_dir, name, "manifest.json")
+        if not os.path.isfile(manifest_path):
+            continue
+        try:
+            with open(manifest_path, encoding="utf-8") as fh:
+                manifest = json.load(fh)
+        except (OSError, json.JSONDecodeError) as exc:
+            raise RuntimeError(
+                f"unreadable manifest for staged set {name}: {exc}") from exc
+        rel = manifest.get("relative_path")
+        if not isinstance(rel, str) or not rel:
+            raise RuntimeError(
+                f"manifest for staged set {name} has no relative_path")
+        staged_sets.append({"name": name, "manifest": manifest})
+
+    groups: dict[str, list[dict]] = {}
+    for staged in staged_sets:
+        groups.setdefault(staged["manifest"]["relative_path"], []).append(
+            staged)
+
+    merged_records: list[dict] = []
+    conflicts = 0
+    for rel in sorted(groups):
+        group = groups[rel]
+        if len(group) < 2:
+            continue
+        conflicts += 1
+        merged_records.append(
+            _merge_group(proposals_dir, rel, group, merge_fn))
+    return {"conflicts_found": conflicts, "merged": merged_records,
+            "stage_root": stage_root}
+
+
+def _merge_group(proposals_dir: str, rel: str, group: "list[dict]",
+                 merge_fn) -> dict:
+    """Merge one >=2 set group into a single merged staged set."""
+    ids = sorted(staged["name"] for staged in group)
+    first_manifest = group[0]["manifest"]
+    base_sha = first_manifest.get("base", {}).get("sha256")
+    if not isinstance(base_sha, str) or not base_sha:
+        raise RuntimeError(
+            f"staged set {ids[0]} manifest has no base.sha256")
+
+    base_bytes: bytes = b""
+    proposal_dicts: list[dict] = []
+    intents: list[dict] = []
+    for staged in group:
+        name = staged["name"]
+        manifest = staged["manifest"]
+        if manifest.get("base", {}).get("sha256") != base_sha:
+            raise RuntimeError(
+                f"competing staged sets for {rel!r} disagree on base "
+                f"sha256; refusing to guess (sets: {', '.join(ids)})")
+        set_dir = os.path.join(proposals_dir, name)
+        base_bytes = _read_set_file(set_dir, name, "base.md")
+        if hashlib.sha256(base_bytes).hexdigest() != base_sha:
+            raise RuntimeError(
+                f"staged set {name} base.md does not match its recorded "
+                f"base.sha256")
+        proposal_text = _read_set_file(
+            set_dir, name, "proposal.md").decode("utf-8")
+        try:
+            with open(os.path.join(set_dir, "intent.json"),
+                      encoding="utf-8") as fh:
+                intents.append(json.load(fh))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise RuntimeError(
+                f"unreadable intent.json for staged set {name}: {exc}") \
+                from exc
+        proposal_dicts.append({
+            "source_doc": _source_doc_from_set(name),
+            "text": proposal_text,
+            "frontmatter_sources": _frontmatter_sources(proposal_text),
+        })
+
+    for intent in intents[1:]:
+        for field in ("schema", "vault_root_id", "stage_root_id",
+                      "stage_root", "relative_path", "base"):
+            if intent.get(field) != intents[0].get(field):
+                raise RuntimeError(
+                    f"competing staged sets for {rel!r} disagree on "
+                    f"intent field {field}; refusing to guess")
+
+    merged = proposal_merge.merge_competing(
+        base_bytes.decode("utf-8"), proposal_dicts, merge_fn)
+    merged_bytes = merged["text"].encode("utf-8")
+    short = hashlib.sha256("|".join(ids).encode("utf-8")).hexdigest()[:12]
+    stem = os.path.splitext(os.path.basename(rel))[0]
+    sanitized = re.sub(r"[^A-Za-z0-9._-]", "-", stem)
+    merged_id = f"merged-{sanitized}-{short}"
+
+    merged_manifest = dict(first_manifest)
+    merged_manifest["proposal_id"] = merged_id
+    merged_manifest["proposal"] = {
+        "sha256": hashlib.sha256(merged_bytes).hexdigest(),
+        "size": len(merged_bytes),
+    }
+    merged_manifest["supersedes"] = ids
+    merged_manifest["merge_mode"] = merged["mode"]
+
+    merged_intent = dict(intents[0])
+    merged_intent["proposal_id"] = merged_id
+    merged_intent["proposal"] = merged_manifest["proposal"]
+    merged_intent["merged_from"] = ids
+
+    merged_dir = os.path.join(proposals_dir, merged_id)
+    try:
+        os.mkdir(merged_dir)
+        for fname, data in (
+                ("base.md", base_bytes),
+                ("proposal.md", merged_bytes),
+                ("intent.json",
+                 (json.dumps(merged_intent, indent=1) + "\n").encode("utf-8")),
+                ("manifest.json",
+                 (json.dumps(merged_manifest, indent=1) + "\n").encode("utf-8"))):
+            with open(os.path.join(merged_dir, fname), "wb") as fh:
+                fh.write(data)
+    except BaseException:
+        shutil.rmtree(merged_dir, ignore_errors=True)
+        raise
+    for name in ids:
+        try:
+            shutil.rmtree(os.path.join(proposals_dir, name))
+        except OSError as exc:
+            raise RuntimeError(
+                f"failed to remove superseded staged set {name}: {exc}") \
+                from exc
+    return {"target": merged_id, "supersedes": ids,
+            "mode": merged["mode"]}
 
 
 def _run(smoke: bool, protected_stage: "str | None" = None) -> None:
