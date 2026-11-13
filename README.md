@@ -88,21 +88,4 @@ Textbooks are indexed for retrieval grounding — never page-authored.
 | `textbook_index.py` | textbook retrieval index |
 | `verify_authored_contract.py` | deterministic contract gate |
 | `vault_staging.py` / `protected_route.py` | staged, journaled vault writes |
-| `docs/` | policies, course catalog, pass records, readiness report |
-
-## Tests
-
-```bash
-REQUEST_LEDGER_PATH=$(mktemp) PYTHONPATH=. .venv/bin/python -m unittest \
-    discover -s tests -t tests
-```
-
-715 offline tests; provider-touching code is injected/mocked so the
-suite needs no keys. The ledger override keeps the suite off the real
-`logs/request_ledger.jsonl`: the tests record attempts, so two runs
-inside one hour would trip the failed-attempt ceiling on the second. The slower backfill driver tests live in
-`tests/backfill/` and are run explicitly:
-
-```bash
-PYTHONPATH=. .venv/bin/python -m unittest tests.backfill.test_build_course_v2
-```
+| `docs/` | course catalog + policies (a real run writes its pass record there) |

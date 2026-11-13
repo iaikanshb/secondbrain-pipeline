@@ -13,6 +13,53 @@ pre-V2 vault (`~/Documents/second-brain`) is a **read-only archive** —
 never written by anything. The legacy backfill pipeline was removed
 (2026-10-30); V2 is the only pipeline.
 
+## Branches: release vs development
+
+`master` is the release checkpoint: a lean build anyone can clone and use.
+It carries the pipeline modules, `bin/`, `requirements.txt`, `setup.sh`,
+`README.md`, `LICENSE`, `.env.example`, `courses.txt.example`,
+`docs/COURSES_V2.json` and the two policy docs. It carries **no** tests,
+no `AGENTS.md`, no pass records/readiness report, no one-off scripts.
+
+`experimental` is the local development branch — everything above plus
+`tests/`, `AGENTS.md`, the pass records, the readiness/expectations
+records, `backfill/repair_round.sh`. It is **never pushed** (it has no
+upstream); the worktrees are `~/Work/SecondBrainPipelineV2` on `master`
+and `~/Work/SecondBrainPipelineV2-exp` on `experimental`.
+
+Publish by hand, from a clean `master` checkout, after the suite is green
+on `experimental`:
+
+```bash
+git switch master
+git status --short                   # clean, or stop
+git checkout experimental -- .       # take the development tree
+git diff --diff-filter=D --name-only HEAD experimental | xargs -r git rm -q --
+git rm -rf -q --ignore-unmatch tests AGENTS.md \
+    docs/COURSE_PASS_*.json docs/PHASE1_SLICE_EXPECTATIONS.json \
+    docs/VAULT_READINESS_V2.json docs/report-appendices \
+    backfill/repair_round.sh backfill/doc_created.json
+git status --short                   # runtime changes only — review it
+git commit -m "release: <what changed>"
+git push origin master
+```
+
+`git checkout experimental -- .` does not delete files, so the
+`diff --diff-filter=D | git rm` line removes whatever `experimental`
+deleted (a retired module, say). `-f` is needed because the checkout above stages those files. Both
+removal steps are idempotent: what `master` already lacks is dropped again
+with no diff.
+
+Then check the tree came out lean and otherwise identical:
+
+```bash
+git ls-tree -r --name-only HEAD | grep -E '^(tests/|AGENTS\.md)'   # empty
+git diff experimental HEAD -- . ':(exclude)tests' ':(exclude)AGENTS.md' \
+    ':(exclude)docs/COURSE_PASS_*' ':(exclude)docs/PHASE1_SLICE_EXPECTATIONS.json' \
+    ':(exclude)docs/VAULT_READINESS_V2.json' ':(exclude)docs/report-appendices' \
+    ':(exclude)backfill/repair_round.sh' ':(exclude)backfill/doc_created.json'  # empty
+```
+
 ## Environment
 
 - Python 3.10+, venv at `.venv` (run scripts as `.venv/bin/python x.py`).
@@ -20,7 +67,7 @@ never written by anything. The legacy backfill pipeline was removed
   dependencies without asking.
 - Secrets in `.env` (auto-loaded by `config.py`) and the Gemini key file
   (path from `.env`); never commit, never print values.
-- Offline test suite (`tests/`):
+- Offline test suite (`tests/`, present on `experimental` only):
   `REQUEST_LEDGER_PATH=$(mktemp) PYTHONPATH=. .venv/bin/python -m unittest
   discover -s tests -t tests`. Provider-touching code is injected/mocked, so
   it needs no keys. The ledger override matters: the suite records real
@@ -62,7 +109,11 @@ never written by anything. The legacy backfill pipeline was removed
 
 ## Operational rules
 
-- One-off scripts live in `backfill/` and may be deleted when done.
+- One-off scripts live in `backfill/` and may be deleted when done. The V1
+  ones (`build_course_concepts`, `direct_assess`, `finish_course`,
+  `integrate_figures`, `moc_metadata`, `polish_cn`, ...) and the modules only
+  they used (`author_concepts`, `build_spine`, `coverage_audit`,
+  `study_plan`, `connections`) are gone — do not resurrect them.
 - Cache expensive model outputs to disk; scope one-off scripts to the
   minimum pages/items that answer the question.
 - Agent-session supervision (`secondbrain-development.service` +
