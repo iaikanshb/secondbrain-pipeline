@@ -144,7 +144,10 @@ DEFAULT_LIMITS = {
 }
 
 # Hard cumulative spend cap for Vertex AI spillover (USD).
-VERTEX_SPEND_CAP_USD = 15.0
+# user authorization 2026-10-29: ceiling raised 15 -> 30 USD for the
+# linking build; the vault build itself must finish inside it and the
+# pipeline returns to free-keys-only once the build is complete.
+VERTEX_SPEND_CAP_USD = float(os.environ.get("VERTEX_SPEND_CAP_USD", "30"))
 VERTEX_RATES_PER_1K = {
     "input": 0.00015,
     "output": 0.00060,

@@ -1,0 +1,69 @@
+--- "/home/iaikansh/Documents/second-brain/01-Notes/Motor Unit.md"	2026-10-25 14:43:07.110331345 +0530
++++ "/home/iaikansh/Documents/second-brain-v2/01-Notes/Motor Unit.md"	2026-10-28 03:01:04.376210090 +0530
+@@ -11,33 +11,44 @@
+ ---
+ 
+ ## Central question
+-How are the brain, spinal cord, and muscle connected via the Upper Motor Neuron and Lower Motor Neuron?
++What is the basic structural and functional unit of motor control in the neuromuscular system?
+ 
+ ## Explanation
+-The motor control system connects the brain, spinal cord, and skeletal muscle through hierarchical neural pathways known as the Upper Motor Neuron and Lower Motor Neuron. The system relies on basic anatomical knowledge of the central and peripheral nervous systems, alongside assumptions that the viewer understands standard neurological schematic representations of the spinal cord and neuromuscular system, and that the spinal cord contains motor neuron cell bodies projecting axons through nerves to target muscles.
++The nervous system organizes muscle activation through discrete functional elements termed motor units. Under the anatomical premise that motor neuron cell bodies reside within [[The Spinal Cord|the spinal cord]][[Spinal Cord|spinal cord]] and project axons via peripheral nerves to target [[Muscles|muscles]], each individual motor neuron axon branches into multiple terminals to innervate a specific subset of muscle fibers (CMM_Book.pdf p.48). A single motor neuron together with all the muscle fibers it innervates forms a motor unit, which represents the most elementary structural and functional building block of movement (CMM_Book.pdf p.48, p.85). 
+ 
+-The pathway begins in the brain's Primary Motor Cortex, which highlights the starting point for the Upper Motor Neuron (represented as a green line). This upper motor neuron originates in the brain and travels down through the spinal cord. Within a cross-section of the spinal cord, specifically in the Anterior horn, the upper motor neuron connects to the Lower Motor Neuron (represented as a blue line). This lower motor neuron extends outward from the spinal cord to the Muscle. 
++A critical physiological feature of this organization is that any given muscle fiber receives synaptic contact from just one motor neuron at its neuromuscular junctions (CMM_Book.pdf p.48). Consequently, when an [[Action Potential|action potential]] propagates along a motor neuron axon, action potentials are delivered to every one of its axon terminals, causing all associated fibers to contract synchronously (CMM_Book.pdf p.48, p.85). Activation within an individual unit operates in an all-or-none manner; it is physiologically impossible to voluntarily contract a subportion of fibers belonging to the same unit (CMM_Book.pdf p.48, p.85). 
+ 
+-At the microscopic and structural level, the motor unit functions as the basic unit of motor control. Motor neuron cell bodies are located in the Spinal cord. Each cell body sends a Motor neuron axon through a Nerve. As these axons reach the target muscle, they branch out into Axon terminals at neuromuscular junctions that connect to various Muscle fibers. This branching allows individual motor neurons to innervate distinct sets of muscle fibers, which is demonstrated by separate pathways such as Motor unit 1 and Motor unit 2.
++Motor control is achieved because an entire muscle contains multiple interleaved units, such as Motor unit 1 and Motor unit 2, which can be commanded independently by the central nervous system (CMM_Book.pdf p.48). By selectively exciting distinct motor neuron cell bodies within [[The Spinal Cord|the spinal cord]][[Spinal Cord|spinal cord]], the nervous system regulates force output and movement precision without needing to control individual muscle fibers one by one (CMM_Book.pdf p.48, p.85).
+ 
+ ## Figures
+-- **Figure 1**: Shows an anatomical illustration of a brain, spinal cord, spinal cord cross-section, and muscles connected by neural pathways. There are no axes. The objects include an anatomical illustration containing a Brain region with the Primary Motor Cortex, and a spinal cord cross-section with an Anterior horn. The labels carried are: `Motor Unit`, `Brain`, `Spinal Cord`, `Muscle`, `Primary Motor Cortex`, `Upper Motor Neuron (green line)`, `Lower Motor Neuron (blue line)`, `Anterior horn`, and `https://www.physio-pedia.com/File:UMN_vs_LMN.png`.
+-- **Figure 2**: Shows an anatomical diagram illustrating the connections between the spinal cord and a muscle, labeled with the subtitle "Basic unit of Motor Control". There are no axes. The objects include an anatomical illustration of a spinal cord, nerve pathways, and muscle fibers. The labels carried are: `Spinal cord`, `Motor neuron cell body`, `Nerve`, `Motor neuron axon`, `Axon terminals at neuromuscular junctions`, `Motor unit 1`, `Motor unit 2`, `Muscle`, and `Muscle fibers`.
+-- **Figure 3**: Shows an anatomical diagram illustrating the components of motor units originating from the spinal cord and extending to muscle fibers. There are no axes. The objects include an anatomical illustration showing the spinal cord, motor neuron cell bodies, nerve pathways branching into motor unit 1 and motor unit 2, axon terminals at neuromuscular junctions, and multiple muscle fibers within a muscle. The labels carried are: `Motor Unit`, `Spinal cord`, `Motor neuron cell body`, `Nerve`, `Motor unit 1`, `Motor unit 2`, `Motor neuron axon`, `Muscle`, `Axon terminals at neuromuscular junctions`, and `Muscle fibers`.
++
++
++### Source page images
++
++![[CMM_Book-p048.png]]
++*CMM_Book, page 48*
++
++![[CMM_Book-p085.png]]
++*CMM_Book, page 85*
++The anatomical schematic demonstrates how the central nervous system segregates muscle innervation into discrete motor units. To read the diagram, trace the pathway originating from each individual Motor neuron cell body housed within [[The Spinal Cord|the Spinal cord]][[Spinal Cord|Spinal cord]]. Notice that its Motor neuron axon passes through a common Nerve alongside axons from neighboring motor [[Neurons|neurons]]. Follow an individual axon as it approaches the Muscle: it bifurcates into multiple Axon terminals at neuromuscular junctions, distributing its synaptic connections across a distinct set of Muscle fibers. Comparing the paths reveals that Motor unit 1 and Motor unit 2 supply completely non-overlapping subsets of muscle fibers within the same muscle belly, showing that independent neuronal firing activates separate, functionally isolated contractile fractions.
++
++Key labels: [[Spinal Cord|Spinal cord]], Motor neuron cell body, Nerve, Motor neuron axon, Axon terminals at neuromuscular junctions, Motor unit 1, Motor unit 2, Muscle, Muscle fibers.
+ 
+ ## Worked example
+-To trace the step-by-step pathway of motor control from the central nervous system to the peripheral target:
+-1. **Initiation in the Brain**: Neural activity begins in the Primary Motor Cortex, where the Upper Motor Neuron originates.
+-2. **Descent through the Spinal Cord**: The upper motor neuron (green line) travels down the spinal cord until it reaches the Anterior horn.
+-3. **Synaptic Transition**: In the anterior horn of the spinal cord cross-section, the upper motor neuron connects to the Lower Motor Neuron (blue line).
+-4. **Peripheral Conduction**: The lower motor neuron's cell body, located in the spinal cord, sends a Motor neuron axon through a Nerve toward the target muscle.
+-5. **Innervation at the Muscle**: The axon branches into Axon terminals at neuromuscular junctions, connecting to specific Muscle fibers within a discrete functional grouping like Motor unit 1 or Motor unit 2.
++(constructed) Suppose a small hand muscle contains 600 muscle fibers organized into two types of motor units:
++- Motor unit 1 contains 80 muscle fibers.
++- Motor unit 2 contains 120 muscle fibers.
++
++If [[The Spinal Cord|the spinal cord]] fires an [[Action Potential|action potential]] exclusively in the motor neuron corresponding to Motor unit 1:
++1. The [[Action Potential|action potential]] travels down the Motor neuron axon and reaches all 80 axon terminals at neuromuscular junctions simultaneously.
++2. Because motor unit activation is all-or-none, exactly 80 muscle fibers contract; none of the remaining 520 muscle fibers in the muscle develop active tension.
++3. If the central nervous system subsequently recruits Motor unit 2 concurrently with Motor unit 1, an additional 120 distinct fibers activate, bringing the total contracting population to $80 + 120 = 200$ muscle fibers.
+ 
+ ## Where each source item went
+-- CMM_L5.pdf p020 (anatomical diagram with Brain, Spinal Cord, Muscle, Primary Motor Cortex, Upper Motor Neuron, Lower Motor Neuron, Anterior horn, and source link): went to **Explanation** and **Figures** to describe the upper and lower motor neuron pathways and anatomical hierarchy.
+-- CMM_L5.pdf p021 (anatomical diagram and subtitle text with Spinal cord, Motor neuron cell body, Nerve, Motor neuron axon, Axon terminals at neuromuscular junctions, Muscle, Muscle fibers, Motor unit 1, and Motor unit 2): went to **Explanation** and **Figures** to establish the definition of the motor unit and its peripheral components.
+-- CMM_L6.pdf p004 (anatomical diagram featuring Spinal cord, Motor neuron cell body, Nerve, Motor unit 1, Motor unit 2, Motor neuron axon, Muscle, Axon terminals at neuromuscular junctions, and Muscle fibers): went to **Explanation** and **Figures** to detail the structural organization of motor units and neuromuscular junctions.
+-
+-## Sources
+-- [CMM_L5.pdf](CMM_L5.pdf) (pages 20 and 21)
+-- [CMM_L6.pdf](CMM_L6.pdf) (page 4)
+\ No newline at end of file
++- **Title ("Motor Unit") and subtitle ("Basic unit of Motor Control")**: Introduced and integrated directly into the Explanation and Central question.
++- **Anatomical diagram with labels ("[[Spinal Cord|Spinal cord]]", "Motor neuron cell body", "Nerve", "Motor neuron axon", "Axon terminals at neuromuscular junctions", "Muscle", "Muscle fibers", "Motor unit 1", "Motor unit 2")**: Detailed and explained in Figures, establishing the structural basis described in the Explanation.
++- **Observed relationship (axon branching to multiple muscle fibers) & Inferred teaching interpretation (discrete control units)**: Developed into the physiological mechanisms explained in Explanation and tested in Worked example.
++
++## Sources- [[CMM_L5.pdf#page=21|CMM_L5 p.21]]
++- [[CMM_Book.pdf#page=48|CMM_Book p.48]]
++- [[CMM_Book.pdf#page=85|CMM_Book p.85]]
+\ No newline at end of file

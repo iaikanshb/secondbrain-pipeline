@@ -611,8 +611,8 @@ def _publish_winners_inner(fresh_vault: str, area: str,
             # never forced (the publish_whole_course.py pattern)
             entry["result"] = f"REFUSED: {type(exc).__name__}: {str(exc)[:160]}"
         results.append(entry)
-    # enrichment pass: real PDF page links, page-image embeds, wikilinks,
-    # MOCs -- idempotent, no model calls; a failure is recorded, never forced
+    # enrichment pass: real PDF page links, page-image embeds, MOCs --
+    # idempotent, no model calls; a failure is recorded, never forced
     published = [r for r in results if r.get("result") == "published"]
     if published:
         try:
@@ -624,6 +624,22 @@ def _publish_winners_inner(fresh_vault: str, area: str,
             results.append({"target": "<enrichment>",
                             "result": f"REFUSED: {type(exc).__name__}: "
                                       f"{str(exc)[:160]}"})
+        # linking policy v2: model-judged concept links (registry-backed,
+        # incremental). Opt-out with SECONDBRAIN_CONCEPT_LINKS=0.
+        if os.environ.get("SECONDBRAIN_CONCEPT_LINKS", "1") != "0":
+            try:
+                import concept_linking
+                winners_notes = list(winners.keys())
+                basenames = [os.path.basename(w)[:-3] for w in winners_notes]
+                cstats = concept_linking.run(fresh_vault, only=basenames)
+                results.append({"target": "<concept-linking>",
+                                "result": "linked", **{
+                                    k: v for k, v in cstats.items()
+                                    if isinstance(v, dict)}})
+            except Exception as exc:  # noqa: BLE001
+                results.append({"target": "<concept-linking>",
+                                "result": f"REFUSED: {type(exc).__name__}: "
+                                          f"{str(exc)[:160]}"})
     return results
 
 

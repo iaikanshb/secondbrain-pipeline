@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""link_enrichment.py — make published V2 notes a real linked, illustrated
-second brain. Four local-only passes over a published vault (NO model calls):
+"""link_enrichment.py — deterministic illustration passes over a published
+vault (NO model calls).  Note-to-note wikilinks are NOT created here:
+they were removed 2026-10-29 (string matching linked unrelated notes);
+model-judged concept links live in concept_linking.py.
 
 1. Source-link repair: dead hash links (`[CMM_L3.pdf p.000002](sha256:...)`)
    become real Obsidian links that open the source PDF at the page:
    `[[CMM_L3.pdf#page=2|CMM_L3.pdf p.2]]`.
 2. Figure embeds: every page a note cites gets its PDF page rendered once to
    `03-Attachments/<deck>-p<N>.png` and embedded under `## Figures`.
-3. Wikilink injection: first plain-text mention of another note's title
-   becomes a `[[wikilink]]` (self/duplicate/code/headings skipped).
-4. MOC synthesis: one Map-of-Content per source deck + a course index in
+3. MOC synthesis: one Map-of-Content per source deck + a course index in
    05-MOCs/.
 
 Deterministic and idempotent (running twice changes nothing).
@@ -250,51 +250,6 @@ def embed_figures(text: str, embeds: list[str]) -> str:
     return text[:pos] + block + text[pos:]
 
 
-# --- wikilink injection ------------------------------------------------------
-
-def inject_wikilinks(text: str, titles: dict[str, str],
-                     self_title: str | None = None) -> tuple[str, int]:
-    """Wrap the first plain-text mention of each other note's title."""
-    fm = _FRONTMATTER.match(text)
-    head, body = (fm.group(0), text[fm.end():]) if fm else ("", text)
-    if self_title is None:
-        m = re.search(r'^title:\s*"?(.+?)"?\s*$', head, re.M)
-        self_title = m.group(1).strip() if m else ""
-    self_key = (self_title or "").lower()
-    masks: list[tuple[int, int]] = []
-    for pat in (_CODE, _EXISTING_LINK, re.compile(r"^#{1,6} .*$", re.M)):
-        for m in pat.finditer(body):
-            masks.append((m.start(), m.end()))
-
-    def in_mask(pos: int) -> bool:
-        return any(a <= pos < b for a, b in masks)
-
-    edits: list[tuple[int, int, str]] = []
-    linked: set[str] = set()
-    for title, basename in sorted(titles.items(), key=lambda kv: -len(kv[0])):
-        if (title.lower() == self_key or title.lower() in linked
-                or len(title) < 4):
-            continue
-        pattern = re.compile(r"(?<![\[\w])" + re.escape(title) + r"(?![\]\w])",
-                             re.I)
-        for m in pattern.finditer(body):
-            if in_mask(m.start()):
-                continue
-            edits.append((m.start(), m.end(), f"[[{basename}|{m.group(0)}]]"))
-            linked.add(title.lower())
-            break
-    if not edits:
-        return text, 0
-    out: list[str] = []
-    last = 0
-    for start, end, repl in sorted(edits):
-        out.append(body[last:start])
-        out.append(repl)
-        last = end
-    out.append(body[last:])
-    return head + "".join(out), len(edits)
-
-
 # --- MOC synthesis -----------------------------------------------------------
 
 def _note_meta(path: str) -> dict[str, Any]:
@@ -367,10 +322,8 @@ def enrich_vault(vault: str) -> dict[str, int]:
         notes = sorted(f for f in os.listdir(notes_dir) if f.endswith(".md"))
     except OSError:
         return {"notes": 0}
-    titles = {_note_meta(os.path.join(notes_dir, f))["title"]: f[:-3]
-              for f in notes}
     page_map = _page_map_from_manifests(vault)
-    stats: dict[str, int] = {"source_links_fixed": 0, "wikilinks_added": 0,
+    stats: dict[str, int] = {"source_links_fixed": 0,
                              "images_embedded": 0, "notes_touched": 0,
                              "mocs_written": 0}
     for fname in notes:
@@ -386,7 +339,6 @@ def enrich_vault(vault: str) -> dict[str, int]:
         if embeds and "### Source page images" not in text:
             text = embed_figures(text, embeds)
             stats["images_embedded"] += len(embeds)
-        text, linked = inject_wikilinks(text, titles, meta["title"])
         if text != original:
             try:
                 with open(path, "w", encoding="utf-8") as fh:
@@ -395,7 +347,6 @@ def enrich_vault(vault: str) -> dict[str, int]:
                 continue
             stats["notes_touched"] += 1
         stats["source_links_fixed"] += fixed
-        stats["wikilinks_added"] += linked
     stats["mocs_written"] = synthesize_mocs(vault)
     return stats
 

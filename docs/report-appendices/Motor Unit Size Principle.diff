@@ -1,0 +1,58 @@
+--- "/home/iaikansh/Documents/second-brain/01-Notes/Motor Unit Size Principle.md"	2026-10-25 14:43:07.015988030 +0530
++++ "/home/iaikansh/Documents/second-brain-v2/01-Notes/Motor Unit Size Principle.md"	2026-10-28 03:01:04.334046817 +0530
+@@ -14,20 +14,45 @@
+ How are motor units recruited in relation to their size and the required force/activation?
+ 
+ ## Explanation
+-To understand how muscles control force, we examine the Motor Unit Size Principle. The explanation rests on the assumption that motor units can be categorized by size, with corresponding differences in motor neuron size and contraction speed. 
++A [[Motor Unit|motor unit]] (MU) consists of an individual motor neuron (MN) and all the muscle fibers it innervates, forming the most basic functional element of neuromuscular control (CMM_Book.pdf p.48). Under voluntary drive, muscle activation operates under an orderly rule termed the size principle (Henneman, Somjen, & Carpenter, 1965; CMM_Book.pdf p.49). According to this principle, the smallest motor [[Neurons|neurons]]—which innervate the smallest, least forceful, and most fatigue-resistant slow motor units—are activated first (CMM_Book.pdf p.49). As descending drive and required muscle force or activation increase, progressively larger motor [[Neurons|neurons]] that innervate larger, more forceful fast motor units are recruited (CMM_Book.pdf p.49).
+ 
+-When muscle activation begins, recruitment follows an orderly progression. At the starting point, small motor neurons (MN) and slow motor units (MU) are activated first. As the requirement for "FORCE / ACTIVATION" increases, progressively larger motor units are brought into play. 
++The biophysical basis for this recruitment order stems from the membrane properties of motor [[Neurons|neurons]]: small MNs have higher input resistance and therefore lower electrical thresholds for generating action potentials compared to large MNs (CMM_Book.pdf p.49). Consequently, a weak, common synaptic input to a motor neuron pool generates a voltage change sufficient to cross the action-potential threshold only in small motor [[Neurons|neurons]] (CMM_Book.pdf p.49). As excitatory drive expands, larger motor [[Neurons|neurons]] reach their higher activation thresholds and begin firing (CMM_Book.pdf p.49).
+ 
+-The accompanying diagram illustrates this process horizontally using a series of seven circles representing motor units of increasing size. A right-pointing arrow at the top labeled "Motor Unit Recruitment" shows progression from small MN and slow MU on the left to large MN and fast MU on the right. Below this, a "FORCE / ACTIVATION" arrow also points to the right. In the depicted scenario, the first three smaller circles on the left contain red shading and are bracketed together as "Recruited MUs", indicating they are active under the current force level. The remaining larger circles to the right are empty and bracketed as "Non-recruited MUs" because the current force/activation level has not yet demanded their recruitment. Consequently, small motor neurons and slow motor units are recruited before large motor neurons and fast motor units as force/activation increases.
++Functionally, this stereotypic progression provides two critical advantages. First, it ensures that low forces are produced with fine, graded precision using small, fatigue-resistant units, preventing unnecessary large force twitches (CMM_Book.pdf p.49). Second, it simplifies central control: rather than specifying which of the hundreds or thousands of motor units to engage—which would present an intractable degrees of freedom problem—the central nervous system simply varies the net excitatory drive along a single recruitment continuum (CMM_Book.pdf p.49).
+ 
+ ## Figures
+-The figure shows Motor Unit Recruitment based on the Size Principle, featuring seven circles of increasing size arranged horizontally, with the first three having red shading at the bottom. The diagram contains no numerical axes. The curves/objects are the seven circles of increasing size arranged horizontally, the first three having red shading at the bottom. It carries the following labels: "Motor Unit", "Size Principle", "Motor Unit Recruitment", "Small motor neurons (MN)", "Large MN", "Slow motor units (MU)", "Fast MU", "FORCE / ACTIVATION", "Recruited MUs", and "Non-recruited MUs".
++
++
++### Source page images
++
++![[CMM_L5-p022.png]]
++*CMM_L5, page 22*
++The figure demonstrates the unidirectional, size-dependent recruitment continuum of motor units under increasing motor drive. It displays seven circles of monotonically increasing diameter aligned along a rightward-pointing arrow labeled FORCE / ACTIVATION. The top recruitment axis progresses from Small motor [[Neurons|neurons]] (MN) and Slow motor units (MU) on the left to Large MN and Fast MU on the right. Shading inside the first three smallest circles denotes that under low-to-moderate activation, only the smallest units are active (Recruited MUs), while the four larger circles remain unshaded (Non-recruited MUs). As overall force demands rise, recruitment proceeds left-to-right, bringing progressively larger units online.
++
++*Key labels: [[Motor Unit|Motor Unit]], Size Principle, [[Motor Unit|Motor Unit]] Recruitment, Small motor [[Neurons|neurons]] (MN), Large MN, Slow motor units (MU), Fast MU, FORCE / ACTIVATION, Recruited MUs, Non-recruited MUs.*
+ 
+ ## Worked example
+-Consider a muscle tasked with a low-force activation requirement. Following the size principle, the nervous system first activates the smallest available units. Looking at the horizontal recruitment spectrum, the three smallest motor units (represented by the first three smaller circles on the left) receive activation, shown by their red shading, designating them as "Recruited MUs". The four larger motor units to the right remain empty ("Non-recruited MUs") because the low force demand does not yet require their recruitment. If the force/activation requirement increases further to the right, larger motor units from the non-recruited pool would subsequently be activated.
++(constructed)
++Consider a motor neuron pool with 5 motor units whose recruitment thresholds are 10, 25, 50, 90, and 150 arbitrary units of synaptic current:
++- $MU_1$: Small MN, slow-twitch, threshold = 10
++- $MU_2$: Small–medium MN, slow-twitch, threshold = 25
++- $MU_3$: Medium MN, fast-twitch fatigue-resistant, threshold = 50
++- $MU_4$: Medium–large MN, fast-twitch, threshold = 90
++- $MU_5$: Large MN, fast-twitch fatigable, threshold = 150
++
++If descending motor command provides a uniform drive of $I = 60$:
++1. Check thresholds:
++   - $MU_1$ ($10 \le 60$): Recruited
++   - $MU_2$ ($25 \le 60$): Recruited
++   - $MU_3$ ($50 \le 60$): Recruited
++   - $MU_4$ ($90 > 60$): Non-recruited
++   - $MU_5$ ($150 > 60$): Non-recruited
++2. Total active units: 3 of 5, exactly matching the three leftmost shaded units seen on the lecture page.
++3. If activation demand rises to $I = 100$, $MU_4$ activates, adding fast, powerful force increments while $MU_5$ remains available for maximal efforts.
+ 
+ ## Where each source item went
+-* Figure observation (seven circles of increasing size, labels, and arrows): Went to the **Figures** section because it describes the visual elements and labels present on the source page.
++- **Figure (seven circles of increasing size, recruitment arrows, shaded vs. non-shaded circles, MN/MU labels)**: Analyzed in *Figures* to describe the progression of size-ordered activation, and formalized in *Explanation* and *Worked example* to establish the physiological mechanism and numerical demonstration.
+ 
+-## Sources
+-[CMM_L5.pdf, page sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000022](CMM_L5.pdf)
+\ No newline at end of file
++## Sources- [[CMM_L5.pdf#page=22|CMM_L5 p.22]]
++- [[CMM_Book.pdf#page=48|CMM_Book p.48]]
++- [[CMM_Book.pdf#page=49|CMM_Book p.49]]
+\ No newline at end of file

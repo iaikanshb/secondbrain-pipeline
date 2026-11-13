@@ -1,0 +1,2903 @@
+{
+ "area": "/home/iaikansh/.local/state/secondbrain-development/v2-course-EVS",
+ "course": "EVS",
+ "date": "2026-10-30",
+ "gates": {
+  "contract": true,
+  "dangling_links": true,
+  "supported_pages": true
+ },
+ "policy": "docs/TEACHING_POLICY_V2.md",
+ "provider_call_attempts": 0,
+ "publication": {
+  "excluded": [],
+  "fresh_vault": "/home/iaikansh/Documents/second-brain-v2",
+  "published": 409,
+  "refused": 1,
+  "results": [
+   {
+    "pid": "EVS-v2pub-000-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-103-000-prose-r1",
+    "target": "01-Notes/Abiotic Components Overview.md"
+   },
+   {
+    "pid": "EVS-v2pub-001-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-098-000-prose",
+    "target": "01-Notes/Abiotic and Biotic Components of an Ecosystem.md"
+   },
+   {
+    "pid": "EVS-v2pub-002-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-092-000-prose",
+    "target": "01-Notes/Abiotic and Structural Components of a Forest Ecosystem.md"
+   },
+   {
+    "pid": "EVS-v2pub-003-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-153-000-prose",
+    "target": "01-Notes/Active Solar Collectors and Photovoltaic (PV) Cells.md"
+   },
+   {
+    "pid": "EVS-v2pub-004-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-127-000-prose",
+    "target": "01-Notes/Agents of Soil Erosion.md"
+   },
+   {
+    "pid": "EVS-v2pub-005-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-133-000-prose",
+    "target": "01-Notes/Agricultural Practices and Causes of Water Logging.md"
+   },
+   {
+    "pid": "EVS-v2pub-006-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-131-000-prose",
+    "target": "01-Notes/Agricultural Techniques Slit Planting and Contour Farming.md"
+   },
+   {
+    "pid": "EVS-v2pub-007-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-023-000-prose",
+    "target": "01-Notes/Air Pollution Conference Overview and Objectives.md"
+   },
+   {
+    "pid": "EVS-v2pub-008-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-108-000-prose",
+    "target": "01-Notes/Allelopathy and WetlandEstuarine Ecosystem Components.md"
+   },
+   {
+    "pid": "EVS-v2pub-009-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-022-000-prose",
+    "target": "01-Notes/Announcement of the 6th FICCI Technical Conference.md"
+   },
+   {
+    "pid": "EVS-v2pub-010-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-134-000-prose",
+    "target": "01-Notes/Anthropogenic Causes and Environmental Consequences of Landslides.md"
+   },
+   {
+    "pid": "EVS-v2pub-011-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-137-000-prose",
+    "target": "01-Notes/Anthropogenic Causes of Desertification and Overview of Xenobiotics.md"
+   },
+   {
+    "pid": "EVS-v2pub-012-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-067-000-prose",
+    "target": "01-Notes/Anthropogenic Causes of Drought and Desertification in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-013-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-021-000-prose",
+    "target": "01-Notes/Anthropogenic Hazards and Environmental Threats.md"
+   },
+   {
+    "pid": "EVS-v2pub-014-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-097-000-prose",
+    "target": "01-Notes/Application of REEs in Wind Turbines.md"
+   },
+   {
+    "pid": "EVS-v2pub-015-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-082-000-prose",
+    "target": "01-Notes/Applications and Uses of Mineral Resources (Continued).md"
+   },
+   {
+    "pid": "EVS-v2pub-016-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-083-000-prose",
+    "target": "01-Notes/Applications and Uses of Minerals and Elements.md"
+   },
+   {
+    "pid": "EVS-v2pub-017-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-099-000-prose",
+    "target": "01-Notes/Applications of Non-Metallic Minerals and Distribution of Metallic Mineral Reserves.md"
+   },
+   {
+    "pid": "EVS-v2pub-018-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-066-000-prose",
+    "target": "01-Notes/Approaches to Biodiversity Conservation In Situ Conservation.md"
+   },
+   {
+    "pid": "EVS-v2pub-019-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-011-000-prose",
+    "target": "01-Notes/Assignment 1 Guidelines and Requirements.md"
+   },
+   {
+    "pid": "EVS-v2pub-020-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-075-000-prose",
+    "target": "01-Notes/Benefits of Big Dams.md"
+   },
+   {
+    "pid": "EVS-v2pub-021-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-101-000-prose",
+    "target": "01-Notes/Biodegradations and Aquatic Ecosystems.md"
+   },
+   {
+    "pid": "EVS-v2pub-022-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-067-000-prose",
+    "target": "01-Notes/Biodiversity Conservation In Situ and Ex Situ Approaches.md"
+   },
+   {
+    "pid": "EVS-v2pub-023-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-019-000-prose",
+    "target": "01-Notes/Biodiversity Destinations for Family Visits Bhitarkanika, Bondla, and Cotigao.md"
+   },
+   {
+    "pid": "EVS-v2pub-024-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-051-000-prose",
+    "target": "01-Notes/Biodiversity Hotspots Definition and Quantitative Significance.md"
+   },
+   {
+    "pid": "EVS-v2pub-025-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-052-000-prose",
+    "target": "01-Notes/Biodiversity Hotspots Extending Across India.md"
+   },
+   {
+    "pid": "EVS-v2pub-026-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-053-000-prose",
+    "target": "01-Notes/Biodiversity and Endemism in the Eastern Himalayas and Western Ghats.md"
+   },
+   {
+    "pid": "EVS-v2pub-027-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-018-000-prose",
+    "target": "01-Notes/Biodiversity as Fuel and Consumptive Use Value.md"
+   },
+   {
+    "pid": "EVS-v2pub-028-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-039-000-prose",
+    "target": "01-Notes/Biodiversity in Tropical Rainforests.md"
+   },
+   {
+    "pid": "EVS-v2pub-029-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-178-000-prose",
+    "target": "01-Notes/Biogas Plant in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-030-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-071-000-prose",
+    "target": "01-Notes/Biogeochemical Cycles.md"
+   },
+   {
+    "pid": "EVS-v2pub-031-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-128-000-prose",
+    "target": "01-Notes/Biogeographical Zones of India Gangetic Plain, North-East India, Islands, and Coasts.md"
+   },
+   {
+    "pid": "EVS-v2pub-032-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-005-000-prose",
+    "target": "01-Notes/Biological Diversity Types and Quantitative Indices.md"
+   },
+   {
+    "pid": "EVS-v2pub-033-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-043-000-prose",
+    "target": "01-Notes/Biological Diversity at National Level (Indian Biodiversity).md"
+   },
+   {
+    "pid": "EVS-v2pub-034-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-062-000-prose",
+    "target": "01-Notes/Biomagnification and Ecological Balance.md"
+   },
+   {
+    "pid": "EVS-v2pub-035-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-069-000-prose",
+    "target": "01-Notes/Biosphere Reserves in India and Zonation.md"
+   },
+   {
+    "pid": "EVS-v2pub-036-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-093-000-prose",
+    "target": "01-Notes/Biotic Components Autotrophs and Forest Types.md"
+   },
+   {
+    "pid": "EVS-v2pub-037-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-104-000-prose",
+    "target": "01-Notes/Biotic Components Producers in Aquatic Ecosystems.md"
+   },
+   {
+    "pid": "EVS-v2pub-038-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-100-000-prose",
+    "target": "01-Notes/Biotic Components of the Desert Ecosystem.md"
+   },
+   {
+    "pid": "EVS-v2pub-039-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-008-000-prose",
+    "target": "01-Notes/Calculating Shannon Diversity Index and Evenness A Worked Example.md"
+   },
+   {
+    "pid": "EVS-v2pub-040-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-007-000-prose",
+    "target": "01-Notes/Calculating Shannon Diversity Index and Evenness Initial Setup.md"
+   },
+   {
+    "pid": "EVS-v2pub-041-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-010-000-prose",
+    "target": "01-Notes/Calculating Simpson's Index D and Simpson's Diversity Index.md"
+   },
+   {
+    "pid": "EVS-v2pub-042-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-009-000-prose",
+    "target": "01-Notes/Calculation of Simpson's Index.md"
+   },
+   {
+    "pid": "EVS-v2pub-043-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-109-000-prose",
+    "target": "01-Notes/Case Examples of Environmental and Social Impacts from Mining in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-044-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-108-000-prose",
+    "target": "01-Notes/Case Studies of Environmental and Health Hazards from Mining in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-045-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-125-000-prose",
+    "target": "01-Notes/Causes and Impact of Land Degradation and Soil Erosion.md"
+   },
+   {
+    "pid": "EVS-v2pub-046-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-065-000-prose",
+    "target": "01-Notes/Causes and Occurrences of Floods.md"
+   },
+   {
+    "pid": "EVS-v2pub-047-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-014-000-prose",
+    "target": "01-Notes/Causes of Biodiversity Loss.md"
+   },
+   {
+    "pid": "EVS-v2pub-048-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-031-000-prose",
+    "target": "01-Notes/Causes of Deforestation Development Projects and Growing Food Needs.md"
+   },
+   {
+    "pid": "EVS-v2pub-049-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-203-000-prose",
+    "target": "01-Notes/Causes of Unsustainability and Pathways to Sustainable Lifestyles.md"
+   },
+   {
+    "pid": "EVS-v2pub-050-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-119-000-prose",
+    "target": "01-Notes/Cellular Respiration and Photorespiration Overview.md"
+   },
+   {
+    "pid": "EVS-v2pub-051-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-136-000-prose",
+    "target": "01-Notes/Characteristics and Causes of Desertification.md"
+   },
+   {
+    "pid": "EVS-v2pub-052-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-189-000-prose",
+    "target": "01-Notes/Characteristics and Formation of Natural Gas.md"
+   },
+   {
+    "pid": "EVS-v2pub-053-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-179-000-prose",
+    "target": "01-Notes/Characteristics and Performance of Biofuels Ethanol and Methanol.md"
+   },
+   {
+    "pid": "EVS-v2pub-054-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-099-000-prose",
+    "target": "01-Notes/Characteristics of the Desert Ecosystem.md"
+   },
+   {
+    "pid": "EVS-v2pub-055-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-044-000-prose",
+    "target": "01-Notes/Chemical and Biochemical Factors of an Ecosystem.md"
+   },
+   {
+    "pid": "EVS-v2pub-056-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-112-000-prose",
+    "target": "01-Notes/Chloroplast in Plant Leaf.md"
+   },
+   {
+    "pid": "EVS-v2pub-057-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-002-000-prose",
+    "target": "01-Notes/Classification and Definition of Renewable Natural Resources.md"
+   },
+   {
+    "pid": "EVS-v2pub-058-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-102-000-prose",
+    "target": "01-Notes/Classification and Importance of Critical and Strategic Minerals.md"
+   },
+   {
+    "pid": "EVS-v2pub-059-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-118-000-prose",
+    "target": "01-Notes/Classification and Mechanisms of Respiration.md"
+   },
+   {
+    "pid": "EVS-v2pub-060-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-005-000-prose",
+    "target": "01-Notes/Classification and Syllabus Scope of Major Natural Resources.md"
+   },
+   {
+    "pid": "EVS-v2pub-061-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-095-000-prose",
+    "target": "01-Notes/Classification of Animals as Heterotrophs and Consumers.md"
+   },
+   {
+    "pid": "EVS-v2pub-062-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-033-000-prose",
+    "target": "01-Notes/Classification of Biotic Components by Mode of Energy Acquisition.md"
+   },
+   {
+    "pid": "EVS-v2pub-063-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-088-000-prose",
+    "target": "01-Notes/Classification of Ecosystems into Terrestrial and Aquatic Types.md"
+   },
+   {
+    "pid": "EVS-v2pub-064-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-102-000-prose",
+    "target": "01-Notes/Classification of Fresh Water Ecosystems Lotic and Lentic.md"
+   },
+   {
+    "pid": "EVS-v2pub-065-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-184-000-prose",
+    "target": "01-Notes/Coal Distribution and Environmental Impacts in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-066-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-026-000-prose",
+    "target": "01-Notes/Coexistence with Snakes in Shetpal Village.md"
+   },
+   {
+    "pid": "EVS-v2pub-067-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-021-000-prose",
+    "target": "01-Notes/Commercial Exploitation and Illegal Wildlife Trade.md"
+   },
+   {
+    "pid": "EVS-v2pub-068-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-052-000-prose",
+    "target": "01-Notes/Complexity of Ecosystem Feeding Relationships and Omnivores.md"
+   },
+   {
+    "pid": "EVS-v2pub-069-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-188-000-prose",
+    "target": "01-Notes/Composition and Characteristics of LPG, Natural Gas, and Shale Gas.md"
+   },
+   {
+    "pid": "EVS-v2pub-070-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-177-000-prose",
+    "target": "01-Notes/Compressed Biogas Cylinders and Generation.md"
+   },
+   {
+    "pid": "EVS-v2pub-071-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-070-000-prose",
+    "target": "01-Notes/Conflicts Over Water Resources The Middle East Context.md"
+   },
+   {
+    "pid": "EVS-v2pub-072-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-035-000-prose",
+    "target": "01-Notes/Consequences of Biodiversity Decline.md"
+   },
+   {
+    "pid": "EVS-v2pub-073-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-130-000-prose",
+    "target": "01-Notes/Conservation Tillage Overview.md"
+   },
+   {
+    "pid": "EVS-v2pub-074-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-129-000-prose",
+    "target": "01-Notes/Conservational Till Farming in Soil Conservation.md"
+   },
+   {
+    "pid": "EVS-v2pub-075-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-109-000-prose",
+    "target": "01-Notes/Consumers and Decomposers in an Aquatic Ecosystem.md"
+   },
+   {
+    "pid": "EVS-v2pub-076-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-171-000-prose",
+    "target": "01-Notes/Continuous Power Generation via the Rankine Cycle in Ocean Thermal Systems.md"
+   },
+   {
+    "pid": "EVS-v2pub-077-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-004-000-prose",
+    "target": "01-Notes/Course Curriculum Outline Environmental Science and Resource Management Modules.md"
+   },
+   {
+    "pid": "EVS-v2pub-078-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-008-000-prose",
+    "target": "01-Notes/Course Evaluation Scheme.md"
+   },
+   {
+    "pid": "EVS-v2pub-079-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-007-000-prose",
+    "target": "01-Notes/Course Field Visit Plan and Contingencies.md"
+   },
+   {
+    "pid": "EVS-v2pub-080-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-003-000-prose",
+    "target": "01-Notes/Course Information and Learning Objectives.md"
+   },
+   {
+    "pid": "EVS-v2pub-081-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-005-000-prose",
+    "target": "01-Notes/Course Syllabus and Topic Schedule Modules 6 through 9.md"
+   },
+   {
+    "pid": "EVS-v2pub-082-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-001-000-prose",
+    "target": "01-Notes/Course Title Slide ECS 205 A - Environmental Sciences.md"
+   },
+   {
+    "pid": "EVS-v2pub-083-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-075-000-prose",
+    "target": "01-Notes/Cryo-preservation at the National Bureau of Plant Genetic Resources (NBPGR).md"
+   },
+   {
+    "pid": "EVS-v2pub-084-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-070-000-prose",
+    "target": "01-Notes/Cycle of Nutrients.md"
+   },
+   {
+    "pid": "EVS-v2pub-085-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-037-000-prose",
+    "target": "01-Notes/Dams and Their Effects on Forests and People Overview and Major Indian Dams.md"
+   },
+   {
+    "pid": "EVS-v2pub-086-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-097-000-prose",
+    "target": "01-Notes/Decomposition and Introduction to Grassland Ecosystems.md"
+   },
+   {
+    "pid": "EVS-v2pub-087-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-148-000-prose",
+    "target": "01-Notes/Definition and Characteristics of Renewable Energy Sources.md"
+   },
+   {
+    "pid": "EVS-v2pub-088-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-038-000-prose",
+    "target": "01-Notes/Definition and Characterization of a Biome.md"
+   },
+   {
+    "pid": "EVS-v2pub-089-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-028-000-prose",
+    "target": "01-Notes/Definition and Classification of Ecosystems.md"
+   },
+   {
+    "pid": "EVS-v2pub-090-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-089-000-prose",
+    "target": "01-Notes/Definition and Classification of Terrestrial Ecosystems.md"
+   },
+   {
+    "pid": "EVS-v2pub-091-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-080-000-prose",
+    "target": "01-Notes/Definition and Common Examples of Mineral Resources.md"
+   },
+   {
+    "pid": "EVS-v2pub-092-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-051-000-prose",
+    "target": "01-Notes/Definition and Common Types of Saprophytes (Saprotrophs).md"
+   },
+   {
+    "pid": "EVS-v2pub-093-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-013-000-prose",
+    "target": "01-Notes/Definition and Components of the Environment.md"
+   },
+   {
+    "pid": "EVS-v2pub-094-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-012-000-prose",
+    "target": "01-Notes/Definition and Dimensions of Ecosystem Diversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-095-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-026-000-prose",
+    "target": "01-Notes/Definition and Example of Ecology.md"
+   },
+   {
+    "pid": "EVS-v2pub-096-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-034-000-prose",
+    "target": "01-Notes/Definition and Examples of Ecosystem Service Value.md"
+   },
+   {
+    "pid": "EVS-v2pub-097-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-001-000-prose",
+    "target": "01-Notes/Definition and Examples of Natural Resources.md"
+   },
+   {
+    "pid": "EVS-v2pub-098-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-149-000-prose",
+    "target": "01-Notes/Definition and Formation of Non-renewable Energy Resources.md"
+   },
+   {
+    "pid": "EVS-v2pub-099-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-018-000-prose",
+    "target": "01-Notes/Definition and Geographical Location of the Terai.md"
+   },
+   {
+    "pid": "EVS-v2pub-100-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-066-000-prose",
+    "target": "01-Notes/Definition and Global Prevalence of Droughts.md"
+   },
+   {
+    "pid": "EVS-v2pub-101-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-126-000-prose",
+    "target": "01-Notes/Definition and Key Components of Sustainable Development.md"
+   },
+   {
+    "pid": "EVS-v2pub-102-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-003-000-prose",
+    "target": "01-Notes/Definition and Measurement of Species Diversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-103-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-125-000-prose",
+    "target": "01-Notes/Definition and Mechanisms of Internal Respiration.md"
+   },
+   {
+    "pid": "EVS-v2pub-104-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-173-000-prose",
+    "target": "01-Notes/Definition and Natural Manifestations of Geothermal Energy.md"
+   },
+   {
+    "pid": "EVS-v2pub-105-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-068-000-prose",
+    "target": "01-Notes/Definition and Nature of Nutrient Cycles.md"
+   },
+   {
+    "pid": "EVS-v2pub-106-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-059-000-prose",
+    "target": "01-Notes/Definition and Role of Food Chains.md"
+   },
+   {
+    "pid": "EVS-v2pub-107-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-037-000-prose",
+    "target": "01-Notes/Definition and Schematic Structure of Trophic Levels in a Food Chain.md"
+   },
+   {
+    "pid": "EVS-v2pub-108-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-047-000-prose",
+    "target": "01-Notes/Definition and Structure of Trophic Levels in an Energy Pyramid.md"
+   },
+   {
+    "pid": "EVS-v2pub-109-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-046-000-prose",
+    "target": "01-Notes/Definition and Types of Food Chains.md"
+   },
+   {
+    "pid": "EVS-v2pub-110-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-062-000-prose",
+    "target": "01-Notes/Definition and Uses of Surface Water.md"
+   },
+   {
+    "pid": "EVS-v2pub-111-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-036-000-prose",
+    "target": "01-Notes/Definition of Altitude and Mnemonic for Latitude vs. Longitude.md"
+   },
+   {
+    "pid": "EVS-v2pub-112-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-002-000-prose",
+    "target": "01-Notes/Definition of Biodiversity under the Convention on Biological Diversity (1992).md"
+   },
+   {
+    "pid": "EVS-v2pub-113-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-001-000-prose",
+    "target": "01-Notes/Definition of Biodiversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-114-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-012-000-prose",
+    "target": "01-Notes/Definition of Environmental Science and Environment.md"
+   },
+   {
+    "pid": "EVS-v2pub-115-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-135-000-prose",
+    "target": "01-Notes/Definition, Impacts, and Extent of Desertification.md"
+   },
+   {
+    "pid": "EVS-v2pub-116-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-045-000-prose",
+    "target": "01-Notes/Definitions of Gamma and Beta Diversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-117-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-027-000-prose",
+    "target": "01-Notes/Deforestation Rates and Mitigation Targets.md"
+   },
+   {
+    "pid": "EVS-v2pub-118-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-049-000-prose",
+    "target": "01-Notes/Detritus Food Chain Characteristics and Example.md"
+   },
+   {
+    "pid": "EVS-v2pub-119-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-050-000-prose",
+    "target": "01-Notes/Detritus Food Chain Definition and Example.md"
+   },
+   {
+    "pid": "EVS-v2pub-120-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-197-000-prose",
+    "target": "01-Notes/Deuterium-Tritium Nuclear Fusion Reaction.md"
+   },
+   {
+    "pid": "EVS-v2pub-121-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-145-000-prose",
+    "target": "01-Notes/Disparity in Global Energy Consumption.md"
+   },
+   {
+    "pid": "EVS-v2pub-122-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-058-000-prose",
+    "target": "01-Notes/Distinction Between Unconfined and Confined Aquifers.md"
+   },
+   {
+    "pid": "EVS-v2pub-123-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-069-000-prose",
+    "target": "01-Notes/Distinguishing Biomes, Ecosystems, and the Biosphere.md"
+   },
+   {
+    "pid": "EVS-v2pub-124-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-052-000-prose",
+    "target": "01-Notes/Domestic Water Consumption Rates in the USA and India.md"
+   },
+   {
+    "pid": "EVS-v2pub-125-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-154-000-prose",
+    "target": "01-Notes/Doping of solar cells.md"
+   },
+   {
+    "pid": "EVS-v2pub-126-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-078-000-prose",
+    "target": "01-Notes/Downstream Impacts of River Dam  Reservoir Projects.md"
+   },
+   {
+    "pid": "EVS-v2pub-127-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-124-000-prose",
+    "target": "01-Notes/Drivers and Rates of Land Degradation.md"
+   },
+   {
+    "pid": "EVS-v2pub-128-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-016-000-prose",
+    "target": "01-Notes/Earth, Man & Environment.md"
+   },
+   {
+    "pid": "EVS-v2pub-129-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-030-000-prose",
+    "target": "01-Notes/Eco-tourism and Monetary Valuation of Aesthetic Biodiversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-130-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-039-000-prose",
+    "target": "01-Notes/Ecological Impacts of Constructing Big Dams.md"
+   },
+   {
+    "pid": "EVS-v2pub-131-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-039-000-prose",
+    "target": "01-Notes/Ecological Interactions Commensalism and Antagonism.md"
+   },
+   {
+    "pid": "EVS-v2pub-132-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-044-000-prose",
+    "target": "01-Notes/Ecological Role of Floating Ice and Introduction to OTEC.md"
+   },
+   {
+    "pid": "EVS-v2pub-133-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-010-000-prose",
+    "target": "01-Notes/Ecological Uses Outline.md"
+   },
+   {
+    "pid": "EVS-v2pub-134-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-094-000-prose",
+    "target": "01-Notes/Economic vs Environmental Value of a Tree.md"
+   },
+   {
+    "pid": "EVS-v2pub-135-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-035-000-prose",
+    "target": "01-Notes/Ecosystem Structure Biotic and Abiotic Components.md"
+   },
+   {
+    "pid": "EVS-v2pub-136-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-027-000-prose",
+    "target": "01-Notes/Ecosystem and Ecological Engineering Definitions.md"
+   },
+   {
+    "pid": "EVS-v2pub-137-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-031-000-prose-r1",
+    "target": "01-Notes/Ecotourism Market and Biodiversity Value.md"
+   },
+   {
+    "pid": "EVS-v2pub-138-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-059-000-prose",
+    "target": "01-Notes/Effects of Groundwater Usage Subsidence and Lowering of Water Table.md"
+   },
+   {
+    "pid": "EVS-v2pub-139-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-081-000-prose",
+    "target": "01-Notes/Elemental Composition and Uses and Exploitation of Minerals.md"
+   },
+   {
+    "pid": "EVS-v2pub-140-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-062-000-prose",
+    "target": "01-Notes/Endangered Species of India and Wildlife Legal Framework.md"
+   },
+   {
+    "pid": "EVS-v2pub-141-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-064-000-prose",
+    "target": "01-Notes/Endemic Plant Species of India.md"
+   },
+   {
+    "pid": "EVS-v2pub-142-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-047-000-prose",
+    "target": "01-Notes/Endemism and Endemic Species in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-143-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-058-000-prose",
+    "target": "01-Notes/Energy Distribution Across Trophic Levels in an Energy Pyramid.md"
+   },
+   {
+    "pid": "EVS-v2pub-144-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-067-000-prose",
+    "target": "01-Notes/Energy Flow in Ecosystem.md"
+   },
+   {
+    "pid": "EVS-v2pub-145-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-048-000-prose",
+    "target": "01-Notes/Energy Flow in Ecosystems and Grasshopper Adaptation.md"
+   },
+   {
+    "pid": "EVS-v2pub-146-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-175-000-prose",
+    "target": "01-Notes/Energy Plantations and Agricultural Waste Biomass.md"
+   },
+   {
+    "pid": "EVS-v2pub-147-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-038-000-prose",
+    "target": "01-Notes/Environmental Activism and Major Dam Projects in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-148-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-185-000-prose",
+    "target": "01-Notes/Environmental Impact of Coal Combustion and Global Distribution of Petroleum Reserves.md"
+   },
+   {
+    "pid": "EVS-v2pub-149-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-079-000-prose",
+    "target": "01-Notes/Environmental Impacts of Dams and the Shift to Small Hydel Projects.md"
+   },
+   {
+    "pid": "EVS-v2pub-150-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-115-000-prose",
+    "target": "01-Notes/Environmental Impacts of Mining Surface Water and Air Pollution.md"
+   },
+   {
+    "pid": "EVS-v2pub-151-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-009-000-prose",
+    "target": "01-Notes/Environmental Studies Field and Project Work Topics.md"
+   },
+   {
+    "pid": "EVS-v2pub-152-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-077-000-prose",
+    "target": "01-Notes/Environmental and Geological Impacts of Reservoirs.md"
+   },
+   {
+    "pid": "EVS-v2pub-153-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-200-000-prose",
+    "target": "01-Notes/Equitable Use of Resources for Sustainable Life Style Global Resource Disparity.md"
+   },
+   {
+    "pid": "EVS-v2pub-154-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-080-000-prose",
+    "target": "01-Notes/Estimates and Proportions of Earth's Species Diversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-155-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-029-000-prose",
+    "target": "01-Notes/Ethical and Existence Value in Biodiversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-156-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-028-000-prose",
+    "target": "01-Notes/Ethical and Existence Value of Biodiversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-157-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-019-000-prose",
+    "target": "01-Notes/Evolution of Human Technology From Agriculture to Artificial Intelligence.md"
+   },
+   {
+    "pid": "EVS-v2pub-158-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-087-000-prose",
+    "target": "01-Notes/Examples and Applications of Critical Metals and Minerals.md"
+   },
+   {
+    "pid": "EVS-v2pub-159-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-038-000-prose",
+    "target": "01-Notes/Examples of Symbiotic Interactions and Mutualism.md"
+   },
+   {
+    "pid": "EVS-v2pub-160-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-202-000-prose",
+    "target": "01-Notes/Exponential Growth and Sustainability Limits in Rich Nations.md"
+   },
+   {
+    "pid": "EVS-v2pub-161-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-036-000-prose",
+    "target": "01-Notes/External Video Resource on Natural Resources.md"
+   },
+   {
+    "pid": "EVS-v2pub-162-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-006-000-prose",
+    "target": "01-Notes/Faunal Analysis and the Shannon-Wiener Diversity Index.md"
+   },
+   {
+    "pid": "EVS-v2pub-163-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-065-000-prose",
+    "target": "01-Notes/Faunal Endemism in India and the Western Ghats.md"
+   },
+   {
+    "pid": "EVS-v2pub-164-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-040-000-prose",
+    "target": "01-Notes/Floral Analysis Tropical vs. Temperate Forest Biodiversity and Documentation.md"
+   },
+   {
+    "pid": "EVS-v2pub-165-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-064-000-prose",
+    "target": "01-Notes/Food Webs and Ecosystem Stability.md"
+   },
+   {
+    "pid": "EVS-v2pub-166-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-063-000-prose",
+    "target": "01-Notes/Formation and Nature of Food Webs.md"
+   },
+   {
+    "pid": "EVS-v2pub-167-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-155-000-prose",
+    "target": "01-Notes/Formation of P-N Junctions and Carrier Diffusion.md"
+   },
+   {
+    "pid": "EVS-v2pub-168-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-193-000-prose",
+    "target": "01-Notes/Fuel Comparison and Nuclear Energy Capacity in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-169-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-054-000-prose",
+    "target": "01-Notes/Functions of ecosystems Energy flow and nutrient cycling.md"
+   },
+   {
+    "pid": "EVS-v2pub-170-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-072-000-prose",
+    "target": "01-Notes/Functions, Prohibitions, and Facilities in a National Park.md"
+   },
+   {
+    "pid": "EVS-v2pub-171-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-032-000-prose",
+    "target": "01-Notes/Fundamental Characteristics of Ecosystems Abiotic Components.md"
+   },
+   {
+    "pid": "EVS-v2pub-172-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-055-000-prose",
+    "target": "01-Notes/Fundamentals of Chronobiology and Circadian Rhythms.md"
+   },
+   {
+    "pid": "EVS-v2pub-173-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-079-000-prose",
+    "target": "01-Notes/G-15 Countries and Gene Bank Conservation Initiatives.md"
+   },
+   {
+    "pid": "EVS-v2pub-174-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-092-000-prose",
+    "target": "01-Notes/Geographic Sources and Industrial Uses of Silver and Cobalt.md"
+   },
+   {
+    "pid": "EVS-v2pub-175-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-091-000-prose",
+    "target": "01-Notes/Geographic Sources and Practical Applications of Platinum and Gold.md"
+   },
+   {
+    "pid": "EVS-v2pub-176-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-138-000-prose",
+    "target": "01-Notes/Geographical Distribution of Land Degradation Types in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-177-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-104-000-prose",
+    "target": "01-Notes/Geographical Distribution of Other Commercially Used Minerals in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-178-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-023-000-prose",
+    "target": "01-Notes/Geographical and Ecological Profiles Nagarahole and Nallamala Hills.md"
+   },
+   {
+    "pid": "EVS-v2pub-179-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-174-000-prose",
+    "target": "01-Notes/Geothermal Plants and Biomass Energy Plantations.md"
+   },
+   {
+    "pid": "EVS-v2pub-180-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-036-000-prose",
+    "target": "01-Notes/Global Biodiversity and Species Discovery.md"
+   },
+   {
+    "pid": "EVS-v2pub-181-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-041-000-prose",
+    "target": "01-Notes/Global Estimates of Described Species.md"
+   },
+   {
+    "pid": "EVS-v2pub-182-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-046-000-prose",
+    "target": "01-Notes/Global Freshwater Distribution Endowed vs. Water-Poor Nations.md"
+   },
+   {
+    "pid": "EVS-v2pub-183-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-129-000-prose-r1",
+    "target": "01-Notes/Global Hot Spots of Biodiversity Species and Endemism Data.md"
+   },
+   {
+    "pid": "EVS-v2pub-184-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-172-000-prose",
+    "target": "01-Notes/Global Renewable Energy Leaders and India's Renewable Capacity Status.md"
+   },
+   {
+    "pid": "EVS-v2pub-185-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-093-000-prose",
+    "target": "01-Notes/Global Reserves and Applications of Nickel and Lithium.md"
+   },
+   {
+    "pid": "EVS-v2pub-186-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-056-000-prose",
+    "target": "01-Notes/Global Water Stress Realities (20252026).md"
+   },
+   {
+    "pid": "EVS-v2pub-187-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-146-000-prose",
+    "target": "01-Notes/Global and National Energy Demand and Per Capita Consumption Metrics.md"
+   },
+   {
+    "pid": "EVS-v2pub-188-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-121-000-prose",
+    "target": "01-Notes/Green Revolution in India (1960) and Arable Land Context.md"
+   },
+   {
+    "pid": "EVS-v2pub-189-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-057-000-prose",
+    "target": "01-Notes/Groundwater Abundance, Vulnerability, and Aquifers.md"
+   },
+   {
+    "pid": "EVS-v2pub-190-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-054-000-prose",
+    "target": "01-Notes/Groundwater Contamination and Global Safe Water Deficits.md"
+   },
+   {
+    "pid": "EVS-v2pub-191-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-060-000-prose",
+    "target": "01-Notes/Groundwater Depletion in Northern India and GRACE Satellite Observations.md"
+   },
+   {
+    "pid": "EVS-v2pub-192-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-144-000-prose",
+    "target": "01-Notes/Growing Energy Needs and Depletion of Fossil Fuel Resources.md"
+   },
+   {
+    "pid": "EVS-v2pub-193-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-058-000-prose",
+    "target": "01-Notes/Habitat Fragmentation, Poaching, and Medicinal Value of Wildlife.md"
+   },
+   {
+    "pid": "EVS-v2pub-194-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-180-000-prose",
+    "target": "01-Notes/Historical Context and Sources of Biodiesel and Hydrogen Fuels.md"
+   },
+   {
+    "pid": "EVS-v2pub-195-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-143-000-prose",
+    "target": "01-Notes/Historical Shifts in Energy Sources and the 1970s Oil Crisis.md"
+   },
+   {
+    "pid": "EVS-v2pub-196-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-050-000-prose",
+    "target": "01-Notes/Hot Spots of Biodiversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-197-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-018-000-prose",
+    "target": "01-Notes/Human Dependence on Nature and Biological Recycling.md"
+   },
+   {
+    "pid": "EVS-v2pub-198-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-030-000-prose",
+    "target": "01-Notes/Human-Induced Causes of Ecosystem Change.md"
+   },
+   {
+    "pid": "EVS-v2pub-199-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-167-000-prose",
+    "target": "01-Notes/Hydroelectric Power Generation Overview.md"
+   },
+   {
+    "pid": "EVS-v2pub-200-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-166-000-prose",
+    "target": "01-Notes/Hydropower Mechanism and India's Potential.md"
+   },
+   {
+    "pid": "EVS-v2pub-201-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-130-000-prose",
+    "target": "01-Notes/IUCN Endangered Species Categories and Criteria.md"
+   },
+   {
+    "pid": "EVS-v2pub-202-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-059-000-prose",
+    "target": "01-Notes/Illegal Wildlife Trade and Biodiversity Wealth in Developing Nations.md"
+   },
+   {
+    "pid": "EVS-v2pub-203-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-056-000-prose",
+    "target": "01-Notes/Impact of Environmental Pollution on Circadian Rhythms.md"
+   },
+   {
+    "pid": "EVS-v2pub-204-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-024-000-prose",
+    "target": "01-Notes/Impact of Indian Vulture Decline on Human Mortality.md"
+   },
+   {
+    "pid": "EVS-v2pub-205-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-068-000-prose",
+    "target": "01-Notes/Impact of Intensive Cropping and Irrigation on Desertification.md"
+   },
+   {
+    "pid": "EVS-v2pub-206-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-032-000-prose",
+    "target": "01-Notes/Impact of Overgrazing on Forest-Cleared Lands.md"
+   },
+   {
+    "pid": "EVS-v2pub-207-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-037-000-prose-r1",
+    "target": "01-Notes/Impact of Tropical Deforestation and Overview of Terrestrial Biodiversity (Biomes).md"
+   },
+   {
+    "pid": "EVS-v2pub-208-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-113-000-prose",
+    "target": "01-Notes/Impacts of Mining Landscape Devegetation and Land Subsidence.md"
+   },
+   {
+    "pid": "EVS-v2pub-209-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-048-000-prose",
+    "target": "01-Notes/India as a Center of Origin for Plant Species.md"
+   },
+   {
+    "pid": "EVS-v2pub-210-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-046-000-prose",
+    "target": "01-Notes/India as a Mega-Diversity Nation and Formulations of Beta Diversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-211-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-162-000-prose",
+    "target": "01-Notes/India's Cumulative Solar Power Capacity Breakdown.md"
+   },
+   {
+    "pid": "EVS-v2pub-212-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-127-000-prose-r1",
+    "target": "01-Notes/India's Major Biogeographic Habitats (Part 1).md"
+   },
+   {
+    "pid": "EVS-v2pub-213-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-199-000-prose",
+    "target": "01-Notes/India's Nationally Determined Contribution (NDC) Targets by 2030.md"
+   },
+   {
+    "pid": "EVS-v2pub-214-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-147-000-prose",
+    "target": "01-Notes/India's Rural Electrification, Demographics, and Power Capacity Profile.md"
+   },
+   {
+    "pid": "EVS-v2pub-215-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-107-000-prose",
+    "target": "01-Notes/Indian Scenario Environmental Impacts of Mineral Extraction and Use.md"
+   },
+   {
+    "pid": "EVS-v2pub-216-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-045-000-prose",
+    "target": "01-Notes/Influence of Light, Physical Factors, and Chemical Cues on Biological Processes.md"
+   },
+   {
+    "pid": "EVS-v2pub-217-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-053-000-prose",
+    "target": "01-Notes/Inter-linking of Food Chains and Introduction to the Food Web.md"
+   },
+   {
+    "pid": "EVS-v2pub-218-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-025-000-prose",
+    "target": "01-Notes/Introduction to Ecology and Human Environmental Impact.md"
+   },
+   {
+    "pid": "EVS-v2pub-219-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-142-000-prose",
+    "target": "01-Notes/Introduction to Energy Resources and Development.md"
+   },
+   {
+    "pid": "EVS-v2pub-220-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-002-000-prose",
+    "target": "01-Notes/Introduction to Environmental Sciences Section Header.md"
+   },
+   {
+    "pid": "EVS-v2pub-221-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-009-000-prose",
+    "target": "01-Notes/Introduction to Forest Ecosystems.md"
+   },
+   {
+    "pid": "EVS-v2pub-222-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-191-000-prose",
+    "target": "01-Notes/Introduction to Nuclear Energy and Nuclear Fission.md"
+   },
+   {
+    "pid": "EVS-v2pub-223-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-163-000-prose",
+    "target": "01-Notes/Introduction to Wind Energy.md"
+   },
+   {
+    "pid": "EVS-v2pub-224-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-078-000-prose",
+    "target": "01-Notes/Introduction to the Nitrogen Cycle.md"
+   },
+   {
+    "pid": "EVS-v2pub-225-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-083-000-prose",
+    "target": "01-Notes/Key Components of the Phosphorus Cycle.md"
+   },
+   {
+    "pid": "EVS-v2pub-226-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-169-000-prose",
+    "target": "01-Notes/Key Global and Indian Tidal Power Sites.md"
+   },
+   {
+    "pid": "EVS-v2pub-227-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-021-000-prose",
+    "target": "01-Notes/Key National Parks in India Kanha, Kaziranga, and Keibul Lamjao.md"
+   },
+   {
+    "pid": "EVS-v2pub-228-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-043-000-prose",
+    "target": "01-Notes/Key Properties of Water Anomalous Expansion, Electrolysis, and Biological Importance.md"
+   },
+   {
+    "pid": "EVS-v2pub-229-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-119-000-prose",
+    "target": "01-Notes/Land and Soil as Resources.md"
+   },
+   {
+    "pid": "EVS-v2pub-230-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-120-000-prose",
+    "target": "01-Notes/Leading Countries by Arable Land Area.md"
+   },
+   {
+    "pid": "EVS-v2pub-231-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-011-000-prose",
+    "target": "01-Notes/Legal Definition of Environment under the Environment Protection Act 1986.md"
+   },
+   {
+    "pid": "EVS-v2pub-232-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-113-000-prose",
+    "target": "01-Notes/Light Independent Reactions and Energy Flow in the Food Chain.md"
+   },
+   {
+    "pid": "EVS-v2pub-233-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-123-000-prose",
+    "target": "01-Notes/Light Independent Reactions and Energy Flow.md"
+   },
+   {
+    "pid": "EVS-v2pub-234-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-016-000-prose",
+    "target": "01-Notes/List of Selected Forests and National Parks in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-235-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-086-000-prose",
+    "target": "01-Notes/List of the 17 Rare Earth Elements.md"
+   },
+   {
+    "pid": "EVS-v2pub-236-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-057-000-prose",
+    "target": "01-Notes/Loss of Habitat and Causes.md"
+   },
+   {
+    "pid": "EVS-v2pub-237-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-034-000-prose",
+    "target": "01-Notes/Major Activities in Forests Timber Extraction and Mining.md"
+   },
+   {
+    "pid": "EVS-v2pub-238-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-020-000-prose",
+    "target": "01-Notes/Major Anthropogenic Environmental Threats and Pollutants.md"
+   },
+   {
+    "pid": "EVS-v2pub-239-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-029-000-prose",
+    "target": "01-Notes/Major Causes of Deforestation Shifting Cultivation.md"
+   },
+   {
+    "pid": "EVS-v2pub-240-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-033-000-prose",
+    "target": "01-Notes/Major Consequences of Deforestation.md"
+   },
+   {
+    "pid": "EVS-v2pub-241-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-103-000-prose",
+    "target": "01-Notes/Major Energy-Generating Minerals of India and Their Geographic Distribution.md"
+   },
+   {
+    "pid": "EVS-v2pub-242-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-043-000-prose",
+    "target": "01-Notes/Major Pathways of Biomass Degradation and Nutrient Cycling in Ecosystems.md"
+   },
+   {
+    "pid": "EVS-v2pub-243-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-089-000-prose",
+    "target": "01-Notes/Major Producer Countries and Uses of Copper, Iron, and Lead.md"
+   },
+   {
+    "pid": "EVS-v2pub-244-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-088-000-prose",
+    "target": "01-Notes/Major Reserves and Uses of Aluminium and Chromium.md"
+   },
+   {
+    "pid": "EVS-v2pub-245-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-047-000-prose",
+    "target": "01-Notes/Major River Systems in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-246-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-048-000-prose",
+    "target": "01-Notes/Major Rivers of India.md"
+   },
+   {
+    "pid": "EVS-v2pub-247-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-161-000-prose",
+    "target": "01-Notes/Major Solar Power Parks in India Bhadla and Khavda.md"
+   },
+   {
+    "pid": "EVS-v2pub-248-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-098-000-prose",
+    "target": "01-Notes/Major uses of some non-metallic minerals.md"
+   },
+   {
+    "pid": "EVS-v2pub-249-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-061-000-prose",
+    "target": "01-Notes/Man-Wildlife Conflicts.md"
+   },
+   {
+    "pid": "EVS-v2pub-250-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-049-000-prose",
+    "target": "01-Notes/Marine Biodiversity of the Indian Coastline.md"
+   },
+   {
+    "pid": "EVS-v2pub-251-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-107-000-prose",
+    "target": "01-Notes/Marine Consumers, Decomposers, and Introduction to Estuary Ecosystem.md"
+   },
+   {
+    "pid": "EVS-v2pub-252-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-042-000-prose",
+    "target": "01-Notes/Marine versus Terrestrial Biodiversity at the Phylum Level.md"
+   },
+   {
+    "pid": "EVS-v2pub-253-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-060-000-prose",
+    "target": "01-Notes/Market Values of Illegal Wildlife and Animal Products.md"
+   },
+   {
+    "pid": "EVS-v2pub-254-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-118-000-prose",
+    "target": "01-Notes/Measures for Minimizing Environmental Impacts of Mining.md"
+   },
+   {
+    "pid": "EVS-v2pub-255-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-196-000-prose",
+    "target": "01-Notes/Mechanism and Energy Release of Nuclear Fusion.md"
+   },
+   {
+    "pid": "EVS-v2pub-256-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-079-000-prose",
+    "target": "01-Notes/Mechanisms and Agents of Nitrogen Fixation.md"
+   },
+   {
+    "pid": "EVS-v2pub-257-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-075-000-prose",
+    "target": "01-Notes/Mechanisms and Pathways of the Carbon Cycle.md"
+   },
+   {
+    "pid": "EVS-v2pub-258-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-017-000-prose",
+    "target": "01-Notes/Medicinal Natural Products from Plants and Marine Organisms.md"
+   },
+   {
+    "pid": "EVS-v2pub-259-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-016-000-prose",
+    "target": "01-Notes/Medicines Derived from Natural Products.md"
+   },
+   {
+    "pid": "EVS-v2pub-260-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-110-000-prose",
+    "target": "01-Notes/Methods and Impacts of Mining.md"
+   },
+   {
+    "pid": "EVS-v2pub-261-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-105-000-prose",
+    "target": "01-Notes/Mineral Resources Rank of India.md"
+   },
+   {
+    "pid": "EVS-v2pub-262-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-090-000-prose",
+    "target": "01-Notes/Mineral Resources Uses and Distribution of Manganese and Related Elements.md"
+   },
+   {
+    "pid": "EVS-v2pub-263-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-114-000-prose",
+    "target": "01-Notes/Mining Impacts Groundwater Contamination.md"
+   },
+   {
+    "pid": "EVS-v2pub-264-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-116-000-prose",
+    "target": "01-Notes/Mining Impacts Occupational Health Hazards and Noise.md"
+   },
+   {
+    "pid": "EVS-v2pub-265-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-022-000-prose",
+    "target": "01-Notes/Miscellaneous Protected Areas and Ecological Features in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-266-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-015-000-prose",
+    "target": "01-Notes/Multidisciplinary Nature of Environmental Studies.md"
+   },
+   {
+    "pid": "EVS-v2pub-267-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-077-000-prose",
+    "target": "01-Notes/National Bureau of Animal Genetic Resources (NBAGR).md"
+   },
+   {
+    "pid": "EVS-v2pub-268-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-078-000-prose",
+    "target": "01-Notes/National Facility for Plant Tissue Culture Repository (NFPTCR).md"
+   },
+   {
+    "pid": "EVS-v2pub-269-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-029-000-prose",
+    "target": "01-Notes/Natural Causes of Ecosystem Change.md"
+   },
+   {
+    "pid": "EVS-v2pub-270-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-190-000-prose",
+    "target": "01-Notes/Natural Gas Reserves and Utilization.md"
+   },
+   {
+    "pid": "EVS-v2pub-271-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-100-000-prose",
+    "target": "01-Notes/Natural Resources and Wealth of Nations.md"
+   },
+   {
+    "pid": "EVS-v2pub-272-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-122-000-prose",
+    "target": "01-Notes/Net Reaction of Light-Dependent Reactions in Oxygenic Photosynthesis.md"
+   },
+   {
+    "pid": "EVS-v2pub-273-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-181-000-prose",
+    "target": "01-Notes/Non-Renewable Energy Sources Coal Formation and Reserve Longevity.md"
+   },
+   {
+    "pid": "EVS-v2pub-274-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-194-000-prose",
+    "target": "01-Notes/Nuclear Fission of Uranium-235.md"
+   },
+   {
+    "pid": "EVS-v2pub-275-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-192-000-prose",
+    "target": "01-Notes/Nuclear Fuels and Reactions.md"
+   },
+   {
+    "pid": "EVS-v2pub-276-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-195-000-prose",
+    "target": "01-Notes/Nuclear Fusion Process and Current Status.md"
+   },
+   {
+    "pid": "EVS-v2pub-277-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-057-000-prose",
+    "target": "01-Notes/Nutrient Cycling and Biogeochemical Cycles.md"
+   },
+   {
+    "pid": "EVS-v2pub-278-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-074-000-prose",
+    "target": "01-Notes/Objectives and Examples of Ex-situ Conservation.md"
+   },
+   {
+    "pid": "EVS-v2pub-279-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-170-000-prose",
+    "target": "01-Notes/Ocean Thermal Energy Conversion (OTEC).md"
+   },
+   {
+    "pid": "EVS-v2pub-280-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-156-000-prose",
+    "target": "01-Notes/Operating Principle of a P-N Junction Photovoltaic Cell.md"
+   },
+   {
+    "pid": "EVS-v2pub-281-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-033-000-prose",
+    "target": "01-Notes/Option Value and Conservation of Biodiversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-282-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-032-000-prose",
+    "target": "01-Notes/Option Values of Biodiversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-283-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-026-000-prose",
+    "target": "01-Notes/Over Exploitation of Forests.md"
+   },
+   {
+    "pid": "EVS-v2pub-284-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-120-000-prose",
+    "target": "01-Notes/Overall Biochemical Stoichiometry of Photosynthesis.md"
+   },
+   {
+    "pid": "EVS-v2pub-285-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-114-000-prose",
+    "target": "01-Notes/Overall Photosynthesis Reaction and Key Enzymes.md"
+   },
+   {
+    "pid": "EVS-v2pub-286-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-094-000-prose",
+    "target": "01-Notes/Overview and Applications of Rare Earth Metals.md"
+   },
+   {
+    "pid": "EVS-v2pub-287-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-090-000-prose",
+    "target": "01-Notes/Overview and Definition of Forest Ecosystem.md"
+   },
+   {
+    "pid": "EVS-v2pub-288-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-077-000-prose",
+    "target": "01-Notes/Overview and Key Principle of the Carbon Cycle.md"
+   },
+   {
+    "pid": "EVS-v2pub-289-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-073-000-prose",
+    "target": "01-Notes/Overview and Sources of the Hydrologic Cycle.md"
+   },
+   {
+    "pid": "EVS-v2pub-290-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-110-000-prose",
+    "target": "01-Notes/Overview and Stages of the Photosynthesis Reaction.md"
+   },
+   {
+    "pid": "EVS-v2pub-291-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-082-000-prose",
+    "target": "01-Notes/Overview and Steps of the Phosphorous Cycle.md"
+   },
+   {
+    "pid": "EVS-v2pub-292-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-040-000-prose",
+    "target": "01-Notes/Overview and Unique Properties of Water Resources.md"
+   },
+   {
+    "pid": "EVS-v2pub-293-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-072-000-prose",
+    "target": "01-Notes/Overview of Biochemical Cycles.md"
+   },
+   {
+    "pid": "EVS-v2pub-294-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-183-000-prose",
+    "target": "01-Notes/Overview of Coal Reserves, Major Fields, and Coking Coal in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-295-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-124-000-prose",
+    "target": "01-Notes/Overview of External Respiration and Photorespiration.md"
+   },
+   {
+    "pid": "EVS-v2pub-296-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-006-000-prose",
+    "target": "01-Notes/Overview of Global Forest Resources and Distribution.md"
+   },
+   {
+    "pid": "EVS-v2pub-297-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-106-000-prose",
+    "target": "01-Notes/Overview of India's Merchandise Exports (2021-22, April-January).md"
+   },
+   {
+    "pid": "EVS-v2pub-298-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-106-000-prose",
+    "target": "01-Notes/Overview of Marine Ecosystem Abiotic and Producer Components.md"
+   },
+   {
+    "pid": "EVS-v2pub-299-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-168-000-prose",
+    "target": "01-Notes/Overview of Tidal and Wave Energy.md"
+   },
+   {
+    "pid": "EVS-v2pub-300-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-076-000-prose",
+    "target": "01-Notes/Overview of the Carbon Cycle.md"
+   },
+   {
+    "pid": "EVS-v2pub-301-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-045-000-prose-r1",
+    "target": "01-Notes/Overview of the Hydrological Cycle and Global Water Volume.md"
+   },
+   {
+    "pid": "EVS-v2pub-302-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-080-000-prose",
+    "target": "01-Notes/Overview of the Nitrogen Cycle Components and Biological Mediators.md"
+   },
+   {
+    "pid": "EVS-v2pub-303-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-085-000-prose",
+    "target": "01-Notes/Overview of the Oxygen and Sulfur Cycles.md"
+   },
+   {
+    "pid": "EVS-v2pub-304-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-007-000-prose",
+    "target": "01-Notes/Per Capita Forest Area by Selected Countries.md"
+   },
+   {
+    "pid": "EVS-v2pub-305-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-187-000-prose",
+    "target": "01-Notes/Petroleum Refining and Advantages Over Coal.md"
+   },
+   {
+    "pid": "EVS-v2pub-306-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-186-000-prose",
+    "target": "01-Notes/Petroleum Refining and Crude Oil Reserves.md"
+   },
+   {
+    "pid": "EVS-v2pub-307-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-111-000-prose",
+    "target": "01-Notes/Photochemical Pathways in Ecosystem Light Dependent Reactions of Photosynthesis.md"
+   },
+   {
+    "pid": "EVS-v2pub-308-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-041-000-prose",
+    "target": "01-Notes/Physical and Biochemical Drivers in Climate and Ecological Modeling.md"
+   },
+   {
+    "pid": "EVS-v2pub-309-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-041-000-prose",
+    "target": "01-Notes/Physical and Chemical Properties of Water Supporting Biological Systems.md"
+   },
+   {
+    "pid": "EVS-v2pub-310-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-040-000-prose",
+    "target": "01-Notes/Physico-chemical and physical factors in the environment.md"
+   },
+   {
+    "pid": "EVS-v2pub-311-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-073-000-prose",
+    "target": "01-Notes/Plant Gene Sanctuaries and Species-Specific Wildlife Conservation Projects.md"
+   },
+   {
+    "pid": "EVS-v2pub-312-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-140-000-prose",
+    "target": "01-Notes/Practical Measures for Domestic Water Conservation.md"
+   },
+   {
+    "pid": "EVS-v2pub-313-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-139-000-prose",
+    "target": "01-Notes/Practical Measures to Conserve Water.md"
+   },
+   {
+    "pid": "EVS-v2pub-314-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-198-000-prose",
+    "target": "01-Notes/Present Energy Scenario.md"
+   },
+   {
+    "pid": "EVS-v2pub-315-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-030-000-prose",
+    "target": "01-Notes/Pressures on Forests Fuel Requirements and Industrial Raw Materials.md"
+   },
+   {
+    "pid": "EVS-v2pub-316-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-020-000-prose",
+    "target": "01-Notes/Productive Use Values of Biodiversity and Commercial Products.md"
+   },
+   {
+    "pid": "EVS-v2pub-317-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-019-000-prose-r1",
+    "target": "01-Notes/Productive Use Values of Biodiversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-318-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-017-000-prose",
+    "target": "01-Notes/Protected Areas and Forests of India Locations and Characteristics.md"
+   },
+   {
+    "pid": "EVS-v2pub-319-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-024-000-prose",
+    "target": "01-Notes/Protected Areas and Forests of India.md"
+   },
+   {
+    "pid": "EVS-v2pub-320-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-068-000-prose",
+    "target": "01-Notes/Protected Areas and In-Situ Conservation Network.md"
+   },
+   {
+    "pid": "EVS-v2pub-321-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-123-000-prose",
+    "target": "01-Notes/Ranking of Countries by Total Area.md"
+   },
+   {
+    "pid": "EVS-v2pub-322-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-121-000-prose",
+    "target": "01-Notes/Reactions in Bacteria Anaerobic Photosynthesis and Energy Carrier Equivalents.md"
+   },
+   {
+    "pid": "EVS-v2pub-323-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-176-000-prose",
+    "target": "01-Notes/Real-World Applications and Examples of Biomass Energy.md"
+   },
+   {
+    "pid": "EVS-v2pub-324-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-010-000-prose",
+    "target": "01-Notes/Recommended Texts and Resources for Environmental Studies.md"
+   },
+   {
+    "pid": "EVS-v2pub-325-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-020-000-prose",
+    "target": "01-Notes/Record for Conservation and Sustainability.md"
+   },
+   {
+    "pid": "EVS-v2pub-326-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-013-000-prose",
+    "target": "01-Notes/Recorded Forest Area and Classification.md"
+   },
+   {
+    "pid": "EVS-v2pub-327-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-042-000-prose",
+    "target": "01-Notes/Reference Link for Environmental Engineering Video.md"
+   },
+   {
+    "pid": "EVS-v2pub-328-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-087-000-prose-r1",
+    "target": "01-Notes/Reference to Video on Biogeochemical Cycles.md"
+   },
+   {
+    "pid": "EVS-v2pub-329-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-035-000-prose",
+    "target": "01-Notes/Regional Case Examples of Mining Impacts and Threats in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-330-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-008-000-prose",
+    "target": "01-Notes/Regional Forest Loss and Commercial Uses of Forests.md"
+   },
+   {
+    "pid": "EVS-v2pub-331-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-044-000-prose",
+    "target": "01-Notes/Regional or Local Biodiversity and Alpha Richness.md"
+   },
+   {
+    "pid": "EVS-v2pub-332-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-071-000-prose",
+    "target": "01-Notes/Relationship Between Biosphere Reserves and National Parks.md"
+   },
+   {
+    "pid": "EVS-v2pub-333-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-069-000-prose",
+    "target": "01-Notes/Remedial Measures in Agriculture and Forestry.md"
+   },
+   {
+    "pid": "EVS-v2pub-334-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-117-000-prose",
+    "target": "01-Notes/Remedial Measures in Mining Operations.md"
+   },
+   {
+    "pid": "EVS-v2pub-335-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-150-000-prose",
+    "target": "01-Notes/Renewable Energy Resources Fundamentals of Solar Energy.md"
+   },
+   {
+    "pid": "EVS-v2pub-336-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-201-000-prose",
+    "target": "01-Notes/Resource Consumption and Economic Disparity in Less Developed Countries (LDCs).md"
+   },
+   {
+    "pid": "EVS-v2pub-337-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-095-000-prose",
+    "target": "01-Notes/Resource Demands of Future AIML Rare Earths and Energy.md"
+   },
+   {
+    "pid": "EVS-v2pub-338-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-003-000-prose",
+    "target": "01-Notes/Resource Depletion and Classification of Nonrenewable Resources.md"
+   },
+   {
+    "pid": "EVS-v2pub-339-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-117-000-prose",
+    "target": "01-Notes/Resource Link for United Nations Sustainable Development Goals Video.md"
+   },
+   {
+    "pid": "EVS-v2pub-340-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-012-000-prose",
+    "target": "01-Notes/Restoring Ecosystems and Cheetah Reintroduction in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-341-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-101-000-prose",
+    "target": "01-Notes/Role of Natural Resources and Technology in Economic Development USA vs. Japan.md"
+   },
+   {
+    "pid": "EVS-v2pub-342-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-096-000-prose",
+    "target": "01-Notes/Role of Rare Earth Elements in Renewable Energy Technologies.md"
+   },
+   {
+    "pid": "EVS-v2pub-343-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-025-000-prose",
+    "target": "01-Notes/Safety Precaution and Video Reference Nagpanchami Festival in Bihar.md"
+   },
+   {
+    "pid": "EVS-v2pub-344-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-013-000-prose",
+    "target": "01-Notes/Saving Humanity from Emerging Disasters and Dangers.md"
+   },
+   {
+    "pid": "EVS-v2pub-345-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-050-000-prose",
+    "target": "01-Notes/Sectoral Water Withdrawal and Use Patterns.md"
+   },
+   {
+    "pid": "EVS-v2pub-346-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-014-000-prose",
+    "target": "01-Notes/Segments of the Environment.md"
+   },
+   {
+    "pid": "EVS-v2pub-347-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-042-000-prose",
+    "target": "01-Notes/Sequoia Trees and Characteristic Height.md"
+   },
+   {
+    "pid": "EVS-v2pub-348-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-128-000-prose",
+    "target": "01-Notes/Seven Methods of Soil Conservation.md"
+   },
+   {
+    "pid": "EVS-v2pub-349-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-004-000-prose",
+    "target": "01-Notes/Shannon and Simpson Diversity Indices.md"
+   },
+   {
+    "pid": "EVS-v2pub-350-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-086-000-prose",
+    "target": "01-Notes/Simplified Schematic of the Oxygen Cycle.md"
+   },
+   {
+    "pid": "EVS-v2pub-351-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-022-000-prose",
+    "target": "01-Notes/Smuggling and Trade of Wildlife Products.md"
+   },
+   {
+    "pid": "EVS-v2pub-352-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-024-000-prose",
+    "target": "01-Notes/Social and Psycho-Spiritual Value of Biodiversity.md"
+   },
+   {
+    "pid": "EVS-v2pub-353-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-132-000-prose",
+    "target": "01-Notes/Soil Conservation Practices Terracing and Strip Cropping.md"
+   },
+   {
+    "pid": "EVS-v2pub-354-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-151-000-prose",
+    "target": "01-Notes/Solar Energy Applications, Solarimeters, and Passive Heat Collectors.md"
+   },
+   {
+    "pid": "EVS-v2pub-355-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-160-000-prose",
+    "target": "01-Notes/Solar Power Plants and Photovoltaic Systems in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-356-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-055-000-prose",
+    "target": "01-Notes/Species Extinction Rates and Ecological Consequences.md"
+   },
+   {
+    "pid": "EVS-v2pub-357-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-074-000-prose",
+    "target": "01-Notes/Steps Involved in the Hydrologic Cycle.md"
+   },
+   {
+    "pid": "EVS-v2pub-358-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-085-000-prose",
+    "target": "01-Notes/Strategic Importance and Global Consumption of Metals.md"
+   },
+   {
+    "pid": "EVS-v2pub-359-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-112-000-prose",
+    "target": "01-Notes/Strip Mining and Introduction to Environmental Damage from Mining.md"
+   },
+   {
+    "pid": "EVS-v2pub-360-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-060-000-prose",
+    "target": "01-Notes/Structure and Trophic Flow of a Grazing Food Chain.md"
+   },
+   {
+    "pid": "EVS-v2pub-361-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-034-000-prose",
+    "target": "01-Notes/Structure of Ecosystem Food Chains, Food Webs, and Trophic Levels.md"
+   },
+   {
+    "pid": "EVS-v2pub-362-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-076-000-prose",
+    "target": "01-Notes/Successful Cryopreservation of Plant Seeds in Liquid Nitrogen.md"
+   },
+   {
+    "pid": "EVS-v2pub-363-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-004-000-prose",
+    "target": "01-Notes/Sustainable Use of Resources.md"
+   },
+   {
+    "pid": "EVS-v2pub-364-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-006-000-prose",
+    "target": "01-Notes/Syllabus Breakdown Environmental Decision Making Tools and Contemporary Environmental Issues.md"
+   },
+   {
+    "pid": "EVS-v2pub-365-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-096-000-prose",
+    "target": "01-Notes/Tertiary Consumers and Saprotrophs (Decomposers).md"
+   },
+   {
+    "pid": "EVS-v2pub-366-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-072-000-prose",
+    "target": "01-Notes/The Cauvery Water Dispute and Interstate River Conflicts.md"
+   },
+   {
+    "pid": "EVS-v2pub-367-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-015-000-prose",
+    "target": "01-Notes/The Larger Forests in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-368-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-081-000-prose",
+    "target": "01-Notes/The Nitrogen Cycle.md"
+   },
+   {
+    "pid": "EVS-v2pub-369-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-084-000-prose",
+    "target": "01-Notes/The Phosphorous Cycle.md"
+   },
+   {
+    "pid": "EVS-v2pub-370-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-116-000-prose",
+    "target": "01-Notes/The United Nations Sustainability Framework and SDGs.md"
+   },
+   {
+    "pid": "EVS-v2pub-371-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-063-000-prose",
+    "target": "01-Notes/Threatened and Endangered Species in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-372-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-054-000-prose",
+    "target": "01-Notes/Threats to Biodiversity and Rates of Extinction.md"
+   },
+   {
+    "pid": "EVS-v2pub-373-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-011-000-prose",
+    "target": "01-Notes/Tiger Count Maintenance in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-374-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-014-000-prose",
+    "target": "01-Notes/Top States by Forest Cover Area in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-375-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-204-000-prose",
+    "target": "01-Notes/Top Sustainable Countries.md"
+   },
+   {
+    "pid": "EVS-v2pub-376-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-122-000-prose",
+    "target": "01-Notes/Top Ten Countries Ranked by Arable Land.md"
+   },
+   {
+    "pid": "EVS-v2pub-377-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-157-000-prose",
+    "target": "01-Notes/Top Uses for Solar Energy.md"
+   },
+   {
+    "pid": "EVS-v2pub-378-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-063-000-prose",
+    "target": "01-Notes/Top Water Rich Countries.md"
+   },
+   {
+    "pid": "EVS-v2pub-379-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-074-000-prose",
+    "target": "01-Notes/Traditional Water Managers Neerkatti, Havaldars, and Jaghyas.md"
+   },
+   {
+    "pid": "EVS-v2pub-380-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-028-000-prose",
+    "target": "01-Notes/Trends in Forest Cover in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-381-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-105-000-prose",
+    "target": "01-Notes/Trophic Components of Freshwater and Lotic Ecosystems.md"
+   },
+   {
+    "pid": "EVS-v2pub-382-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-091-000-prose",
+    "target": "01-Notes/Trophic Levels and Biotic Components of a Forest Ecosystem.md"
+   },
+   {
+    "pid": "EVS-v2pub-383-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-182-000-prose",
+    "target": "01-Notes/Types of Coal and Coal Production Data (2022-23).md"
+   },
+   {
+    "pid": "EVS-v2pub-384-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-061-000-prose",
+    "target": "01-Notes/Types of Food Chains Detritus Food Chain.md"
+   },
+   {
+    "pid": "EVS-v2pub-385-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-084-000-prose",
+    "target": "01-Notes/Types of Minerals and Historical Periods.md"
+   },
+   {
+    "pid": "EVS-v2pub-386-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-126-000-prose",
+    "target": "01-Notes/Types of Soil Erosion Normal vs. Accelerated Erosion.md"
+   },
+   {
+    "pid": "EVS-v2pub-387-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-111-000-prose",
+    "target": "01-Notes/Types of Surface Mining Open-pit Mining and Dredging.md"
+   },
+   {
+    "pid": "EVS-v2pub-388-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-076-000-prose",
+    "target": "01-Notes/Upstream Environmental Problems of Dam and Reservoir Projects.md"
+   },
+   {
+    "pid": "EVS-v2pub-389-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-159-000-prose",
+    "target": "01-Notes/Use of Fresnel Lenses and Solar Furnaces.md"
+   },
+   {
+    "pid": "EVS-v2pub-390-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-015-000-prose",
+    "target": "01-Notes/Value of Biodiversity Overview and Consumptive Use Value.md"
+   },
+   {
+    "pid": "EVS-v2pub-391-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-017-000-prose",
+    "target": "01-Notes/Video Resource Extinction of Dodos.md"
+   },
+   {
+    "pid": "EVS-v2pub-392-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-056-000-prose",
+    "target": "01-Notes/Video on Environmental Challenges on Earth.md"
+   },
+   {
+    "pid": "EVS-v2pub-393-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-158-000-prose",
+    "target": "01-Notes/Video on Photovoltaic Power Generation.md"
+   },
+   {
+    "pid": "EVS-v2pub-394-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-025-000-prose",
+    "target": "01-Notes/Visual Representation of a Temperate Deciduous Forest Biome.md"
+   },
+   {
+    "pid": "EVS-v2pub-395-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-053-000-prose",
+    "target": "01-Notes/Water A Precious Natural Resource and Groundwater Depletion.md"
+   },
+   {
+    "pid": "EVS-v2pub-396-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-071-000-prose",
+    "target": "01-Notes/Water Allocation and Rights under the Indus Water Treaty (IWT).md"
+   },
+   {
+    "pid": "EVS-v2pub-397-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-073-000-prose",
+    "target": "01-Notes/Water Conflicts and Traditional Water Management in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-398-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-141-000-prose",
+    "target": "01-Notes/Water Conservation Practices Efficient Irrigation and Domestic Water Harvesting.md"
+   },
+   {
+    "pid": "EVS-v2pub-399-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-061-000-prose",
+    "target": "01-Notes/Water Logging and Definition of Surface Water.md"
+   },
+   {
+    "pid": "EVS-v2pub-400-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-055-000-prose",
+    "target": "01-Notes/Water Scarcity and Fetching Burden in Rural India.md"
+   },
+   {
+    "pid": "EVS-v2pub-401-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-049-000-prose",
+    "target": "01-Notes/Water Use and Over-Exploitation.md"
+   },
+   {
+    "pid": "EVS-v2pub-402-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-051-000-prose",
+    "target": "01-Notes/Water export through crops export.md"
+   },
+   {
+    "pid": "EVS-v2pub-403-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-064-000-prose",
+    "target": "01-Notes/Water-Poor Countries and the Ottawa River Basin.md"
+   },
+   {
+    "pid": "EVS-v2pub-404-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-53fe9043-031-000-prose",
+    "target": "01-Notes/Ways Humans Can Prevent Ecosystem Changes.md"
+   },
+   {
+    "pid": "EVS-v2pub-405-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-164-000-prose",
+    "target": "01-Notes/Wind Farm Location Requirements and India's Wind Power Status.md"
+   },
+   {
+    "pid": "EVS-v2pub-406-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-165-000-prose",
+    "target": "01-Notes/Wind Mills in India.md"
+   },
+   {
+    "pid": "EVS-v2pub-407-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-ed6d2fc0-152-000-prose",
+    "target": "01-Notes/Working Principles of Solar Cookers and Solar Water Heaters.md"
+   },
+   {
+    "pid": "EVS-v2pub-408-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "EVS-9a5f2ae9-070-000-prose",
+    "target": "01-Notes/Zonation of a Biosphere Reserve.md"
+   },
+   {
+    "images_embedded": 332,
+    "mocs_written": 38,
+    "notes_touched": 575,
+    "result": "enriched",
+    "source_links_fixed": 341,
+    "target": "<enrichment>",
+    "wikilinks_added": 206
+   }
+  ],
+  "seconds": 350.3
+ },
+ "schema": "secondbrain.course-pass-v2/1",
+ "stages": {},
+ "what_passed": {
+  "blank_pages": [],
+  "notes_excluded_incomplete": [],
+  "notes_published": 409,
+  "notes_refused": 1,
+  "taught_pages": 414,
+  "unsupported_pages": []
+ }
+}

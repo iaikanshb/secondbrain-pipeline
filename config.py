@@ -188,7 +188,15 @@ def load_gemini_keys(include_vertex: bool = False) -> list[str]:
             keys += [line.strip() for line in f if line.strip() and not line.startswith("#")]
         break
 
-    if include_vertex and has_vertex_adc():
+    # The paid Vertex ADC lane is opt-in per run: SECONDBRAIN_ALLOW_VERTEX=1
+    # (or SECONDBRAIN_VERTEX_FIRST=1 during the 2026-10 build). With neither
+    # set, the pipeline runs on the free AI Studio keys alone -- by design,
+    # per the user's standing rule that the completed vault must sustain
+    # itself without paid calls.
+    vertex_allowed = os.environ.get(
+        "SECONDBRAIN_ALLOW_VERTEX",
+        os.environ.get("SECONDBRAIN_VERTEX_FIRST", "0")) == "1"
+    if include_vertex and vertex_allowed and has_vertex_adc():
         keys.append(VERTEX_SENTINEL)
 
     keys = list(dict.fromkeys(keys))

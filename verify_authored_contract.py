@@ -39,7 +39,7 @@ PLACEHOLDER = re.compile(r"(?<![\\A-Za-z}_^])\{\w+\}|\[TODO\]|\bTODO\b"
 # `<CR><LF>`, "<file>" -- is carried verbatim under teaching policy V2 and
 # is NOT a template placeholder; a real template token would never be
 # typeset as literal code or quoted slide text.
-_VERBATIM_SPAN = re.compile(r"`[^`\n]*`|\"[^\"\n]*\"")
+_VERBATIM_SPAN = re.compile(r"```[^`]*```|`[^`\n]*`|\"[^\"\n]*\"", re.S)
 
 
 def _without_verbatim_spans(text: str) -> str:
