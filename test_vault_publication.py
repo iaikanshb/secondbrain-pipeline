@@ -32,8 +32,6 @@ class PublicationTests(unittest.TestCase):
 
         # hard deniers: publication must make NONE of these calls
         self.deniers = {}
-        import embeddings
-        import flashcards
         import gemini_client
         import vault
         import vault_ownership
@@ -42,8 +40,6 @@ class PublicationTests(unittest.TestCase):
             ("legacy writer", vault, "write_note"),
             ("legacy moc writer", vault, "write_moc"),
             ("git", vault, "git_commit"),
-            ("embedding", embeddings, "reindex_note"),
-            ("cards", flashcards, "append_flashcards"),
             ("gemini text_call", gemini_client, "text_call"),
             ("gemini json_call", gemini_client, "json_call"),
         ]

@@ -1,0 +1,12 @@
+#!/bin/bash
+# Build one course through the V2 teaching pipeline into the fresh vault.
+#   usage: secondbrain-build <COURSE> [extra build_course_v2.py flags]
+# Requires: PDFs in $SECONDBRAIN_V2_RESOURCES (default
+# ~/Documents/second-brain-v2/02-Resources) and a docs/COURSES_V2.json entry.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+COURSE="${1:?usage: secondbrain-build <COURSE> (see docs/COURSES_V2.json)}"
+shift || true
+export SECONDBRAIN_VAULT="${SECONDBRAIN_VAULT:-$HOME/Documents/second-brain-v2}"
+export SECONDBRAIN_V2_RESOURCES="${SECONDBRAIN_V2_RESOURCES:-$SECONDBRAIN_VAULT/02-Resources}"
+exec .venv/bin/python backfill/build_course_v2.py --course "$COURSE" "$@"

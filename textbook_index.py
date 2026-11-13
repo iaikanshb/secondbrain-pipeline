@@ -84,21 +84,6 @@ def _migrate_legacy_db() -> None:
     shutil.move(legacy, config.TEXTBOOK_DB)
 
 
-def _verify_indexed_pages(book_id: int, expected_pages: int) -> bool:
-    """A crash between the books INSERT and the last pages INSERT (or a
-    truncated sync of the DB file) can leave a book row whose page rows are
-    incomplete -- has_book_for() then says yes while search() quietly
-    misses most of the book. Cheap COUNT(*) check."""
-    conn = _connect()
-    try:
-        (actual,) = conn.execute(
-            "SELECT COUNT(*) FROM pages WHERE book_id = ?", (book_id,)
-        ).fetchone()
-    finally:
-        conn.close()
-    return actual >= expected_pages
-
-
 def self_heal() -> list[str]:
     """Re-index any source recorded in the manifest but missing (or
     under-page-count) in the live DB, migrating a legacy project-root DB

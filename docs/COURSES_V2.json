@@ -56,7 +56,15 @@
       "CN_L11-RDT-bit error.pdf",
       "CN_L12- RDT-loss, GBN.pdf",
       "CN_L13.pdf",
-      "CN_L14.pdf"
+      "CN_L14.pdf",
+      "CN_L15_TCP_Performance.pdf",
+      "CN_L16_Quiz2_NetworkLayer_Intro.pdf",
+      "CN_L17_Buffering_Subnets.pdf",
+      "CN_L18_DHCP_NAT.pdf",
+      "CN_L19_IPv6_Middleboxes.pdf",
+      "CN_L20_BGP_OSPF_ICMP.pdf",
+      "CN_Tutorial6.pdf",
+      "CN_Tutorial7.pdf"
     ],
     "textbook": "Computer Networking A Top-Down Approach, 8th Edition by James F. Kurose, Keith W. Ross-Pearson-9780136681557.pdf",
     "readings": [],

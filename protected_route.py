@@ -29,9 +29,7 @@ import os
 from typing import Any, Dict, List, Optional, Sequence
 
 import config
-import filing
-import moc
-import practice
+import vault
 import vault_staging as vs
 
 RUN_MANIFEST_SCHEMA = "phase0-protected-route/1"
@@ -42,11 +40,6 @@ def _require_str(value: Any, name: str) -> str:
         raise TypeError(f"{name} must be a str")
     return value
 
-
-def _proposal_id(namespace: str, suffix: str) -> str:
-    proposal_id = f"{namespace}-{suffix}"
-    vs._validate_proposal_id(proposal_id)
-    return proposal_id
 
 
 def _outside_vault(vault_root: str, path: str) -> bool:
@@ -66,30 +59,89 @@ def ownership_snapshot(vault_root: str, relative_path: str,
                                        list(trusted_commits))
 
 
+def _stage_notes(candidates, *, source_name, stage_root, proposal_namespace):
+    """Stage prepared note candidates as proposals (STAGES ONLY).
+
+    The trusted client ``source_name`` OVERRIDES any provenance field the
+    candidate carries.  Validates every input before the first artifact; a
+    failure after an earlier candidate keeps its evidence.  No model calls,
+    no live-vault writes.
+    """
+    if source_name:
+        vault.read_source_labels([source_name], path="<source>")
+    vs._validate_proposal_id(proposal_namespace)
+    prepared = []
+    for index, record in enumerate(candidates):
+        if not isinstance(record, dict):
+            raise TypeError(f"candidate {index}: must be a dict")
+        title = record.get("title")
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError(f"candidate {index}: title must be a non-empty str")
+        sanitized_title = vault.sanitize_title(title)
+        if not sanitized_title:
+            raise ValueError(f"candidate {index}: title sanitizes to empty")
+        vs._validate_relative_path(os.path.relpath(
+            os.path.join(config.NOTES, sanitized_title + ".md"), config.VAULT))
+        course = record.get("course", "")
+        if not isinstance(course, str):
+            raise TypeError(f"candidate {index}: course must be a str")
+        tags = record.get("tags", [])
+        if not isinstance(tags, list) or not all(isinstance(x, str) for x in tags):
+            raise TypeError(f"candidate {index}: tags must be a list of str")
+        created = record.get("created")
+        if not isinstance(created, str):
+            raise TypeError(f"candidate {index}: created must be a str")
+        status = record.get("status")
+        if not isinstance(status, str):
+            raise TypeError(f"candidate {index}: status must be a str")
+        body = record.get("body")
+        if not isinstance(body, str) or not body.strip():
+            raise ValueError(f"candidate {index}: body must be a non-empty str")
+        prepared.append({"title": title, "course": course, "tags": list(tags),
+                         "created": created, "status": status, "body": body})
+    # literal root binding + marker gate BEFORE the first artifact
+    v_fd, v_id, s_fd, s_id = vs._validate_roots(config.VAULT, stage_root)
+    try:
+        vs._require_marker(s_fd, s_id, stage_root, v_id, config.VAULT)
+    finally:
+        os.close(v_fd)
+        os.close(s_fd)
+    if not prepared:
+        return []
+    receipts = []
+    for index, candidate in enumerate(prepared):
+        proposal_id = f"{proposal_namespace}-{index:03d}"
+        receipts.append(vault.stage_markdown(
+            "note",
+            title=candidate["title"],
+            course=candidate["course"],
+            tags=candidate["tags"],
+            source=source_name,
+            created=candidate["created"],
+            status=candidate["status"],
+            body=candidate["body"],
+            stage_root=stage_root,
+            proposal_id=proposal_id))
+    return receipts
+
+
 def stage_document(
     *,
     source_name: str,
     stage_root: str,
     proposal_namespace: str,
     notes: Sequence[dict] = (),
-    practice_candidate: Optional[dict] = None,
-    lecture_moc_candidate: Optional[dict] = None,
-    course_moc_candidate: Optional[dict] = None,
     vault_root: Optional[str] = None,
     trusted_commits: Sequence[str] = (),
     run_manifest_path: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Stage one prepared source document as protected proposals.
+    """Stage one prepared source document's notes as protected proposals.
 
-    ``source_name`` is the TRUSTED client filename label.  ``notes``,
-    ``practice_candidate``, ``lecture_moc_candidate`` and
-    ``course_moc_candidate`` are PREPARED records (the output of the
-    ``prepare_*`` helpers); this function never prepares, expands or merges
-    anything itself.
-
-    Returns the run manifest: the staged proposals with their fresh
-    read-only ownership snapshots, plus the explicit facts that no live
-    write, promotion, Git operation, card append or done-mark happened.
+    ``notes`` are PREPARED records; this function never prepares, expands
+    or merges anything itself.  Returns the run manifest: the staged
+    proposals with fresh read-only ownership snapshots, plus the explicit
+    facts that no live write, promotion, Git operation or done-mark
+    happened.
     """
     source_name = _require_str(source_name, "source_name")
     stage_root = _require_str(stage_root, "stage_root")
@@ -107,28 +159,9 @@ def stage_document(
     vault = os.path.abspath(vault_root or config.VAULT)
     trusted = list(trusted_commits or [])
 
-    receipts: List[Dict[str, Any]] = []
-    if notes:
-        receipts.extend(filing.stage_transcript(
-            list(notes), source_name=source_name, stage_root=stage_root,
-            proposal_namespace=proposal_namespace))
-    if practice_candidate is not None:
-        receipts.append(practice.stage_practice(
-            practice_candidate, source_name=source_name,
-            stage_root=stage_root,
-            proposal_id=_proposal_id(proposal_namespace, "practice")))
-    if lecture_moc_candidate is not None:
-        receipts.append(moc.stage_lecture_moc(
-            lecture_moc_candidate, source_name=source_name,
-            stage_root=stage_root,
-            proposal_id=_proposal_id(proposal_namespace, "lecture-moc")))
-    if course_moc_candidate is not None:
-        # A course aggregate has no source document; an empty trusted label
-        # is the accepted convention for aggregates.
-        receipts.append(moc.stage_course_moc(
-            course_moc_candidate, source_name="",
-            stage_root=stage_root,
-            proposal_id=_proposal_id(proposal_namespace, "course-moc")))
+    receipts: List[Dict[str, Any]] = _stage_notes(
+        list(notes), source_name=source_name, stage_root=stage_root,
+        proposal_namespace=proposal_namespace)
 
     proposals = []
     for receipt in receipts:

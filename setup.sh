@@ -12,6 +12,5 @@ echo "Installing dependencies..."
 
 echo "Setup complete!"
 echo "To use this pipeline:"
-echo "  source .venv/bin/activate"
-echo "  python backfill/backfill.py --help"
-echo "Configure GEMINI_API_KEY or an ignored local key file before running."
+echo "  cp .env.example .env   # then edit it (key file path)"
+echo "  bin/secondbrain-build <COURSE>   # see docs/COURSES_V2.json"

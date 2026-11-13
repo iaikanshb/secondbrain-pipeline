@@ -1,43 +1,97 @@
-# Second Brain Pipeline
+# Second Brain Pipeline (V2)
 
-Turns dropped-in lecture PDFs (`~/Documents/second-brain/02-Resources/`,
-courses: BDA, CN, EML, TCOM, EVS, CMM) into a cross-linked Obsidian vault:
-topic notes, per-lecture study maps, practice/question extraction, and Anki
-flashcards — with a verification ladder that keeps every note honest about
-what the OCR actually captured.
+Turns lecture PDFs into a **teaching-grade Obsidian vault**: notes that
+explain mechanisms (not slide summaries), verified against the source
+pages, grounded in your course textbooks, and cross-linked by
+model-judged concept links.
 
-## Status (2026-10-24)
+```
+PDF deck ──► page analysis ──► teaching notes ──► SUPPORTED gate
+                     │                │                │
+                     │                ▼                ▼
+                     │         repair rounds    contract gate
+                     │                                │
+                     ▼                                ▼
+              textbook index  ──────────────►  publish + concept links
+                                                     │
+                                                     ▼
+                                     bridge notes + concept index + MOCs
+```
 
-- V1 remains the legacy route; its backfill service stays disabled/inactive.
-- V2 is partially implemented: source inventory, protected staging/publication helpers and a 171-page CMM course draft exist. The 23 October audit reopened safety and assessment acceptance; the upgrade is not production ready.
-- H0 is complete with exceptions. H1 automatic teaching parity was not established; both bounded H2 assessor tests missed known defects. Preserve these negative results.
-- Phase 0 fixes landed: journal replay is idempotent and protected metadata updates serialize (`4622d9b`), failed exercise extraction stays loud and retryable (`fc63d4c`), coverage recovery that still leaves pages uncovered blocks commit (`1a53bfa`), and the protected route now stages lecture-embedded exercises (`4d924dc`) instead of silently dropping them. Phase 0 safety acceptance remains open; current concept-note candidates remain unaccepted, and original drafts still lack embedded source figures. The user has authorized later autonomous promotion after verified improvement and the existing gates pass. Status detail stays in the [canonical plan](UPGRADE_PLAN.md) — do not duplicate it here.
-- The 85% Codex handoff executed at 88% (23 Oct 20:45 UTC): the saved Pi GLM-5.3 high-thinking session is now primary under the same single supervisor service (`secondbrain-development.service`, active/enabled), with bounded Pi workers continuing. See [current audit](docs/ORCHESTRATOR_RETURN_AUDIT.md) and [canonical plan](UPGRADE_PLAN.md) for evidence and the next authorized work. No merge or push is authorized by an archived plan.
+## What the pipeline guarantees
+
+- **Page truth**: every note is judged against the original page *image*
+  by the assessor; a note publishes only when all its pages are
+  `SUPPORTED`. Repairs are capped and re-assessed.
+- **Teaching policy v2** ([docs/TEACHING_POLICY_V2.md](docs/TEACHING_POLICY_V2.md)):
+  notes answer *why*, figures teach how to read them, worked examples
+  are concrete, textbook passages are cited inline
+  (`MMDS.pdf p.212`).
+- **Contract gate** ([verify_authored_contract.py](verify_authored_contract.py)):
+  required sections, named sources, no template placeholders — all
+  deterministic, no model calls.
+- **Zero dangling links** at publish, enforced by audit.
+- **Linking policy v2** ([docs/LINKING_POLICY_V2.md](docs/LINKING_POLICY_V2.md)):
+  note-to-note links are proposed by the model with written reasons and
+  must survive an independent audit judgment. No string matching, no
+  similarity heuristics. Every decision (including rejections) is in the
+  vault's `linking/` registry.
+- **Model discipline**: all generation pinned to one model
+  (default `gemini-3.8-flash`) through free API keys; the paid Vertex ADC
+  lane is opt-in per run (`SECONDBRAIN_ALLOW_VERTEX=1`) with a hard,
+  fail-closed spend cap.
+
+## Setup
+
+```bash
+git clone https://github.com/iaikanshb/secondbrain-pipeline.git
+cd secondbrain-pipeline
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+
+cp .env.example .env          # point GEMINI_KEYS_FILE at your key file
+# free Gemini API keys, one per line:
+echo "AIza..." > <your-keys-file>
+```
+
+Vault defaults (overridable via env):
+
+| Env | Default | Purpose |
+|---|---|---|
+| `SECONDBRAIN_VAULT` | `~/Documents/second-brain-v2` | the output vault |
+| `SECONDBRAIN_V2_RESOURCES` | `$VAULT/02-Resources` | drop PDFs here |
+| `COURSE_AREA` | `~/.local/state/.../whole-course` | per-course work area |
+
+Register the course in [docs/COURSES_V2.json](docs/COURSES_V2.json)
+(decks, textbook, readings, practice), then:
+
+```bash
+bin/secondbrain-build CMM        # analysis → notes → gates → publish → links
+```
+
+Resumable by construction: reruns make **zero** model calls for work
+already done (`done.json`, `prose-authored.json`, the linking registry).
+Textbooks are indexed for retrieval grounding — never page-authored.
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
-| `UPGRADE_PLAN.md` | **Authoritative living V2 plan.** Update this file for milestones — never create FINAL/REVISED variants. |
-| `AGENTS.md` | Coding-agent rules for this repo. |
-| `dev_supervisor.py` | Deterministic development supervision; subcommands: `init`, `status`, `pause`, `resume`, `start`, `stop`, `tick`, `run`, `quota`, `checkpoint`, `enqueue`, `codex-uuid`, `free-limit-resume`, `primary-session`, `delegate`, `worker-review`. |
-| `ARCHITECTURE.md` | Existing V1 behavior and design rationale (legacy, not the V2 target). |
-| `docs/archive/` | Historical docs: superseded merge plan, old handoff, continuity-kit originals. Labeled; not active instructions. |
-| `benchmark/` | Untracked benchmark evidence (renders, raw model outputs, manifests, reports). **Preserve; gitignored.** |
-| `backfill/` | One-shot backfill driver + machine-local run state (gitignored state files); tracked fixture-only test suites: `test_backfill_protected_route.py`, `test_backfill_write_durability.py`, `test_backfill_recovered_output.py`. |
+| `whole_course.py` | page analysis over deck manifests |
+| `author_prose_notes.py` / `repair_prose_notes.py` | teaching-note authoring + capped repairs |
+| `assess_prose_notes.py` / `slice_assess.py` | the SUPPORTED gate (page-image assessor) |
+| `backfill/build_course_v2.py` | the driver: stage → gates → publish per course |
+| `concept_linking.py` | model-judged linking (map/canon/join/judge/audit/inject) |
+| `textbook_index.py` | textbook retrieval index |
+| `verify_authored_contract.py` | deterministic contract gate |
+| `vault_staging.py` / `protected_route.py` | staged, journaled vault writes |
+| `docs/` | policies, course catalog, pass records, readiness report |
 
-## Environment
+## Tests
 
-- Python 3.10+, venv at `.venv` (run as `.venv/bin/python <script>.py`);
-  benchmark venv `.venv-bench`.
-- Deps in `requirements.txt`; flat scripts, no packaging; no new deps
-  without asking.
-- Secrets: `.env` and `gemini-keys.txt` — never commit or print.
-- Live vault: `~/Documents/second-brain` — treat as read-only during
-  V2 work; writes go through `vault.py` helpers with staging/promotion.
+```bash
+PYTHONPATH=. .venv/bin/python -m unittest discover -s . -p "test_*.py" -t .
+```
 
-## Starting point for new agents
-
-1. Read `AGENTS.md`, then `UPGRADE_PLAN.md` (dashboard, evidence ledger,
-   next-action queue at the bottom of the file).
-2. Follow the current next-action queue and runtime handoff; review already assigned workers before launching anything else. H0 must not be repeated merely because an older handoff requests it.
+914 offline tests; provider-touching code is injected/mocked so the
+suite needs no keys.

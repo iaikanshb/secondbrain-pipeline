@@ -435,21 +435,6 @@ def _scoped_section_text(section: dict[str, Any], page_ids: list[str],
     return "\n".join(lines)
 
 
-def _section_text(section: dict[str, Any]) -> str:
-    """The WHOLE finished section, verbatim.
-
-    Only the bookkeeping fields (the page ids and the title) are dropped;
-    every content field is passed on, because an assessment against a
-    truncated view of the notes is worse than no assessment at all: it
-    reports omissions that the notes do not actually have.
-    """
-    payload = {k: v for k, v in section.items()
-               if k not in ("page_ids", "title") and v}
-    return ("## " + str(section.get("title", "(untitled)")) + "\n"
-            "(this section may also cover other pages; judge only this image)\n"
-            + json.dumps(payload, ensure_ascii=False, indent=1, sort_keys=True))
-
-
 def _guard(root: str, policy: dict[str, Any],
            source_manifest: dict[str, Any]) -> RequestGuard:
     run_dir = os.path.join(root, "runs",

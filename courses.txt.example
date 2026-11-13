@@ -1,8 +1,7 @@
-# Your actual course list -- always offered to the course-inference prompt
-# as the canonical set to match against, one per line. Edit this whenever
-# your course list changes (new semester, dropped course, etc).
-#
-# Copy this file to courses.txt (gitignored) and replace with your own:
-CS101
-MATH201
-PHYS150
+# Your course codes, one per line (used by courses.py for canonical names).
+# The V2 build catalog lives in docs/COURSES_V2.json (decks/textbooks).
+BDA
+CN
+EML
+EVS
+CMM

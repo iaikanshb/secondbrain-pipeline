@@ -1,7 +1,0 @@
-{
-  "venvPath": ".",
-  "venv": ".venv",
-  "extraPaths": ["."],
-  "include": ["*.py", "backfill/*.py"],
-  "reportMissingImports": "warning"
-}

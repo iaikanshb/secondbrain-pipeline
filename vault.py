@@ -55,39 +55,6 @@ def existing_notes() -> list[dict]:
     return notes
 
 
-def known_courses() -> list[str]:
-    """Already-normalized course codes -- every write path normalizes before
-    storing (see _write_markdown), so this reflects real, deduplicated
-    course identity, not raw LLM-improvised strings. Always includes the
-    canonical list (courses.txt) even before a course has any content yet,
-    so the very first document for a new course can still match correctly
-    instead of guessing at a fresh label."""
-    found = set(courses_mod.canonical()) | {n["course"] for n in existing_notes() if n.get("course")}
-    if os.path.isdir(config.PRACTICE):
-        try:
-            practice_files = os.listdir(config.PRACTICE)
-        except OSError:
-            practice_files = []
-        for fname in practice_files:
-            if not fname.endswith(".md"):
-                continue
-            try:
-                with open(os.path.join(config.PRACTICE, fname), encoding="utf-8") as f:
-                    content = f.read()
-            except OSError:
-                continue
-            if content.startswith("---"):
-                end = content.find("\n---", 3)
-                if end != -1:
-                    try:
-                        fm = yaml.safe_load(content[3:end]) or {}
-                        if fm.get("course"):
-                            found.add(fm["course"])
-                    except yaml.YAMLError:
-                        pass
-    return sorted(found)
-
-
 _WIKILINK_RE = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 
 
@@ -148,26 +115,6 @@ def _preserved_metadata(existing_fm: dict) -> dict:
     fields follow current legacy semantics; nothing here invents trusted
     provenance or overwrites user data with fresh boilerplate."""
     return {k: v for k, v in existing_fm.items() if k not in _MANAGED_FM}
-
-
-def remap_links(body: str, title_map: dict) -> str:
-    """Rewrite [[Title]] targets that name a note proposed earlier in this
-    same filing batch to wherever that note actually landed on disk --
-    dedupe.resolve_title() can redirect a proposed note into an existing
-    note under a different title (a semantic-duplicate merge), so a
-    sibling note's link to the pre-redirect title would otherwise dangle.
-    Must run before defuse_invalid_links(), which would otherwise see that
-    now-nonexistent proposed title and strip the link as invalid instead of
-    repointing it. The original link text is kept as the alias so the
-    surrounding prose still reads naturally."""
-    def _repl(m: "re.Match") -> str:
-        target, alias = m.group(1).strip(), m.group(2)
-        real_title = title_map.get(target)
-        if real_title and real_title != target:
-            return f"[[{real_title}|{alias if alias is not None else target}]]"
-        return m.group(0)
-
-    return _WIKILINK_RE.sub(_repl, body)
 
 
 def defuse_invalid_links(body: str, valid_titles: set) -> str:
@@ -419,11 +366,6 @@ def write_practice(title: str, course: str, tags: list[str], source: str,
     return _write_markdown(config.PRACTICE, "practice", title, course, tags, source, created, status, body)
 
 
-def note_course(path: str) -> str:
-    fm, _ = _read_markdown(path)
-    return fm.get("course", "") or ""
-
-
 def write_moc(title: str, course: str, tags: list[str], source: str, created: str,
               moc_type: str, body: str, overwrite: bool = False) -> str:
     """overwrite=True skips the normal same-title merge path -- used for the
@@ -477,16 +419,6 @@ def _sha256(path: str) -> str:
         for chunk in iter(lambda: f.read(65536), b""):
             h.update(chunk)
     return h.hexdigest()
-
-
-def _content_hash(path: str) -> str:
-    """Canonical Phase0 source identity: SHA-256 of the exact original
-    bytes. The earlier extracted-text identity collapsed visually distinct
-    text-empty PDFs (and same-visible-text/different-byte re-exports) into
-    one -- that hazard is closed here; full atomic staging/journaling for
-    concurrent copies remains an explicit open issue, as does re-archiving
-    of existing live resources (none are migrated/reprocessed)."""
-    return _sha256(path)
 
 
 def stage_resource(source_path: str) -> tuple[str, bool]:

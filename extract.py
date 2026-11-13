@@ -48,10 +48,6 @@ class ExtractResult:
     pages_skipped: int = 0
 
 
-def get_page_count(path: str) -> int:
-    return len(pymupdf.open(path))
-
-
 def extract_pdf(path: str, skip_ocr: bool = True) -> ExtractResult:
     """Text-layer extraction. Pages below the text-layer threshold are
     skipped (returned as "") -- lecture PDFs that need vision OCR go

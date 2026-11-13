@@ -65,3 +65,14 @@ backfill/spotcheck_out/
 
 # Benchmark evidence: preserve on disk, keep out of git (large raw renders/outputs)
 /benchmark/
+
+# Personal agent-session harness (runs on this machine, not part of the pipeline)
+dev_supervisor.py
+opencode_worker.py
+.opencode/
+ops/
+
+# Harness tests (untracked with the harness itself)
+test_dev_supervisor.py
+test_opencode_worker.py
+docs/DEVELOPMENT_SUPERVISOR.md

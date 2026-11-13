@@ -179,26 +179,6 @@ def author_page(spec: Dict[str, Any], page: int,
     return None
 
 
-def stage_pages(root: str, stage_root: str, vault_root: str,
-                sections: List[Dict[str, Any]],
-                namespace: str = "slice") -> Dict[str, Any]:
-    """Stage the authored sections as protected proposals (no live write)."""
-    manifests = []
-    for index, section in enumerate(sections):
-        title = section.get("title") or f"Page note {index}"
-        body = json.dumps(section, ensure_ascii=False, indent=1)
-        candidate = {"title": title, "course": "CMM-EML-SLICE", "tags": ["slice"],
-                     "source": "", "created": "2026-01-01", "status": "clean",
-                     "body": body}
-        manifest = protected_route.stage_document(
-            source_name=section.get("source_name", "slice.pdf"),
-            stage_root=stage_root,
-            proposal_namespace=f"{namespace}-{index:03d}",
-            notes=[candidate], vault_root=vault_root)
-        manifests.append(manifest)
-    return {"staged": len(manifests), "manifests": manifests}
-
-
 def run(root: str = slice_assess.SLICE_ROOT, dispatch: bool = False,
         limit: Optional[int] = None,
         only_pages: Optional[List[str]] = None) -> Dict[str, Any]:

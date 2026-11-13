@@ -15,11 +15,6 @@ import request_ledger
 _KEY_RE = re.compile(r"key=[^&\s\"']+")
 
 
-def _redact(msg: str) -> str:
-    """Gemini auth rides in the URL (?key=...); requests exceptions embed
-    the URL. Redact before any exception text reaches stdout/journal."""
-    return _KEY_RE.sub("key=REDACTED", msg)
-
 _keys = None
 _key_cycle = itertools.count()  # placeholder shape; replaced lazily in _get_keys
 _sticky_key_idx = 0
@@ -435,28 +430,6 @@ def vision_call(prompt: str, image_bytes: bytes, mime_type: str = "image/png") -
     return _text_of(_post(payload, validate=_require_text, role="vision"))
 
 
-def _balanced_block(text: str, opener: str, closer: str, start: int) -> str | None:
-    depth = 0
-    in_str = False
-    esc = False
-    for i in range(start, len(text)):
-        ch = text[i]
-        if esc:
-            esc = False
-        elif ch == "\\":
-            esc = True
-        elif ch == '"':
-            in_str = not in_str
-        elif not in_str:
-            if ch == opener:
-                depth += 1
-            elif ch == closer:
-                depth -= 1
-                if depth == 0:
-                    return text[start:i + 1]
-    return None
-
-
 def _extract_json_block(text: str) -> str:
     """The Ollama cloud glm-5.3-flash endpoint ignores format:"json" and
     emits reasoning prose before (and around) the JSON. Extract the LARGEST
@@ -562,26 +535,6 @@ def json_call(prompt: str) -> Any:
             f"JSON response unparseable even after repair "
             f"(serialization debris in string values): {last_err}") from last_err
     return repaired
-
-
-# gemini-embedding-001 confirmed live (2026-08-30): a real GA model (not
-# -preview), returns 3072-dim vectors via embedContent. This is the "no
-# extra credential" cloud embedding path -- reuses the exact same keys
-# already required for the rest of the pipeline to work at all, so it's
-# genuinely zero additional setup for anyone who doesn't have a local
-# embedding server (see embeddings.py / EMBEDDING_PROVIDER=gemini).
-EMBED_MODEL = "gemini-embedding-001"
-EMBED_URL = (
-    "https://generativelanguage.googleapis.com/v1beta/models/"
-    "{model}:embedContent?key={key}"
-)
-
-
-def embed_call(text: str) -> list[float]:
-    payload = {"content": {"parts": [{"text": text}]}}
-    response = _post(payload, timeout=30, models=[EMBED_MODEL], url_template=EMBED_URL,
-                     role="embed")
-    return response["embedding"]["values"]
 
 
 # -- opt-in single-HTTP native detailed transport (for a LATER guard) -------

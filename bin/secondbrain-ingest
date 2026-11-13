@@ -1,8 +1,0 @@
-#!/bin/bash
-# Runs backfill.py against 02-Resources/. No-ops instantly if there are no
-# unprocessed docs (done.json checkpoint). Kept for the old timer-based
-# invocation pattern; the actual scheduling now lives in backfill.service,
-# which calls backfill.py directly.
-set -euo pipefail
-cd "$(dirname "$0")/.."
-.venv/bin/python -u backfill/backfill.py "$@"

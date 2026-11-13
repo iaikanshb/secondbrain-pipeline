@@ -1,4 +1,4 @@
-# AGENTS.md — secondbrain-pipeline
+# AGENTS.md — secondbrain-pipeline (V2)
 
 Guidance for AI coding agents working in this repo. Be a lazy senior dev:
 smallest change that fully works, stdlib before new deps, don't refactor
@@ -6,61 +6,57 @@ what isn't broken.
 
 ## What this is
 
-Turns lecture PDFs archived in `~/Documents/second-brain/02-Resources/` into
-an Obsidian vault: topic notes, study maps, Anki flashcards. See README.md
-for full architecture and setup.
+The V2 teaching pipeline: lecture PDFs (in the fresh vault's
+`02-Resources/`, catalog in `docs/COURSES_V2.json`) become a verified,
+cross-linked Obsidian vault at `~/Documents/second-brain-v2`. The
+pre-V2 vault (`~/Documents/second-brain`) is a **read-only archive** —
+never written by anything. The legacy backfill pipeline was removed
+(2026-10-30); V2 is the only pipeline.
 
 ## Environment
 
 - Python 3.10+, venv at `.venv` (run scripts as `.venv/bin/python x.py`).
 - Deps in `requirements.txt` — flat scripts, no packaging, no new
   dependencies without asking.
-- Secrets in `.env` (auto-loaded by `config.py`) and `gemini-keys.txt`;
-  never commit, never print values. `.env.example` documents the knobs.
-- 71 tracked `test_*.py` suites (root + `backfill/`), including fixture-only
-  offline tests (`backfill/test_backfill_protected_route.py`,
-  `backfill/test_backfill_write_durability.py`,
-  `backfill/test_backfill_recovered_output.py`,
-  `test_phase0_characterization.py`): verify changes with the related
-  offline unittest modules (e.g. `PYTHONDONTWRITEBYTECODE=1
-  .venv/bin/python -m unittest <modules>`), and prefer dry-run flags where
-  they exist. The live vault stays read-only during V2 work — running
-  scripts against real vault data is not a default verification step.
-  Pyright is currently unavailable in this environment (config remains in
-  `pyrightconfig.json`).
+- Secrets in `.env` (auto-loaded by `config.py`) and the Gemini key file
+  (path from `.env`); never commit, never print values.
+- Offline test suites (root + `backfill/`, `PYTHONPATH=. .venv/bin/python
+  -m unittest discover -s . -p "test_*.py" -t .`): provider-touching
+  code is injected/mocked; the suite needs no keys. Run the related
+  modules for any change you make.
 
 ## Architecture conventions
 
-- Flat module layout: one script per concern (`backfill/backfill.py` for
-transcription+filing, `dedupe.py`, `filing.py`, ...). Follow it; don't
-introduce packages or frameworks.
-- Transcription is per page (`backfill/backfill.py::_full_transcript`):
-  pymupdf native text layer + pixel checks, local GLM-OCR via Ollama
-  (`glm_ocr.py`) transcribing each non-blank page with coverage verified
-  against the text layer, results cached as v2 page assessments;
-  suspicious/degraded/low-coverage pages escalate to a capped z.ai
-  glm-5.3-flash arbitration call (`zai_client.py`). Filing/dedup/
-  classification/coverage use Gemini free tier (`gemini_client.py`, with
-  key rotation and cooldowns in `key_cooldowns.json`).
-- All Gemini/model calls go through the existing clients with their retry/
-  rotation logic — never call APIs raw from a new script when a client
-  exists here.
-- Vault writes go through `vault.py` helpers so links/frontmatter stay
-  consistent.
-- Fail loudly: a missing backend or bad page should leave the file in the
-  inbox for retry, not silently skip. Preserve that property in changes.
+- Flat module layout, one script per concern. Follow it; no packages or
+  frameworks.
+- The lane, in order: `whole_course.py` (page analysis) →
+  `author_prose_notes.py` (teaching notes, policy
+  `docs/TEACHING_POLICY_V2.md`) → `assess_prose_notes.py`/`slice_assess.py`
+  (SUPPORTED gate against page images) → `repair_prose_notes.py` (capped)
+  → `backfill/build_course_v2.py` (gates + publish; `bin/secondbrain-build
+  <COURSE>` wraps it) → `concept_linking.py` (model-judged links, policy
+  `docs/LINKING_POLICY_V2.md`; registry lives in the vault's `linking/`).
+- All model calls go through the existing clients
+  (`gemini_client.py`/`providers.py`/`zai_client.py`) with their retry/
+  rotation logic — never call APIs raw from a new script. Generation is
+  pinned to one model in `config.py`; the paid Vertex lane is opt-in
+  (`SECONDBRAIN_ALLOW_VERTEX=1`) and fail-closed at its spend cap.
+- Vault writes go through `vault_staging.py`/`protected_route.py` (staged,
+  journaled) or `vault.py` helpers — never raw file writes.
+- Fail loudly: a missing backend or bad page leaves work undone and
+  retryable, never silently skipped. Resumable state files
+  (`done.json`, `prose-authored.json`, `prose-repairs.json`, the linking
+  registry) are append-only truth: never delete or rewrite them; reruns
+  must make zero model calls for already-done work.
+- No string-matching or similarity heuristics may decide note links
+  (`inject_wikilinks` was removed for exactly that); links are model
+  judged + audited, full stop.
 
 ## Operational rules
 
-- One-off/backfill scripts live in `backfill/` and may be deleted when
-  done; they're not part of the pipeline.
-- Cache expensive model outputs to disk when a script may be re-run —
-  but scope one-off scripts to the minimum pages/items that answer the
-  question (test one, then scale; don't batch the full corpus to "be safe").
-- The legacy `backfill.service` unit is disabled and inactive on this
-  machine; supervision runs through `secondbrain-development.service`
-  (active/enabled) driving `dev_supervisor.py`. The tracked driver
-  `backfill/backfill.py` keeps the legacy live route as its default with an
-  explicit opt-in `--protected-stage <absolute dir>` staged route that
-  writes nothing to the live vault: keep CLI flags backward-compatible and
-  don't require a TTY.
+- One-off scripts live in `backfill/` and may be deleted when done.
+- Cache expensive model outputs to disk; scope one-off scripts to the
+  minimum pages/items that answer the question.
+- Agent-session supervision (`secondbrain-development.service` +
+  `dev_supervisor.py`) is machine-local personal infra — untracked by
+  git, not part of the pipeline.

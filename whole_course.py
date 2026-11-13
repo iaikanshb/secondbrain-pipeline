@@ -40,8 +40,10 @@ import vault_staging as vs  # noqa: E402
 
 CATALOG_PATH = os.path.join(HERE, "docs", "COURSES_V2.json")
 RESOURCE_ENV = "SECONDBRAIN_V2_RESOURCES"
-DEFAULT_RESOURCES = "/home/iaikansh/Documents/second-brain/02-Resources"
-AREA = "/home/iaikansh/.local/state/secondbrain-development/whole-course"
+DEFAULT_RESOURCES = os.path.expanduser(
+    "~/Documents/second-brain-v2/02-Resources")
+AREA = os.environ.get("COURSE_AREA", os.path.expanduser(
+    "~/.local/state/secondbrain-development/whole-course"))
 
 _CATALOG_KEYS = {"decks", "textbook", "readings", "practice"}
 

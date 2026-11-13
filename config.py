@@ -27,7 +27,9 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 VAULT = os.path.expanduser(
-    os.environ.get("SECONDBRAIN_VAULT", "~/Documents/second-brain")
+    # V2 default vault (teaching policy v2 build). The pre-V2 vault at
+    # ~/Documents/second-brain is a read-only archive, never written.
+    os.environ.get("SECONDBRAIN_VAULT", "~/Documents/second-brain-v2")
 )
 # Two drop zones, not one -- which folder a file lands in decides how it's
 # processed, not a page-count guess. A long lecture deck is still a lecture,
@@ -45,14 +47,12 @@ PRACTICE = os.path.join(VAULT, "04-Practice")
 MOCS = os.path.join(VAULT, "05-MOCs")
 # Anki-importable front\tback TSV, one file per course, appended to per
 # lecture -- retrieval practice piggybacks on Anki's own scheduler instead
-# of this project reimplementing spaced repetition.
-FLASHCARDS = os.path.join(VAULT, "06-Flashcards")
 
 # Textbook grounding index (textbook_index.py). Two files with very
 # different durability contracts:
 #
 #   TEXTBOOK_DB -- the SQLite FTS5 index itself. A local cache: rides along
-#   on the vault sync (same reasoning as EMBEDDINGS_DB below) but is
+#   on the vault sync but is
 #   gitignored -- rebuilding it from the archived sources in 02-Resources/
 #   is pure local extraction, so there's nothing worth committing.
 #
@@ -78,30 +78,6 @@ LEGACY_TEXTBOOK_DB = os.path.join(PROJECT_ROOT, "textbook_index.db")
 MAX_FILE_FAILURES = 3
 FAILURE_STATE_FILE = os.path.join(PROJECT_ROOT, "ingest_failures.json")
 
-# Optional semantic layer (search.py, dedupe.py's second candidate pass).
-# Two provider modes, both opt-in -- with neither configured, every
-# embeddings.py function is a no-op and the vault behaves exactly as it
-# did before this existed:
-#
-#   openai_compatible (default once EMBEDDING_URL is set) -- any endpoint
-#   that answers POST <url> {"input": "..."} the way /v1/embeddings does:
-#   a local llama.cpp/Ollama server, a cloud provider, anything.
-#
-#   gemini (EMBEDDING_PROVIDER=gemini) -- no local server or separate
-#   account needed: reuses the exact same GEMINI_API_KEY / key-rotation
-#   already required for the rest of the pipeline, via gemini_client's
-#   embed_call(). The zero-extra-setup option for anyone without a local
-#   embedding server. Deliberately NOT the default even when a Gemini key
-#   is already configured (which is everyone) -- opting into it must be
-#   explicit, since it adds real load to the same free-tier quota the
-#   filing pipeline depends on.
-EMBEDDING_PROVIDER = os.environ.get("EMBEDDING_PROVIDER", "openai_compatible").strip().lower()
-EMBEDDING_URL = os.environ.get("EMBEDDING_URL", "")
-EMBEDDING_API_KEY = os.environ.get("EMBEDDING_API_KEY", "")
-# Lives inside the vault itself (VAULT, not PROJECT_ROOT) so it rides
-# along on the same sync as everything else -- built only on whichever
-# machine runs ingest.py, read from any machine that has the vault.
-EMBEDDINGS_DB = os.path.join(VAULT, ".embeddings.db")
 
 # USER DECISION (22 October 2026): use gemini-flash-latest for EVERY key.
 # No other model tag is used in this lane -- not gemini-flash-lite-latest,

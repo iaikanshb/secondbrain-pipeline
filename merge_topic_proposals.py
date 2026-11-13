@@ -37,7 +37,7 @@ import vault
 
 AREA = os.environ.get(
     "COURSE_AREA",
-    "/home/iaikansh/.local/state/secondbrain-development/whole-course")
+    os.path.expanduser("~/.local/state/secondbrain-development/whole-course"))
 STAGE = os.path.join(AREA, "stage")
 ISOLATED_VAULT = os.path.join(AREA, "vault")
 COURSE = "CMM"
@@ -120,54 +120,6 @@ def _label_items(value: Any) -> list[str]:
                 continue
         texts.extend(_item_texts(item))
     return texts
-
-
-def figure_carries_content(observation: Any) -> bool:
-    """True only when the observation carries figure content.
-
-    An entry with just a page_id and empty lists describes a page with no
-    figure at all; so does a page whose only 'label' is the deck number.
-    """
-    if isinstance(observation, str):
-        return bool(observation.strip())
-    if not isinstance(observation, dict):
-        return False
-    if any(_item_texts(observation.get(field))
-           for field in ("axes", "curves_or_objects", "regions")):
-        return True
-    return any(not _label_is_only_a_deck_marker(text)
-               for text in _label_items(observation.get("labels")))
-
-
-def figure_label_texts(observation: Any) -> list[str]:
-    """The quotable label texts of a figure observation."""
-    if isinstance(observation, str):
-        return [observation] if observation.strip() else []
-    if not isinstance(observation, dict):
-        return []
-    texts: list[str] = []
-    for field in ("labels", "curves_or_objects", "regions"):
-        texts.extend(_item_texts(observation.get(field),
-                                 description=field == "labels"))
-    return [text for text in texts if not _is_deck_marker(text)]
-
-
-def figure_label_named(section_text: str, label: str) -> bool:
-    """Does the note's Figures section name this label?
-
-    A short label must appear as written.  A caption-like label (the vision
-    model sometimes writes a sentence instead of a label) is named when most
-    of its words appear: quoting the whole sentence verbatim is not a
-    reasonable contract.
-    """
-    text = section_text.lower()
-    if label.lower() in text:
-        return True
-    words = [word for word in re.findall(r"[a-z0-9]+", label.lower())
-             if len(word) > 3]
-    if len(words) < 3:
-        return False
-    return sum(1 for word in words if word in text) / len(words) >= 0.6
 
 
 def split_document(text: str) -> Tuple[str, str]:
