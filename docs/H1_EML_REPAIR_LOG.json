@@ -1,0 +1,135 @@
+{
+ "schema": "h1-eml-repair-log/1",
+ "raw_file_path": "docs/H1_EML_CANDIDATE.json",
+ "raw_full_sha256": "3c36247bb3e4d9fa1264e6370c5b89a772092296b76dd8c48a667916a9c999b3",
+ "repaired_file_path": "docs/H1_EML_REPAIRED.json",
+ "repaired_full_sha256": "d886e8c40848a7ef7ff66f40660a683813df02a28265747883fc7cc72fc30778",
+ "source_render_sha256": {
+  "p21": "43c58c55b5854057690c3738318fcf310297e50ba0ec38ea72bb49efe3c75660",
+  "p22": "bc282b14c153e95dde6ae266b3d59e055d952cf07fded48208cf8e84accce053"
+ },
+ "origin": "Offline Pi-assisted revision with primary Codex corrections; original Gemini response/cache/candidate unchanged, no new notes endpoint inference.",
+ "rejected_claim": "The prior 4096-output-cap claim is rejected: actual pinned cap 8192, actual output 5641 fits. Not repeated here.",
+ "repairs": [
+  {
+   "finding_id": "attribution-symbols",
+   "pointers": [
+    "/notes/0/symbols/0/source",
+    "/notes/0/symbols/0/meaning_source",
+    "/notes/0/symbols/1/source",
+    "/notes/0/symbols/1/meaning_source",
+    "/notes/0/symbols/2/source",
+    "/notes/0/symbols/2/meaning_source",
+    "/notes/0/symbols/3/source",
+    "/notes/0/symbols/3/meaning_source",
+    "/notes/0/symbols/4/source",
+    "/notes/0/symbols/4/meaning_source",
+    "/notes/0/symbols/5/source",
+    "/notes/0/symbols/5/meaning_source",
+    "/notes/0/symbols/6/source",
+    "/notes/0/symbols/6/meaning_source",
+    "/notes/0/symbols/9/source",
+    "/notes/0/symbols/9/meaning_source",
+    "/notes/0/symbols/10/source",
+    "/notes/0/symbols/10/meaning_source",
+    "/notes/0/symbols/0/attribution_note",
+    "/notes/0/symbols/4/attribution_note",
+    "/notes/0/symbols/9/attribution_note",
+    "/notes/0/symbols/10/attribution_note",
+    "/notes/0/symbols/8/source",
+    "/notes/0/symbols/8/meaning_source",
+    "/notes/0/symbols/8/occurrence_source",
+    "/notes/0/symbols/11/meaning"
+   ],
+   "before": "\"source\": \"observed\" on symbols 0-6,9,10 including n=\"Sample size\", r=\"Sample correlation coefficient\", lambda=\"scalar >= 0\"",
+   "after": "source labels the added meaning as standard_prerequisite/derived; separate occurrence_source=observed records printed symbol occurrence. No new observed_occurrence enum.",
+   "math_rationale": "Symbols occur in printed text but their dimensions/meanings/constraints (esp. lambda>=0, r=correlation, n=sample size) are not printed; occurrence and semantics must be attributed separately.",
+   "initial_grade": "FAIL"
+  },
+  {
+   "finding_id": "attribution-exogeneity",
+   "pointers": [
+    "/notes/0/assumptions/2"
+   ],
+   "before": "\"...(observed in step transition)\"",
+   "after": "\"...(standard_prerequisite: inferred condition required for the step-7 transition; NOT printed on either page)\"",
+   "math_rationale": "E(eps|X)=0 is never printed; it is the standard condition licensing E(bR|X)=(X'X+lI)^{-1}X'X beta.",
+   "initial_grade": "FAIL"
+  },
+  {
+   "finding_id": "context-tags",
+   "pointers": [
+    "/notes/0/derivation_steps/0/justification_source",
+    "/notes/0/derivation_steps/1/justification_source",
+    "/notes/0/derivation_steps/2/justification_source",
+    "/notes/0/derivation_steps/3/justification_source",
+    "/notes/0/derivation_steps/4/justification_source",
+    "/notes/0/derivation_steps/5/justification_source",
+    "/notes/0/derivation_steps/6/justification_source",
+    "/notes/0/derivation_steps/7/justification_source",
+    "/notes/0/derivation_steps/8/justification_source",
+    "/notes/0/derivation_steps/9/justification_source",
+    "/notes/0/prerequisites/3"
+   ],
+   "before": "each step had only equation \"source\":\"observed\" with untagged added justification",
+   "after": "equation \"source\" unchanged (\"observed\"); new \"justification_source\":\"derived\" on every step",
+   "math_rationale": "Printed equations vs added mathematical explanation require separate evidence labels.",
+   "initial_grade": "PARTIAL"
+  },
+  {
+   "finding_id": "orthogonality-conditions",
+   "pointers": [
+    "/notes/0/assumptions/3",
+    "/notes/0/limits_and_behavior/2/text",
+    "/notes/0/limits_and_behavior/2/basis",
+    "/notes/0/explanation",
+    "/notes/0/limits_and_behavior/3/text"
+   ],
+   "before": "r=0 equated with orthogonality/diagonal X'X without conventions; r meaning called observed",
+   "after": "r/n interpretation marked derived; independence claim restated under the general printable condition 'X'X is diagonal', with the r=0 equivalence explicitly conditioned on unprinted centering/nonzero-column conventions",
+   "math_rationale": "Zero sample correlation implies orthogonality only with centered/standardized columns; diagonal X'X is the assumption actually needed for the matrix inverse to be diagonal.",
+   "initial_grade": "PARTIAL"
+  },
+  {
+   "finding_id": "svd-scope",
+   "pointers": [
+    "/generated_practice/1/statement",
+    "/generated_practice/1/answer_or_hint"
+   ],
+   "before": "SVD without dimension conventions; lambda=0 case under-answered",
+   "after": "n>=p, thin SVD with U(n x p, orthonormal cols), V(p x p, orthogonal), D(p x p, d_j>=0, zeros allowed); lambda=0 completed: full column rank -> unique OLS; rank-deficient -> (X'X)^{-1} undefined, minimizers nonunique, Moore-Penrose minimum-norm solution as lambda->0+ limit; zero singular direction is filter factor 0, not 1/0=infinity",
+   "math_rationale": "Thin-SVD conventions make X=UDV' well-defined for n>=p; the lambda->0+ limit of d/(d^2+lambda) is the pseudoinverse shrinkage, distinct from a generic inverse.",
+   "initial_grade": "PARTIAL"
+  },
+  {
+   "finding_id": "context-tags",
+   "pointers": [
+    "/notes/0/limits_and_behavior/0/basis",
+    "/notes/0/limits_and_behavior/1/basis",
+    "/notes/0/limits_and_behavior/2/basis",
+    "/notes/0/limits_and_behavior/3/basis",
+    "/notes/0/limits_and_behavior/4/text",
+    "/notes/0/limits_and_behavior/4/basis"
+   ],
+   "before": "limits entries were untagged plain strings; no singular-X lambda->0 bias note",
+   "after": "each entry now {text, basis:\"derived\"}; new entry 4: singular X'X conditional bias need not vanish as lambda->0+ (nullspace component of beta unidentified); Moore-Penrose limit named; kept as useful learning context",
+   "math_rationale": "For A=X'X, (A+lambda I)^-1 restricted to the positive-eigenvalue subspace tends to A^+, while its nullspace component diverges like1/lambda. The products (A+lambda I)^-1X' tend to X^+ and lambda(A+lambda I)^-1 tend to P_null(X); hence conditional bias tends to -P_null(X) beta. The inverse itself does not tend to X^+.",
+   "initial_grade": "PARTIAL",
+   "scope": "limits labeling and singular-bias teaching context"
+  }
+ ],
+ "validation_snippet": "python3 - <<'EOF'\nimport json, hashlib\nraw = json.load(open('docs/H1_EML_CANDIDATE.json'))\nrep = json.load(open('docs/H1_EML_REPAIRED.json'))\nn0r, n0p = raw['notes'][0], rep['notes'][0]\n# 1) all 10 printed source equations preserved verbatim\nassert [s['equation'] for s in n0r['derivation_steps']] == [s['equation'] for s in n0p['derivation_steps']]\n# 2) red-annotation wording preserved (figure_interpretation[1])\nassert n0r['figure_interpretation'][1] == n0p['figure_interpretation'][1]\n# 3) trusted page IDs preserved everywhere\nassert n0r['page_ids'] == n0p['page_ids']\nassert [c['page_id'] for c in raw['coverage']] == [c['page_id'] for c in rep['coverage']]\n# 4) original problems empty, two authored practice items, practice 0 untouched\nassert rep['original_problems'] == [] and len(rep['generated_practice']) == 2\nassert raw['generated_practice'][0] == rep['generated_practice'][0]\n# 5) every changed pointer resolves\nfor p in ['/notes/0/assumptions/2', '/notes/0/assumptions/3',\n          '/notes/0/limits_and_behavior/2', '/notes/0/limits_and_behavior/4',\n          '/notes/0/symbols/9', '/notes/0/symbols/10',\n          '/generated_practice/1/statement', '/generated_practice/1/answer_or_hint']:\n    o = rep\n    for part in p.split('/')[1:]:\n        o = o[int(part)] if part.isdigit() else o[part]\n# 6) hash invariant\nassert hashlib.sha256(open('docs/H1_EML_CANDIDATE.json','rb').read()).hexdigest() == '3c36247bb3e4d9fa1264e6370c5b89a772092296b76dd8c48a667916a9c999b3'\nprint('all repair invariants hold')\nEOF",
+ "scope_statement": "Derived-artifact repair only; no full-H1/H2, production, or raw-local-parity approval claimed.",
+ "primary_corrections": [
+  "Corrected dimensionally invalid inverse-to-X^+ rationale and explicitly retained nullspace divergence.",
+  "Qualified correlation/orthogonality in the main explanation and fourth limits entry, not only a separate assumption.",
+  "Used original evidence enum values with separate occurrence_source; labelled unprinted bias definition and lambda convention.",
+  "Clarified that edits are Pi-assisted and primary-reviewed, with no fresh notes endpoint inference."
+ ],
+ "format_handling": [
+  {
+   "finding_id": "json-wrapper",
+   "reason": "Original provider response/cache retain the JSON fences; exact outer fences were normalized offline before json.loads. Derived artifact already parses as JSON; no notes retry or content reconstruction."
+  }
+ ]
+}

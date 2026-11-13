@@ -1,0 +1,80 @@
+{
+ "source": "benchmark/new_pipeline_outputs/t2_study_output.json",
+ "sha256": "68b5d5ef2a755c95d9ede58d249321d888bdf1671ddd521c67da4348850c76b9",
+ "note_indices": [
+  0,
+  1
+ ],
+ "practice_indices": [
+  4,
+  5
+ ],
+ "notes": [
+  {
+   "title": "The Ridge Estimator via Penalized Least Squares",
+   "central_question": "How is the ridge regression estimator derived, and why does adding an L2 penalty regularize ordinary least squares?",
+   "explanation": "Ridge regression modifies ordinary least squares by adding a penalty λβ'β to the residual sum of squares. The estimator is β̂_R = arg min_β { (y − Xβ)'(y − Xβ) + λβ'β }. Differentiating with respect to β and setting the result to zero gives −2X'(y − Xβ̂_R) + 2λβ̂_R = 0, which rearranges to the normal-equation-like system (X'X + λI)β̂_R = X'y. Provided λ > 0, the matrix X'X + λI is invertible even when X'X alone is singular, so the estimator β̂_R = (X'X + λI)⁻¹X'y always exists. The penalty shrinks coefficients toward zero, trading a small amount of bias for reduced variance.",
+   "prerequisites": [
+    "Ordinary least squares and normal equations",
+    "Matrix differentiation",
+    "Linear model y = Xβ + ε"
+   ],
+   "derivation_steps": [
+    "Start with the penalized objective: minimize (y − Xβ)'(y − Xβ) + λβ'β over β.",
+    "Differentiate: −2X'(y − Xβ) + 2λβ and set equal to zero at β̂_R.",
+    "Obtain −2X'(y − Xβ̂_R) + 2λβ̂_R = 0.",
+    "Rearrange to (X'X + λI)β̂_R = X'y.",
+    "Solve: β̂_R = (X'X + λI)⁻¹X'y."
+   ],
+   "figure_interpretation": "No figures on this page."
+  },
+  {
+   "title": "Bias of the Ridge Estimator",
+   "central_question": "Given the true model y = Xβ + ε, how much bias does ridge estimation introduce, and how does the bias depend on λ and the conditioning of X'X?",
+   "explanation": "Substituting y = Xβ + ε into the ridge estimator gives β̂_R = (X'X + λI)⁻¹X'Xβ + (X'X + λI)⁻¹X'ε. Since E(ε | X) = 0, the conditional mean is E(β̂_R | X) = (X'X + λI)⁻¹X'Xβ. Using the identity X'X = (X'X + λI) − λI, this becomes E(β̂_R | X) = [I − λ(X'X + λI)⁻¹]β. Hence Bias(β̂_R | X) = −λ(X'X + λI)⁻¹β: the bias vanishes as λ → 0 and grows with λ. Under correlated regressors, the shrinkage is anisotropic—directions of X'X with small eigenvalues are shrunk most heavily.",
+   "prerequisites": [
+    "Ridge estimator derivation",
+    "Conditional expectation given X",
+    "Eigen-decomposition of X'X (for the shrinkage interpretation)"
+   ],
+   "derivation_steps": [
+    "Write β̂_R = (X'X + λI)⁻¹X'y with y = Xβ + ε.",
+    "Expand: β̂_R = (X'X + λI)⁻¹X'Xβ + (X'X + λI)⁻¹X'ε.",
+    "Take conditional expectation: E(β̂_R | X) = (X'X + λI)⁻¹X'Xβ (noise term has mean zero).",
+    "Use X'X = (X'X + λI) − λI to rewrite E(β̂_R | X) = [I − λ(X'X + λI)⁻¹]β.",
+    "Conclude Bias(β̂_R | X) = E(β̂_R | X) − β = −λ(X'X + λI)⁻¹β."
+   ],
+   "figure_interpretation": "No figures on this page. Note: a correlation coefficient r is mentioned (in red) on the page but not defined there; it relates to how correlated regressors affect the scalar form of the bias."
+  }
+ ],
+ "practice": [
+  {
+   "origin": "authored",
+   "source_page": 1,
+   "statement": "Show that if X'X is singular (perfectly collinear regressors), the ridge estimator β̂_R = (X'X + λI)⁻¹X'y still exists for any λ > 0, while OLS may not.",
+   "subparts": [
+    "Explain why X'X + λI is positive definite for λ > 0",
+    "Conclude invertibility"
+   ],
+   "concept_links": [
+    "Ridge estimator",
+    "penalized least squares"
+   ]
+  },
+  {
+   "origin": "authored",
+   "source_page": 2,
+   "statement": "Using the eigen-decomposition of X'X, describe which coefficient directions are shrunk most by ridge regression, and explain how this relates to the bias −λ(X'X + λI)⁻¹β under correlated regressors.",
+   "subparts": [
+    "Write Bias(β̂_R | X) in the eigenbasis of X'X",
+    "Identify the dependence on eigenvalues"
+   ],
+   "concept_links": [
+    "Ridge estimator bias",
+    "shrinkage behavior under correlated regressors"
+   ]
+  }
+ ],
+ "quality": "historical comparison, not source truth; historical source_page values are untrusted and not passed to author",
+ "provider_change": "Historical GLM-5.3-Flash cloud T2 vs Gemini-3.8-Flash candidate; not same-model controlled parity"
+}

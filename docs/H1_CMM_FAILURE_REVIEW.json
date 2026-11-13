@@ -1,0 +1,63 @@
+{
+  "operation": "op-5560a1af61b7",
+  "attempt": 1,
+  "request_identity": "4b213bd0da00784d1493058315e90f6a51771a2f12740256cf867fd5be5b1da4",
+  "HTTP_status": 503,
+  "response_JSON": [
+    {
+      "error": {
+        "code": 503,
+        "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        "status": "UNAVAILABLE"
+      }
+    }
+  ],
+  "response_text": null,
+  "response_usage": null,
+  "response_file": "/home/iaikansh/.local/state/secondbrain-development/h1-cmm-run-001/transport_receipts/0001-response.json",
+  "request_file": "/home/iaikansh/.local/state/secondbrain-development/h1-cmm-run-001/transport_receipts/0001-request.json",
+  "state": "sent_ambiguous",
+  "attempts": 1,
+  "full_CMM_reservation_retained": {
+    "tokens": 20480,
+    "spend": 0.039936
+  },
+  "actual_network_retry_performed": false,
+  "reopened_guard_denied_retry_without_send": true,
+  "state_unchanged_by_denied_retry": true,
+  "cached_notes_count": 0,
+  "source_or_teaching_quality_verdict": "NOT CHECKED: no candidate output exists",
+  "aggregate": {
+    "EML_actual_tokens": 10086,
+    "CMM_unknown_liability_tokens": 20480,
+    "total_token_liability": 30566,
+    "total_paid_shadow_liability": 0.0644235,
+    "token_ceiling": 34243,
+    "paid_shadow_ceiling": 0.1
+  },
+  "next_safe_operation": "Offline recovery policy review using saved503receipt and actual provider guidance. Preserve full unknown liability and one-attempt cap; do not reset/replay original task, fabricate usage or open a new run to evade caps. Any separately reviewed bounded retry needs explicit aggregate-safe grant, durable backoff and maximum retries before dispatch; no endpoint calls during that review.",
+  "verdict": "Request failed; H1 visual quality NOT CHECKED. No usable candidate, no production approval.",
+  "diagnostic_limitation": "First503 body was parsed as a JSON array and is preserved in the receipt. Earlier summary claimed missing nonJSON detail without checking this receipt; that claim is corrected. The client diagnostics patch prevents future nonJSON diagnostic loss without raw secret echoes.",
+  "provider_guidance": {
+    "url": "https://ai.google.dev/gemini-api/docs/troubleshooting",
+    "reviewed": "2026-10-20",
+    "finding": "503 permits bounded backoff; this does not establish zero billing for this request. Gemini 3.6+ sampling controls are deprecated/ignored; no evidence that temperature caused this 503."
+  },
+  "recovery_proposal_NOT_ACTIVE": {
+    "additional_attempts_max": 1,
+    "aggregate_tokens_max": 65536,
+    "aggregate_paid_shadow_usd_max": 0.15,
+    "service_backoff_not_before": 1792487641.663809,
+    "requirements": [
+      "Retain original unknown liability and immutable per-run caps.",
+      "Offline review and durable finite recovery grant before any new reservation/send.",
+      "Existing-client sanitized error diagnostics and optional sampling omission must preserve legacy defaults and payload identity.",
+      "No further CMM sends if that single additional attempt fails; no automatic cap expansion."
+    ]
+  },
+  "prior_summary_correction": {
+    "corrected_by_operation": "op-72aee72081c2",
+    "finding": "Direct raw receipt review found a parsed JSON ARRAY containing UNAVAILABLE/high-demand503. Earlier derived checks incorrectly claimed response_JSON null. Those historical runtime checks remain unchanged for audit.",
+    "consequence": "Specific temporary high-demand explanation is available. No usage supplied; full liability still retained."
+  }
+}

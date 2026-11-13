@@ -1,0 +1,109 @@
+You are authoring study notes from EXACTLY TWO lecture pages of one PDF (EML_Lecture4_GC.pdf, physical pages 21 and 22; mathematics-heavy; original preserved renders are attached).
+
+CLIENT-PROVIDED PAGE INVENTORY (from a prior machine extraction; may be incomplete). Use these page IDs verbatim; do NOT invent, rename, or add sources. Two page images accompany this prompt via the transport; they are the ONLY ground truth. Where the inventory and the images disagree, the images win.
+
+INVENTORY:
+{
+ "pages": [
+  {
+   "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+   "kind": "teaching",
+   "concepts": [
+    "Ridge Regression",
+    "Ridge Estimator",
+    "Regularization"
+   ],
+   "definitions": [],
+   "equations": [
+    "\\hat{\\beta}_R = \\arg \\min_{\\beta} \\{(y - X\\beta)'(y - X\\beta) + \\lambda\\beta'\\beta\\}",
+    "-2X'(y - X\\hat{\\beta}_R) + 2\\lambda\\hat{\\beta}_R = 0",
+    "(X'X + \\lambda I)\\hat{\\beta}_R = X'y",
+    "\\hat{\\beta}_R = (X'X + \\lambda I)^{-1}X'y"
+   ],
+   "figures": [],
+   "original_tasks": [],
+   "missing_or_undefined_context": [
+    "The dimensions of the matrix X and vector y are not explicitly stated.",
+    "The meaning of the parameter $\\lambda$ is not explicitly defined, though it is standard as a regularization parameter."
+   ],
+   "observed_vs_inferred": {
+    "observed": [
+     "The derivation of the Ridge Estimator formula."
+    ],
+    "inferred": [
+     "The second equation is the first-order condition (derivative) of the objective function with respect to $\\beta$."
+    ]
+   }
+  },
+  {
+   "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+   "kind": "teaching",
+   "concepts": [
+    "Ridge Estimator",
+    "Bias mechanism",
+    "Conditional expectation",
+    "Shrinkage",
+    "Correlation between regressors"
+   ],
+   "definitions": [
+    "Bias of the ridge estimator: Bias(\\hat{\\beta}_R | X) = E(\\hat{\\beta}_R | X) - \\beta"
+   ],
+   "equations": [
+    "\\hat{\\beta}_R = (X'X + \\lambda I)^{-1}X'y",
+    "y = X\\beta + \\epsilon",
+    "\\hat{\\beta}_R = (X'X + \\lambda I)^{-1}X'X\\beta + (X'X + \\lambda I)^{-1}X'\\epsilon",
+    "E(\\hat{\\beta}_R | X) = (X'X + \\lambda I)^{-1}X'X\\beta",
+    "X'X = (X'X + \\lambda I) - \\lambda I",
+    "E(\\hat{\\beta}_R | X) = [I - \\lambda(X'X + \\lambda I)^{-1}] \\beta",
+    "Bias(\\hat{\\beta}_R | X) = -\\lambda(X'X + \\lambda I)^{-1}\\beta"
+   ],
+   "figures": [],
+   "original_tasks": [],
+   "missing_or_undefined_context": [
+    "The specific values for $\\lambda$, $n$, and $r$ are not provided.",
+    "The dimensions of $X$ and $\\beta$ are not explicitly stated."
+   ],
+   "observed_vs_inferred": {
+    "observed": [
+     "The bias in each ridge estimator depends on true values of all coefficients when regressors are correlated.",
+     "Ridge does not shrink parameters independently towards zero when regressors are correlated.",
+     "When $r = 0$ (no correlation), the ridge shrinks each variable to zero independently."
+    ],
+    "inferred": [
+     "The derivation shows that the bias is a linear transformation of the true parameter vector $\\beta$."
+    ]
+   }
+  }
+ ]
+}
+
+KNOWN AUDIT-CONFIRMED LIMITATIONS OF THE INVENTORY (treat as explicit, do not silently repair or relabel as raw-extracted):
+- sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022: the printed derivation step label "Take conditional expectation on X on both sides" is ABSENT from the inventory (audit item 79aedbbdba1b-p22-08, minor).
+- sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022: the red printed annotation (scalar-form bias of each ridge estimator depends on true beta1 and beta2 alongside lambda, n and r) is captured only as a coarse paraphrase; the lambda/n/r dependence list is lossy (audit item 79aedbbdba1b-p22-09, minor).
+- Inventory "figures" arrays are empty for both pages; if the images contain printed figures, diagrams, or annotated arrows, they are UNLISTED and you must describe them from the images or mark them unlisted-supported.
+- Raw inventory records carried placeholder provenance fields; all provenance in this task comes from the client manifest only.
+
+TASK: Author comprehensive, coherent educational notes covering BOTH pages as one topic (the ridge estimator and its bias), in this exact JSON structure (no prose outside JSON):
+{"notes": [{"page_ids": [<client page ids used>], "title": "...",
+  "central_question": "...",
+  "prerequisites": ["..."],
+  "assumptions": ["..."],
+  "symbols": [{"symbol": "...", "meaning": "...", "source": "observed|standard_prerequisite|derived|unverified"}],
+  "explanation": "...",
+  "derivation_steps": [{"step": <n>, "equation": "<latex>", "justification": "...", "source": "observed|standard_prerequisite|derived|unverified"}],
+  "limits_and_behavior": ["..."],
+  "figure_interpretation": [{"page_id": "...", "description": "...", "supported_by_image": true|false, "unsupported": ["..."]}]}],
+ "original_problems": [{"page_id": "...", "numbering": "...", "statement": "...", "subparts": [...], "givens": [...], "marks": "printed value or null", "supplied_solution": "verbatim text or null"}],
+ "generated_practice": [{"origin": "authored", "page_ids": [...], "statement": "...", "subparts": [...], "concept_links": [...], "answer_or_hint": "..."}],
+ "coverage": [{"page_id": "...", "covered": [...], "missing_or_unfinished": [...]}],
+ "unfinished": [{"page_id": "...", "item": "...", "reason": "not visible|illegible|uncertain"}],
+ "provenance_ack": "page identities accepted from client manifest only; no sources invented"}
+
+REQUIREMENTS:
+1. Preserve every printed equation and its steps. Explain the transitions, prerequisites and assumptions in enough depth for a university learner. Standard matrix dimensions, matrix differentiation, positivity/invertibility conditions and conditional-mean assumptions MAY be added as explicitly labelled standard_prerequisite or derived teaching context. Distinguish those additions from observed slide claims; never invent course history, printed values, or source evidence. State conditions and limits instead of asserting an unconditional OLS limit when X is singular.
+2. Keep ORIGINAL problems (if any are printed) strictly separate in original_problems with their original wording/numbering; label everything you author yourself in generated_practice with origin "authored".
+3. State unsupported, unreadable or unfinished SOURCE content in unfinished[]. Useful well-established teaching context is allowed when labelled; unverifiable lecture-specific context stays unfinished. Explain original equations completely, without reducing the output to an outline. Connect the estimator and bias notes and provide two clearly generated practice items with answers or hints; neither is an original problem unless printed.
+4. Describe printed figures/annotations relevant to ridge bias (including the red annotation) only as far as the images support.
+5. No source may appear that is not one of: sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021, sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022.
+Output JSON only.
+Coverage must name destination note/derivation identifiers, or an explicit unfinished reason, for every visible source teaching item including items omitted from the inventory. Full-source independent assessment will compare the result against both ORIGINAL images, not only this inventory. Do not invent source/teaching-item identities.

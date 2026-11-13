@@ -1,10 +1,15 @@
 # Architecture & Design Rationale
 
+> **Status:** describes the **existing V1 pipeline as it runs today** — not the
+> target V2 system. The V2 target design lives in `UPGRADE_PLAN.md` (v0.2.3);
+> this document has not been updated to V2 and must not be read as the
+> implementation contract for it.
+
 This document records **how the pipeline works, and why it converged to this
 state** — the decisions, the evidence behind them, and the things we
 deliberately did *not* build. The README covers usage; this covers reasoning.
 For the original mid-run engineering log, see `backfill/OCR_HANDOFF.md`
-(machine-local, gitignored) and `MERGE_PLAN.md`.
+(machine-local, gitignored) and `docs/archive/MERGE_PLAN.md` (superseded draft).
 
 ## Component map
 

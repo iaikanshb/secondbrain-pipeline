@@ -1,0 +1,172 @@
+{
+ "schema": "h1-eml-repair-primary-review/1",
+ "operation": "op-5163ef0b340b",
+ "scope": "Offline Pi-assisted and primary-corrected math research artifact only",
+ "verdict": "ACCEPTED_DERIVED_MATH_REPAIR",
+ "raw_verdict_unchanged": "PARTIAL_REQUIRES_OFFLINE_REPAIR in H1_EML_ASSESSMENT.json; this repair is not fresh author output or raw local parity",
+ "worker": {
+  "id": "f3b24175e66428af",
+  "pane": "w6:p1",
+  "session_path": "/home/iaikansh/.pi/agent/sessions/--home-iaikansh-Work-SecondBrainPipelineV2--/2026-10-19T15-45-30-648Z_01a154d6-e017-7652-a02a-b0965506a630.jsonl",
+  "final_state": "done",
+  "delivery_verdict": "rejected as complete before primary corrections",
+  "original_delivery": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-worker-delivery-5163.json",
+  "original_log": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-worker-log-5163.json",
+  "primary_corrections": [
+   "Corrected log claim inverse(XTX+lambdaI) tends to X^+; inverse diverges on nullspace, product inverse(XTX+lambdaI)X' tends to X^+.",
+   "Qualified the main explanation and coupling limits, which previously retained the raw r=0 shorthand despite corrected separate assumptions.",
+   "Kept evidence enum values consistent and separated observed symbol occurrence from added meaning; corrected unprinted bias definition and lambda convention.",
+   "Added positive-definiteness proof valid for rank-deficient real design matrices; clarified Pi-assisted revision provenance."
+  ]
+ },
+ "files": {
+  "docs/H1_EML_CANDIDATE.json": "3c36247bb3e4d9fa1264e6370c5b89a772092296b76dd8c48a667916a9c999b3",
+  "docs/H1_EML_REPAIRED.json": "d886e8c40848a7ef7ff66f40660a683813df02a28265747883fc7cc72fc30778",
+  "docs/H1_EML_REPAIR_LOG.json": "574ac51d6c86f8d1a4c8d599d1421642ee9fa23cec053fb55f6707fc00b6a164"
+ },
+ "findings_resolved": {
+  "attribution-symbols": "Printed occurrence and added meanings/dimensions separately labelled.",
+  "attribution-exogeneity": "Zero conditional mean marked as added prerequisite.",
+  "orthogonality-conditions": "Diagonal XTX is general condition; correlation shorthand carries centering/nonconstant-column qualifications.",
+  "svd-scope": "n>=p thinSVD dimensions explicit, lambda0 unique/full-rank vs nonunique/rank-deficient OLS and minnorm limiting selection complete.",
+  "context-tags": "Added justifications/limits labelled; singular-bias nonvanishing and positivity explained.",
+  "json-wrapper": "Previous exact fence normalization retained; no content repair or resend."
+ },
+ "verification": {
+  "preserved_evidence_files": 6,
+  "printed_equations_unchanged": 10,
+  "figure_and_red_annotations_unchanged": true,
+  "source_presence_pointers_unchanged": 17,
+  "logged_pointers_resolved": 51,
+  "actual_changed_pointers": [
+   "/generated_practice/1/answer_or_hint",
+   "/generated_practice/1/statement",
+   "/notes/0/assumptions/0",
+   "/notes/0/assumptions/2",
+   "/notes/0/assumptions/3",
+   "/notes/0/derivation_steps/0/justification_source",
+   "/notes/0/derivation_steps/1/justification_source",
+   "/notes/0/derivation_steps/2/justification_source",
+   "/notes/0/derivation_steps/3/justification_source",
+   "/notes/0/derivation_steps/4/justification_source",
+   "/notes/0/derivation_steps/5/justification_source",
+   "/notes/0/derivation_steps/6/justification_source",
+   "/notes/0/derivation_steps/7/justification_source",
+   "/notes/0/derivation_steps/8/justification_source",
+   "/notes/0/derivation_steps/9/justification_source",
+   "/notes/0/explanation",
+   "/notes/0/limits_and_behavior/0",
+   "/notes/0/limits_and_behavior/1",
+   "/notes/0/limits_and_behavior/2",
+   "/notes/0/limits_and_behavior/3",
+   "/notes/0/limits_and_behavior/4",
+   "/notes/0/prerequisites/3",
+   "/notes/0/symbols/0/attribution_note",
+   "/notes/0/symbols/0/meaning_source",
+   "/notes/0/symbols/0/occurrence_source",
+   "/notes/0/symbols/0/source",
+   "/notes/0/symbols/1/attribution_note",
+   "/notes/0/symbols/1/meaning_source",
+   "/notes/0/symbols/1/occurrence_source",
+   "/notes/0/symbols/1/source",
+   "/notes/0/symbols/2/attribution_note",
+   "/notes/0/symbols/2/meaning_source",
+   "/notes/0/symbols/2/occurrence_source",
+   "/notes/0/symbols/2/source",
+   "/notes/0/symbols/3/attribution_note",
+   "/notes/0/symbols/3/meaning_source",
+   "/notes/0/symbols/3/occurrence_source",
+   "/notes/0/symbols/3/source",
+   "/notes/0/symbols/4/attribution_note",
+   "/notes/0/symbols/4/meaning_source",
+   "/notes/0/symbols/4/occurrence_source",
+   "/notes/0/symbols/4/source",
+   "/notes/0/symbols/5/attribution_note",
+   "/notes/0/symbols/5/meaning_source",
+   "/notes/0/symbols/5/occurrence_source",
+   "/notes/0/symbols/5/source",
+   "/notes/0/symbols/6/attribution_note",
+   "/notes/0/symbols/6/meaning_source",
+   "/notes/0/symbols/6/occurrence_source",
+   "/notes/0/symbols/6/source",
+   "/notes/0/symbols/8/attribution_note",
+   "/notes/0/symbols/8/meaning_source",
+   "/notes/0/symbols/8/occurrence_source",
+   "/notes/0/symbols/8/source",
+   "/notes/0/symbols/9/attribution_note",
+   "/notes/0/symbols/9/meaning_source",
+   "/notes/0/symbols/9/occurrence_source",
+   "/notes/0/symbols/9/source",
+   "/notes/0/symbols/10/attribution_note",
+   "/notes/0/symbols/10/meaning_source",
+   "/notes/0/symbols/10/occurrence_source",
+   "/notes/0/symbols/10/source",
+   "/notes/0/symbols/11/meaning",
+   "/repair_metadata"
+  ],
+  "raw_candidate_and_cache_unchanged": true,
+  "source_enum_valid": true,
+  "authored_vs_original_preserved": true,
+  "math_cases_file": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-independent-math-5163.json",
+  "notes_endpoint_calls": 0
+ },
+ "independent_math": {
+  "method": "stdlib Fraction exact arithmetic, no model/network calls",
+  "two_regressor_cases": [
+   {
+    "n": 5,
+    "r": "0",
+    "lambda": "1",
+    "beta": [
+     "2",
+     "3"
+    ],
+    "bias_beta1": "-1/3"
+   },
+   {
+    "n": 10,
+    "r": "1/2",
+    "lambda": "2",
+    "beta": [
+     "3",
+     "-1"
+    ],
+    "bias_beta1": "-82/119"
+   },
+   {
+    "n": 7,
+    "r": "-2/3",
+    "lambda": "3",
+    "beta": [
+     "1",
+     "4"
+    ],
+    "bias_beta1": "-387/352"
+   }
+  ],
+  "singular_example": {
+   "X": "diag(2,0)",
+   "true_beta": [
+    3,
+    5
+   ],
+   "zero_noise_y": [
+    6,
+    0
+   ],
+   "ridge": "(12/(4+lambda),0)",
+   "bias": "(-3lambda/(4+lambda),-5)",
+   "lambda_to_zero_plus": "(3,0); bias(0,-5)",
+   "lambda_zero_OLS": "all (3,t), t arbitrary; minnorm(3,0)",
+   "lambda_infty": "(0,0); bias(-3,-5)"
+  },
+  "svd_scope": "n>=p, U(nxp) orthonormal columns, D(pxp) diagonal, V(pxp) orthogonal; rank deficient allowed. lambda0 inverse undefined with zero d_j, pseudoinverse convention separately defined."
+ },
+ "limits": [
+  "Manual revision is accepted only as this two-page research teaching artifact.",
+  "Different provider/prompt/image access and offline repair prevent controlled same-model or raw inventory parity claims.",
+  "No pipeline code change or production schema adoption, no fullH1/H2/Phase0 approval.",
+  "No endpoint call or new notes inference; coding-worker/reviewer subscription use is separate."
+ ],
+ "next_safe_operation": "Prepare exact CMM_L5 physical11/22 visual H1 prompt/manifest, historical baseline projection and conservative guarded reservation. Reuse existing count/client/guard and source labels learned here, account aggregate H1 usage; do not dispatch until payload fit verified. No EML regeneration."
+}

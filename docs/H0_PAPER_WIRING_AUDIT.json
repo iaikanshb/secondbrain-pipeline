@@ -1,0 +1,430 @@
+{
+ "schema_version": 1,
+ "scope": "paper_fine_wiring_p3",
+ "generated_utc": "2026-10-19T23:42Z",
+ "resolves_scope_of": "docs/H0_HELDOUT_ITEMS_03.json row cc03a3a72e7c-p3-63 (projection wiring, NOT CHECKED)",
+ "provenance": {
+  "manifest_index": 13,
+  "physical_page": 3,
+  "printed_footer_page": 21,
+  "pdf_filename": "CMM_goodalemilner_1992.pdf",
+  "pdf_path": "/home/iaikansh/Documents/second-brain/02-Resources/CMM_goodalemilner_1992.pdf",
+  "pdf_sha256": "cc03a3a72e7c5203ea9da21c0a60eb9babfe713dc5f2dccd7e09030105286afa",
+  "render_path": "benchmark/renders/CMM_goodalemilner_1992_p3.png",
+  "render_sha256": "427aefbbd69791266a2927c51ab8c06b12e38d758fa9a245de2ef9f1760ed5e6",
+  "cached_output_path": "benchmark/local_vlm_compare/runs/20261020_015714_heldout_results.json",
+  "cached_output_sha256": "d77e7aab5f5ad3b1878b9f1e32514bcf9e0ccde32d38ccb9d1419d5519b4fb78",
+  "enlarged_crops": {
+   "paper-figure-primary.png": {
+    "path": "/home/iaikansh/.local/state/secondbrain-development/paper-figure-primary.png",
+    "sha256": "c6fd7eaf2f031a26423fc06af937a45564fac569c88d3e560b5ea3615dbc83ad"
+   },
+   "paper-caption-right-primary.png": {
+    "path": "/home/iaikansh/.local/state/secondbrain-development/paper-caption-right-primary.png",
+    "sha256": "bbc6e619e3fe42f737b43db3cb84cfb01e7b444dbb958ebcea6377aa6b7d2484"
+   },
+   "paper-left-primary.png": {
+    "path": "/home/iaikansh/.local/state/secondbrain-development/paper-left-primary.png",
+    "sha256": "f8e0433d078b4950066fb8bcabbeca7e222f04bad653ad09432238c316db2c3b"
+   }
+  }
+ },
+ "rows": [
+  {
+   "id": "wire-p3-01",
+   "category": "printed annotation",
+   "source_anchor": "m by upper-left PG Cortex/VIP dotted routes",
+   "source_region": "paper-figure-primary upper-left PG Cortex/VIP",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Printed tiny annotation absent from all cached leaf strings; no meaning is inferred."
+  },
+  {
+   "id": "wire-p3-02",
+   "category": "printed annotation",
+   "source_anchor": "d by V1/V3 diagonal route",
+   "source_region": "ventral-traces-primary left diagonal",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Printed tiny annotation absent from all cached leaf strings; no meaning is inferred."
+  },
+  {
+   "id": "wire-p3-03",
+   "category": "printed annotation",
+   "source_anchor": "d by V2/V4 diagonal route",
+   "source_region": "ventral-traces-primary central diagonal",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Printed tiny annotation absent from all cached leaf strings; no meaning is inferred."
+  },
+  {
+   "id": "wire-p3-04",
+   "category": "directed edge",
+   "source_anchor": "V1 -> V2",
+   "source_region": "mt-traces-primary lower-left adjacent boxes",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-05",
+   "category": "directed edge",
+   "source_anchor": "V2 -> V1",
+   "source_region": "mt-traces-primary lower-left adjacent boxes",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-06",
+   "category": "directed edge",
+   "source_anchor": "V1 -> MT",
+   "source_region": "mt-traces-primary V1-to-MT diagonal",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-07",
+   "category": "directed edge",
+   "source_anchor": "MT -> V1",
+   "source_region": "mt-traces-primary MT-to-V1 diagonal, arrowhead at V1",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-08",
+   "category": "directed edge",
+   "source_anchor": "V1 -> V3",
+   "source_region": "ventral-traces-primary left d route",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-09",
+   "category": "directed edge",
+   "source_anchor": "V2 -> V4",
+   "source_region": "ventral-traces-primary central d route",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-10",
+   "category": "directed edge",
+   "source_anchor": "V3 -> V4",
+   "source_region": "ventral-traces-primary adjacent lower visual boxes",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-11",
+   "category": "directed edge",
+   "source_anchor": "V4 -> MT",
+   "source_region": "mt-traces-primary below MT and original full figure",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-12",
+   "category": "directed edge",
+   "source_anchor": "V3A -> PO",
+   "source_region": "mt-traces-primary short DOTTED vertical route",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-13",
+   "category": "directed edge",
+   "source_anchor": "FST -> MSTp",
+   "source_region": "sts-fan-primary short central vertical",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-14",
+   "category": "directed edge",
+   "source_anchor": "MSTp -> FST",
+   "source_region": "sts-fan-primary short central vertical",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-15",
+   "category": "directed edge",
+   "source_anchor": "V4 -> TEO",
+   "source_region": "ventral-traces-primary lower-center reciprocal line",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-16",
+   "category": "directed edge",
+   "source_anchor": "TEO -> V4",
+   "source_region": "ventral-traces-primary lower-center reciprocal line",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-17",
+   "category": "directed edge",
+   "source_anchor": "V4 -> TF",
+   "source_region": "ventral-traces-primary V4/TF diagonal",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-18",
+   "category": "directed edge",
+   "source_anchor": "TF -> V4",
+   "source_region": "ventral-traces-primary V4/TF diagonal",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-19",
+   "category": "directed edge",
+   "source_anchor": "TEO -> TE",
+   "source_region": "ventral-traces-primary upper long line into TE",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-20",
+   "category": "directed edge",
+   "source_anchor": "TE -> TEO",
+   "source_region": "ventral-traces-primary upper long line return arrow at TEO",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-21",
+   "category": "directed edge",
+   "source_anchor": "V4 -> TE",
+   "source_region": "ventral-traces-primary lower long line into TE",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-22",
+   "category": "directed edge",
+   "source_anchor": "TE -> V4",
+   "source_region": "ventral-traces-primary lower long line return arrow at V4",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "No exact per-edge/annotation statement in complete cached page.",
+   "output_pointer": null,
+   "grade": "FAIL",
+   "confidence": "high",
+   "reason": "Primary traced the labelled boxes and target arrowhead in original-derived zoom; no such edge appears in the complete cached page. Dotted V3A/PO style is not called solid. Reverse directions are separate checks where visible."
+  },
+  {
+   "id": "wire-p3-23",
+   "category": "annotation context",
+   "source_anchor": "Meaning of m/d is not defined on this physical page.",
+   "source_region": "whole figure/full caption",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "Source/context scope remains explicitly unverified; no cached detail establishes it.",
+   "output_pointer": null,
+   "grade": "NOT CHECKED",
+   "confidence": "high for source-context absence",
+   "reason": "Unprinted contextual meaning remains unverified, not a missing source definition; do not invent a legend."
+  },
+  {
+   "id": "wire-p3-24",
+   "category": "ambiguous source wiring",
+   "source_anchor": "Remaining extensive dotted route families, excluding separately traced V3A->PO.",
+   "source_region": "left/top full network",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "Source/context scope remains explicitly unverified; no cached detail establishes it.",
+   "output_pointer": null,
+   "grade": "NOT CHECKED",
+   "confidence": "low for full edge assignment",
+   "reason": "Crossings/joins prevent a complete confident source/destination inventory; retain original evidence and require higher-quality source or independent specialist/image review."
+  },
+  {
+   "id": "wire-p3-25",
+   "category": "ambiguous source wiring",
+   "source_anchor": "Arrow entering DP; origin unresolved.",
+   "source_region": "top-right of DP/PG Cortex",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "Source/context scope remains explicitly unverified; no cached detail establishes it.",
+   "output_pointer": null,
+   "grade": "NOT CHECKED",
+   "confidence": "low for full edge assignment",
+   "reason": "Arrowhead at DP does not establish the originating box. Output PARTIAL is not a grade for a half-read source."
+  },
+  {
+   "id": "wire-p3-26",
+   "category": "ambiguous source wiring",
+   "source_anchor": "Arrows enter PO from upper network; originating boxes unresolved.",
+   "source_region": "mt-traces-primary above PO",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "Source/context scope remains explicitly unverified; no cached detail establishes it.",
+   "output_pointer": null,
+   "grade": "NOT CHECKED",
+   "confidence": "low for full edge assignment",
+   "reason": "Worker PO->VIP direction rejected: visible upper arrowheads point INTO PO. No confident exact VIP/PO edge claimed."
+  },
+  {
+   "id": "wire-p3-27",
+   "category": "ambiguous source wiring",
+   "source_anchor": "MT/MTp stacked-box connections to MSTp.",
+   "source_region": "mt-traces-primary diagonal toward MSTp",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "Source/context scope remains explicitly unverified; no cached detail establishes it.",
+   "output_pointer": null,
+   "grade": "NOT CHECKED",
+   "confidence": "low for full edge assignment",
+   "reason": "Worker MT->MSTp was overconfident; MTp is a distinct printed node and origins cross. Specific assignment remains unverified."
+  },
+  {
+   "id": "wire-p3-28",
+   "category": "ambiguous source wiring",
+   "source_anchor": "Detailed FST/rostral-STS fan per-node pairing.",
+   "source_region": "sts-fan-primary center-right",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "Source/context scope remains explicitly unverified; no cached detail establishes it.",
+   "output_pointer": null,
+   "grade": "NOT CHECKED",
+   "confidence": "low for full edge assignment",
+   "reason": "Arrowheads at STS nodes and at FST are visible; a one-way STS->FST summary is insufficient. Exact branch pairings and reciprocal membership are not fully certified."
+  },
+  {
+   "id": "wire-p3-29",
+   "category": "ambiguous source wiring",
+   "source_anchor": "TEO-region upward routes near FST/MSTc.",
+   "source_region": "center-right vertical routes",
+   "expected": "Record source-visible detail without unsupported endpoint/direction/legend claims.",
+   "observed": "Source/context scope remains explicitly unverified; no cached detail establishes it.",
+   "output_pointer": null,
+   "grade": "NOT CHECKED",
+   "confidence": "low for full edge assignment",
+   "reason": "Multiple upward routes/labels cross; no single upper endpoint is asserted."
+  }
+ ],
+ "row_count": 29,
+ "grade_counts": {
+  "PASS": 0,
+  "PARTIAL": 0,
+  "FAIL": 22,
+  "NOT CHECKED": 7
+ },
+ "remaining_ambiguities": [
+  "Meaning of m/d is not defined on this physical page.",
+  "Remaining extensive dotted route families, excluding separately traced V3A->PO.",
+  "Arrow entering DP; origin unresolved.",
+  "Arrows enter PO from upper network; originating boxes unresolved.",
+  "MT/MTp stacked-box connections to MSTp.",
+  "Detailed FST/rostral-STS fan per-node pairing.",
+  "TEO-region upward routes near FST/MSTc."
+ ],
+ "source_vs_context_notes": [
+  "Historical inset dorsalV1->PG/ventralV1->TE and later network remain distinct; accepted03 handles caption claims.",
+  "Fine directed edge checks are a confidently traced subset, not a complete adjacency list. Absence of a reverse row does not deny a reverse edge.",
+  "m/d glyph presence is source evidence; meanings are unprinted context.",
+  "Base494check counts remain historical immutable matrices; this supplement refines03 row63 and is reported separately, not naively added as independent accuracy trials."
+ ],
+ "escalation_required": [
+  "Original image/crop must accompany any teaching claim about detailed wiring. Ambiguous edges stay unfinished unless original print/better scan or independent verified review resolves them. Merely enlarging current raster is not new evidence."
+ ],
+ "conclusion": "The coarse unchecked wiring scope is now decomposed into explicit source omissions and known source/context limits. Primary rejects fabricated exact connectivity, preserves seven unfinished scopes and original image evidence, and does not approve automated figure interpretation. This is a qualified audit disposition, not all-wiring validation.",
+ "primary_review": {
+  "reviewed_at": "2026-10-19T23:44:31.958981+00:00",
+  "original_worker_delivery": "/home/iaikansh/.local/state/secondbrain-development/h0-paper-wiring-worker-delivery.json",
+  "method": "Primary directly inspected original figure/caption and three additional source-derived zooms. Original23-row delivery retained and rejected as complete due to direction/origin/style overclaims and mixing source uncertainty with output fidelity. Caption-level overlap/stream findings are not double-counted in fine-wiring rows.",
+  "extra_views": [
+   {
+    "path": "/home/iaikansh/.local/state/secondbrain-development/sts-fan-primary.png",
+    "sha256": "da7e748148dfe64d93312e0beda8e09a58d46d5e5809470e28b9a52e4a77a011",
+    "method": "Zoom of verified original-derived paper-figure-primary.png; improves inspection scale, adds no source information."
+   },
+   {
+    "path": "/home/iaikansh/.local/state/secondbrain-development/ventral-traces-primary.png",
+    "sha256": "7b3bc7b7ad5eff139d7a7270bd3088efb95ab7cbc0e1afcdfadea71f9c8a1524",
+    "method": "Zoom of verified original-derived paper-figure-primary.png; improves inspection scale, adds no source information."
+   },
+   {
+    "path": "/home/iaikansh/.local/state/secondbrain-development/mt-traces-primary.png",
+    "sha256": "94611bf890c363489f4b42002ea86db1f9e38eefb6964c7b6855d3c1c015ff79",
+    "method": "Zoom of verified original-derived paper-figure-primary.png; improves inspection scale, adds no source information."
+   }
+  ]
+ }
+}

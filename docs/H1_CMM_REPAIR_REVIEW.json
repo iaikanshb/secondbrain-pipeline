@@ -1,0 +1,85 @@
+{
+  "operation": "op-11ed040ee0f5",
+  "worker_id": "137b38df6461a620",
+  "worker_final_state": "done",
+  "result": "ACCEPTED WITH PRIMARY CORRECTIONS: bounded offline derivative repair, not raw Gemini/H1/production acceptance",
+  "raw_candidate_verdict_remains": "PARTIAL14PASS9PARTIAL5FAIL",
+  "derived_file": "docs/H1_CMM_REPAIRED.json",
+  "derived_sha256": "60b65848840984228eb34eb9f0061c5f6ad7dcf8fb2ef6939dbfe3e6f106bf64",
+  "original_inputs": [
+    {
+      "page": 11,
+      "render": "benchmark/renders/CMM_L5_p11.png",
+      "render_sha256": "50a5f41eb5302204e25749718e1f94a32441f22d2e3bdff0ef638d353892f408",
+      "cached_inventory_unchanged": true
+    },
+    {
+      "page": 22,
+      "render": "benchmark/renders/CMM_L5_p22.png",
+      "render_sha256": "1b498644985efea3b406dc4d48f2fbb21442081cdbfba105e296def8db75a6aa",
+      "cached_inventory_unchanged": true
+    }
+  ],
+  "primary_source_review": {
+    "all_5_raw_failure_scopes_corrected": [
+      "Actual solid greyboundary/horizontal dashed arrows; no invented vertical dashed lines",
+      "Active stillgreaterpassive near0.7, dominancecoverage claim corrected",
+      "FORCE/ACTIVATION has no ticks, sourceLow/High inventedlabels removed",
+      "Qualitative circle progression separated from unprinted anatomical/force mappings",
+      "Explicit8unfinishedsource/context/approximation scopes and per-page limitations"
+    ],
+    "9_partial_scopes_addressed": [
+      "All approximateboundary coordinates flaggedapproximate",
+      "Correctpaired total/passive grid readings including passive0.3~0.1,0.4~0.4,0.5~0.8,0.6~2.5,0.7~4.6,0.8~9.4,0.9~16.5",
+      "Earlyactiveoverlap explicitlyderived",
+      "Protocol not sourcefact; unqualifiedduplicate removed",
+      "Controlfunctionclaim rewritten without unsupportedoptimality",
+      "Practice1answers approximate andmechanismprerequisite",
+      "Unprintedcontractionmodeexplicitillustrative",
+      "Fatigue varies; noallfastunitssamebehavior",
+      "Practice2fullyconditionalqualitative,nounjustifiedMVCthresholds"
+    ],
+    "preserved": [
+      "BothtrustedfullSHApageIDs,y0..18,x0.1..0.8/literal09,all3curveidentities",
+      "Forearmflexors,ControlZone/physiologicalrangeMinMax/Tissuemax",
+      "Seven3shaded4openMUgroups,smallMNlargeMN/slowMUfastMU/arrows/SizePrinciple",
+      "Coherenttwo-mechanismnote,exactly2answeredauthoredpractices,nooriginalproblemsbecause noneprinted"
+    ]
+  },
+  "rejected_worker_claims": [
+    "Allscopesfixed beforeprimaryreview wasfalse: staleprotocol/dominance claims andmispairedpassivecoordinatesremained",
+    "Generic staleLSP/concurrentactorassertionsnotverified oraccepted"
+  ],
+  "primary_corrections": [
+    "Removed duplicated unqualified protocol assumption",
+    "Recalibrated passive coordinate pairs against original grid and corrected stale coverage dominance claim",
+    "Replaced contradictory MVC assertions with fully answered conditional qualitative exercise",
+    "Separated derived algebra/symbols and early active overlap from observed figure claims",
+    "Rewrote control/fatigue claims to retain teaching context without contradictory caveats"
+  ],
+  "checks": {
+    "operation": "op-11ed040ee0f5",
+    "result": "PASS",
+    "preserved_raw_files": 11,
+    "same_source_pdf_and_both_renders": true,
+    "trusted_page_ID_references": 14,
+    "notes": 1,
+    "authored_answered_practice": 2,
+    "y_ticks": 19,
+    "p22_ticks": 0,
+    "explicit_unfinished_scopes": 8,
+    "derivative_sha256": "60b65848840984228eb34eb9f0061c5f6ad7dcf8fb2ef6939dbfe3e6f106bf64",
+    "limitation": "Schema/provenance only; primary reviews semantic/source claims separately."
+  },
+  "raw_sources_and_notes_transport_unchanged": true,
+  "notes_endpoint_calls_this_milestone": 0,
+  "active_workers": [],
+  "limits": [
+    "Approximategraphvalues remainvisualestimates, notexactprinteddata",
+    "Added physiology not independently textbookvalidated; sourceunprintedcontexts explicit",
+    "DerivedPi/Codexrepairs do not turn rawGeminiPARTIAL into automaticauthoringparity",
+    "Original-questionH1 andH2 required beforeproductionpolicy"
+  ],
+  "quota_recovery_evidence": "/home/iaikansh/.local/state/secondbrain-development/live-codex-quota-resumption-11ed.json",
+  "next_safe_operation": "Prepare exact Quiz1physical1/2 H1 original-question prompt/trustedmanifest/baseline and aggregate-safe reservation via existingPi, including H0corrupted100Mbps/1Kb/givens/constraints; one nativecountTokens only after exact payload pinned, no notesgeneration during preflight."
+}

@@ -1,0 +1,314 @@
+{
+ "notes": [
+  {
+   "page_ids": [
+    "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+    "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022"
+   ],
+   "title": "The Ridge Estimator: Optimization, Closed-Form Solution, and Bias Mechanism",
+   "central_question": "How is the ridge regression estimator mathematically derived from penalized least squares, and what is the exact algebraic mechanism of its conditional bias under correlated versus uncorrelated regressors?",
+   "prerequisites": [
+    "Standard linear model: $y = X\\beta + \\epsilon$ with $y \\in \\mathbb{R}^n$, $X \\in \\mathbb{R}^{n \\times p}$, $\\beta \\in \\mathbb{R}^p$, and error vector $\\epsilon \\in \\mathbb{R}^n$ (standard_prerequisite)",
+    "Matrix calculus: $\\nabla_\\beta (y - X\\beta)'(y - X\\beta) = -2X'(y - X\\beta)$ and $\\nabla_\\beta (\\beta'\\beta) = 2\\beta$ (standard_prerequisite)",
+    "Exogeneity condition: $\\mathbb{E}(\\epsilon \\mid X) = 0$ (standard_prerequisite)",
+    "For any real design matrix $X$, $v'X'Xv=\\|Xv\\|^2\\ge0$. For $\\lambda>0$ and nonzero $v$, $v'(X'X+\\lambda I)v=\\|Xv\\|^2+\\lambda\\|v\\|^2>0$, so $X'X+\\lambda I$ is invertible even if $X$ is rank-deficient (standard_prerequisite)."
+   ],
+   "assumptions": [
+    "The printed objective includes the quadratic penalty $\\lambda\\beta'\\beta$ (observed); the standard ridge convention $\\lambda\\ge0$ is added teaching context (standard_prerequisite), not an explicitly printed constraint.",
+    "Linear data generating process: $y = X\\beta + \\epsilon$ with additive disturbance $\\epsilon$ (observed)",
+    "Zero conditional mean of error given regressors: $\\mathbb{E}(\\epsilon \\mid X) = 0$ (standard_prerequisite: inferred condition required for the step-7 transition; NOT printed on either page)",
+    "Regressors may be correlated; the red annotation uses the symbols $r$ and $n$ (observed in side annotations). Their interpretation as sample correlation and sample size is derived, not printed. Note: $r=0$ implies regressor orthogonality only under centering/nonzero-column conventions, which are unprinted on this slide pair; the printable general condition is diagonal $X'X$."
+   ],
+   "symbols": [
+    {
+     "symbol": "y",
+     "meaning": "Dependent variable / response vector ($n \\times 1$)",
+     "source": "standard_prerequisite",
+     "meaning_source": "standard_prerequisite",
+     "attribution_note": "symbol occurs in printed equations; dimension n x 1 added",
+     "occurrence_source": "observed"
+    },
+    {
+     "symbol": "X",
+     "meaning": "Design matrix of regressors/covariates ($n \\times p$)",
+     "source": "standard_prerequisite",
+     "meaning_source": "standard_prerequisite",
+     "attribution_note": "symbol occurs in printed equations; dimension n x p added",
+     "occurrence_source": "observed"
+    },
+    {
+     "symbol": "\\beta",
+     "meaning": "Vector of true unknown regression coefficients ($p \\times 1$)",
+     "source": "standard_prerequisite",
+     "meaning_source": "standard_prerequisite",
+     "attribution_note": "symbol occurs in printed equations; dimension p x 1 added",
+     "occurrence_source": "observed"
+    },
+    {
+     "symbol": "\\hat{\\beta}_R",
+     "meaning": "Ridge regression estimator vector ($p \\times 1$)",
+     "source": "standard_prerequisite",
+     "meaning_source": "standard_prerequisite",
+     "attribution_note": "symbol printed; vector-dimension note added",
+     "occurrence_source": "observed"
+    },
+    {
+     "symbol": "\\lambda",
+     "meaning": "Ridge regularization / shrinkage tuning parameter (scalar $\\ge 0$)",
+     "source": "standard_prerequisite",
+     "meaning_source": "standard_prerequisite",
+     "attribution_note": "lambda printed; the 'scalar >= 0' range constraint is NOT printed and is added",
+     "occurrence_source": "observed"
+    },
+    {
+     "symbol": "I",
+     "meaning": "Identity matrix of dimension $p \\times p$",
+     "source": "derived",
+     "meaning_source": "derived",
+     "attribution_note": "I printed; p x p dimension convention derived from context",
+     "occurrence_source": "observed"
+    },
+    {
+     "symbol": "\\epsilon",
+     "meaning": "Disturbance / regression error term vector ($n \\times 1$)",
+     "source": "standard_prerequisite",
+     "meaning_source": "standard_prerequisite",
+     "attribution_note": "epsilon printed in y = Xbeta + epsilon; dimension n x 1 added",
+     "occurrence_source": "observed"
+    },
+    {
+     "symbol": "\\mathbb{E}(\\hat{\\beta}_R \\mid X)",
+     "meaning": "Conditional expectation of the ridge estimator given design matrix $X$",
+     "source": "observed"
+    },
+    {
+     "symbol": "\\text{Bias}(\\hat{\\beta}_R \\mid X)",
+     "meaning": "Conditional bias vector $\\mathbb{E}(\\hat{\\beta}_R \\mid X) - \\beta$",
+     "source": "standard_prerequisite",
+     "occurrence_source": "observed",
+     "meaning_source": "standard_prerequisite",
+     "attribution_note": "The Bias symbol occurs on the slide; the definition as conditional expectation minus the true parameter is added standard teaching context."
+    },
+    {
+     "symbol": "n",
+     "meaning": "Sample size / number of observations",
+     "source": "derived",
+     "meaning_source": "derived",
+     "attribution_note": "n occurs in red annotation but 'sample size' meaning is inferred, not printed",
+     "occurrence_source": "observed"
+    },
+    {
+     "symbol": "r",
+     "meaning": "Sample correlation coefficient between regressors (specifically noted for a 2-regressor setting)",
+     "source": "derived",
+     "meaning_source": "derived",
+     "attribution_note": "r occurs in red annotation but 'sample correlation coefficient' meaning is inferred, not printed",
+     "occurrence_source": "observed"
+    },
+    {
+     "symbol": "\\beta_1, \\beta_2",
+     "meaning": "True parameter values beta1 and beta2 named as examples in the red annotation",
+     "source": "observed"
+    },
+    {
+     "symbol": "\\hat{\\beta}_{1,R}",
+     "meaning": "Ridge estimator for the first coefficient",
+     "source": "observed"
+    }
+   ],
+   "explanation": "Ridge regression augments the ordinary least squares (OLS) sum of squared residuals with a quadratic penalty on the magnitude of the coefficient vector (L2 regularization). Page 21 shows the minimization problem and differentiates the objective function with respect to $\\beta$, setting the gradient to zero. Because the penalty matrix $\\lambda I$ shifts the eigenvalues of $X'X$ upward, the normal matrix $(X'X + \\lambda I)$ is invertible whenever $\\lambda > 0$, yielding the explicit closed-form estimator $\\hat{\\beta}_R = (X'X + \\lambda I)^{-1}X'y$.\n\nPage 22 investigates the finite-sample conditional bias mechanism of $\\hat{\\beta}_R$. Substituting the structural model $y = X\\beta + \\epsilon$ into the closed-form estimator and taking conditional expectations given $X$ (with $\\mathbb{E}(\\epsilon \\mid X) = 0$), the expectation becomes $(X'X + \\lambda I)^{-1}X'X\\beta$. Applying the algebraic identity $X'X = (X'X + \\lambda I) - \\lambda I$, this expectation simplifies directly to $[I - \\lambda(X'X + \\lambda I)^{-1}]\\beta$. The resulting conditional bias is $\\text{Bias}(\\hat{\\beta}_R \\mid X) = -\\lambda(X'X + \\lambda I)^{-1}\\beta$. Crucially, because $(X'X + \\lambda I)^{-1}$ is generally not diagonal when regressors are correlated ($r \\neq 0$), the bias in each coefficient $\\hat{\\beta}_{j,R}$ is a linear combination of all true parameters $\\beta$, depending simultaneously on $\\lambda$, $n$, and $r$. The general independence condition is that $X'X$ is diagonal. For centered, nonconstant regressor columns with an intercept handled separately if present, zero pairwise sample correlations imply that orthogonality; these conventions are added teaching conditions, not stated on this slide pair. Under that condition the inverse is diagonal and each parameter shrinks toward zero independently of the other true parameters.",
+   "derivation_steps": [
+    {
+     "step": 1,
+     "equation": "\\hat{\\beta}_R = \\arg \\min_{\\beta} \\left\\{ (y - X\\beta)'(y - X\\beta) + \\lambda\\beta'\\beta \\right\\}",
+     "justification": "Formulation of the penalized least-squares objective function (residual sum of squares plus $\\ell_2$ penalty).",
+     "source": "observed",
+     "justification_source": "derived"
+    },
+    {
+     "step": 2,
+     "equation": "-2X'(y - X\\hat{\\beta}_R) + 2\\lambda\\hat{\\beta}_R = 0",
+     "justification": "First-order condition: matrix gradient of $(y - X\\beta)'(y - X\\beta) + \\lambda\\beta'\\beta$ with respect to $\\beta$ evaluated at $\\hat{\\beta}_R$ set to zero.",
+     "source": "observed",
+     "justification_source": "derived"
+    },
+    {
+     "step": 3,
+     "equation": "(X'X + \\lambda I)\\hat{\\beta}_R = X'y",
+     "justification": "Dividing the first-order condition by 2, expanding $-X'y + X'X\\hat{\\beta}_R + \\lambda\\hat{\\beta}_R = 0$, and factoring out $\\hat{\\beta}_R$.",
+     "source": "observed",
+     "justification_source": "derived"
+    },
+    {
+     "step": 4,
+     "equation": "\\hat{\\beta}_R = (X'X + \\lambda I)^{-1}X'y",
+     "justification": "Pre-multiplying both sides by the inverse $(X'X + \\lambda I)^{-1}$, which exists for any $\\lambda > 0$.",
+     "source": "observed",
+     "justification_source": "derived"
+    },
+    {
+     "step": 5,
+     "equation": "y = X\\beta + \\epsilon",
+     "justification": "Specification of the underlying classical linear regression data generating process.",
+     "source": "observed",
+     "justification_source": "derived"
+    },
+    {
+     "step": 6,
+     "equation": "\\hat{\\beta}_R = (X'X + \\lambda I)^{-1}X'X\\beta + (X'X + \\lambda I)^{-1}X'\\epsilon",
+     "justification": "Substituting $y = X\\beta + \\epsilon$ into the ridge estimator expression and distributing across the sum.",
+     "source": "observed",
+     "justification_source": "derived"
+    },
+    {
+     "step": 7,
+     "equation": "\\mathbb{E}(\\hat{\\beta}_R \\mid X) = (X'X + \\lambda I)^{-1}X'X\\beta",
+     "justification": "Taking conditional expectations on $X$ on both sides, applying linearity of conditional expectation and using $\\mathbb{E}(\\epsilon \\mid X) = 0$.",
+     "source": "observed",
+     "justification_source": "derived"
+    },
+    {
+     "step": 8,
+     "equation": "X'X = (X'X + \\lambda I) - \\lambda I",
+     "justification": "Algebraic identity used to rewrite the kernel matrix $X'X$ in terms of the invertible bracket $(X'X + \\lambda I)$.",
+     "source": "observed",
+     "justification_source": "derived"
+    },
+    {
+     "step": 9,
+     "equation": "\\mathbb{E}(\\hat{\\beta}_R \\mid X) = \\left[ I - \\lambda(X'X + \\lambda I)^{-1} \\right] \\beta",
+     "justification": "Substituting the identity into $(X'X + \\lambda I)^{-1}X'X = (X'X + \\lambda I)^{-1}[(X'X + \\lambda I) - \\lambda I] = I - \\lambda(X'X + \\lambda I)^{-1}$.",
+     "source": "observed",
+     "justification_source": "derived"
+    },
+    {
+     "step": 10,
+     "equation": "\\text{Bias}(\\hat{\\beta}_R \\mid X) = -\\lambda(X'X + \\lambda I)^{-1}\\beta",
+     "justification": "Definition of bias: $\\text{Bias}(\\hat{\\beta}_R \\mid X) = \\mathbb{E}(\\hat{\\beta}_R \\mid X) - \\beta = [I - \\lambda(X'X + \\lambda I)^{-1}]\\beta - \\beta$.",
+     "source": "observed",
+     "justification_source": "derived"
+    }
+   ],
+   "limits_and_behavior": [
+    {
+     "text": "As $\\lambda \\to 0$, assuming $X'X$ is non-singular (full column rank), $(X'X + \\lambda I)^{-1} \\to (X'X)^{-1}$, so $\\text{Bias}(\\hat{\\beta}_R \\mid X) \\to 0$ and $\\hat{\\beta}_R \\to \\hat{\\beta}_{OLS}$. If $X'X$ is singular, $\\hat{\\beta}_R$ converges to the Moore-Penrose minimum-norm pseudo-inverse solution.",
+     "basis": "derived"
+    },
+    {
+     "text": "As $\\lambda \\to \\infty$, $(X'X + \\lambda I)^{-1} \\to 0$, which implies $\\mathbb{E}(\\hat{\\beta}_R \\mid X) \\to 0$ and $\\text{Bias}(\\hat{\\beta}_R \\mid X) \\to -\\beta$, shrinking all parameter estimates entirely to zero.",
+     "basis": "derived"
+    },
+    {
+     "text": "When $X'X$ is diagonal (the general printable condition), $(X'X+\\lambda I)^{-1}$ is diagonal and each $\\hat{\\beta}_{j,R}$ shrinks toward zero independently of the other true coefficients. The slide's wording equates this with $r=0$; that equivalence requires centering/nonzero-column conventions that are unprinted here.",
+     "basis": "derived"
+    },
+    {
+     "text": "When $X'X$ has off-diagonal coupling, $(X'X+\\lambda I)^{-1}$ is generally non-diagonal, so individual coefficient biases can depend on other true coefficients. The slide describes this using correlated regressors and the symbols $r$, $n$, $\\beta_1$ and $\\beta_2$. Interpreting $r$ as sample correlation uses the added centering/nonconstant-column conventions noted above.",
+     "basis": "derived"
+    },
+    {
+     "text": "If $X'X$ is singular, the conditional bias need NOT vanish as $\\lambda \\to 0^+$: components of $\\beta$ in the nullspace of $X$ are unidentified by the data, and the $\\lambda \\to 0^+$ limit selects the Moore-Penrose minimum-norm least-squares solution.",
+     "basis": "standard_prerequisite"
+    }
+   ],
+   "figure_interpretation": [
+    {
+     "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+     "description": "No graphical diagrams or plots; the slide presents a centered, stepped mathematical derivation of the ridge estimator.",
+     "supported_by_image": true,
+     "unsupported": []
+    },
+    {
+     "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+     "description": "Right-hand side contains red printed bulleted text annotations marked with double asterisks (**). They explain the qualitative and scalar implications of the bias derivation: (1) In scalar form, the bias of each ridge estimator (e.g., bias in beta1-hat(R)) depends on true values of beta1 and beta2 alongside lambda, n, and r; (2) This implies ridge does not shrink parameters independently towards zero when regressors are correlated; (3) When r = 0, ridge shrinks each variable to zero independently (irrespective of the size of the other true beta value).",
+     "supported_by_image": true,
+     "unsupported": []
+    }
+   ]
+  }
+ ],
+ "original_problems": [],
+ "generated_practice": [
+  {
+   "origin": "authored",
+   "page_ids": [
+    "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+    "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022"
+   ],
+   "statement": "Consider a standardized two-variable linear regression model without intercept: $y = X_1\\beta_1 + X_2\\beta_2 + \\epsilon$, where $X'X = n \\begin{pmatrix} 1 & r \\\\ r & 1 \\end{pmatrix}$ with $|r| < 1$, and let $\\lambda > 0$ be the ridge penalty parameter.",
+   "subparts": [
+    "Compute the matrix $(X'X + \\lambda I)^{-1}$ explicitly in terms of $n$, $r$, and $\\lambda$.",
+    "Using the slide formula $\\text{Bias}(\\hat{\\beta}_R \\mid X) = -\\lambda(X'X + \\lambda I)^{-1}\\beta$, find the explicit scalar formula for $\\text{Bias}(\\hat{\\beta}_{1,R} \\mid X)$.",
+    "Demonstrate how the expression verifies the slide's red annotations for $r \\neq 0$ and $r = 0$."
+   ],
+   "concept_links": [
+    "Ridge Estimator",
+    "Bias mechanism",
+    "Shrinkage",
+    "Correlation between regressors"
+   ],
+   "answer_or_hint": "1. $X'X + \\lambda I = \\begin{pmatrix} n + \\lambda & nr \\\\ nr & n + \\lambda \\end{pmatrix}$. Its determinant is $D = (n+\\lambda)^2 - n^2 r^2$. Thus, $(X'X + \\lambda I)^{-1} = \\frac{1}{(n+\\lambda)^2 - n^2 r^2} \\begin{pmatrix} n + \\lambda & -nr \\\\ -nr & n + \\lambda \\end{pmatrix}$. \n2. The bias vector is $-\\lambda (X'X + \\lambda I)^{-1} \\begin{pmatrix} \\beta_1 \\\\ \\beta_2 \\end{pmatrix} = -\\frac{\\lambda}{(n+\\lambda)^2 - n^2 r^2} \\begin{pmatrix} (n+\\lambda)\\beta_1 - nr\\beta_2 \\\\ -nr\\beta_1 + (n+\\lambda)\\beta_2 \\end{pmatrix}$. Therefore, $\\text{Bias}(\\hat{\\beta}_{1,R} \\mid X) = -\\frac{\\lambda(n+\\lambda)}{(n+\\lambda)^2 - n^2 r^2}\\beta_1 + \\frac{\\lambda n r}{(n+\\lambda)^2 - n^2 r^2}\\beta_2$. \n3. When $r \\neq 0$, the bias of $\\hat{\\beta}_{1,R}$ explicitly depends on both $\\beta_1$ and $\\beta_2$, as well as $\\lambda, n, r$. When $r = 0$, the cross-term vanishes: $\\text{Bias}(\\hat{\\beta}_{1,R} \\mid X) = -\\frac{\\lambda}{n+\\lambda}\\beta_1$, shrinking $\\beta_1$ independently of $\\beta_2$."
+  },
+  {
+   "origin": "authored",
+   "page_ids": [
+    "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021"
+   ],
+   "statement": "Suppose $n \\ge p$ and the design matrix $X \\in \\mathbb{R}^{n \\times p}$ has a thin singular value decomposition $X = U D V'$ with $U \\in \\mathbb{R}^{n \\times p}$ having orthonormal columns, $V \\in \\mathbb{R}^{p \\times p}$ orthogonal, and $D = \\text{diag}(d_1, \\dots, d_p)$ with $d_j \\ge 0$ (zero singular values allowed). Express the ridge estimator $\\hat{\\beta}_R$ in terms of $U, D, V, \\lambda$, and $y$; show what happens to singular components where $d_j = 0$ when $\\lambda > 0$ versus $\\lambda = 0$.",
+   "subparts": [
+    "Derive $\\hat{\\beta}_R$ using the SVD of $X$.",
+    "Explain how the ridge penalty regularizes ill-conditioned or rank-deficient directions."
+   ],
+   "concept_links": [
+    "Ridge Estimator",
+    "Regularization",
+    "Matrix Invertibility"
+   ],
+   "answer_or_hint": "1. $X'X = V D^2 V'$, so $(X'X + \\lambda I)^{-1} = V (D^2 + \\lambda I)^{-1} V'$. Since $X'y = V D U' y$, $\\hat{\\beta}_R = V (D^2 + \\lambda I)^{-1} D U' y = \\sum_{j=1}^p \\frac{d_j}{d_j^2 + \\lambda} v_j (u_j' y)$. 2. For $\\lambda > 0$, each filter factor $\\frac{d_j}{d_j^2 + \\lambda}$ is finite; when $d_j = 0$ the factor is exactly 0, so the corresponding direction contributes nothing (no $1/0$ explosion -- a zero singular value is NOT to be read as $1/0 = \\infty$). 3. At $\\lambda = 0$: if $X$ has full column rank ($d_j > 0$ for all $j$), OLS is unique and $\\hat{\\beta}_{OLS} = (X'X)^{-1}X'y$ is recovered. If $X$ is rank-deficient, $(X'X)^{-1}$ is undefined, least-squares minimizers are non-unique, and the ridge solution converges as $\\lambda \\to 0^+$ to the Moore-Penrose minimum-norm least-squares solution $X^+ y$ -- a distinct, canonical choice among the minimizers, not the generic inverse formula."
+  }
+ ],
+ "coverage": [
+  {
+   "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+   "covered": [
+    "Title: Ridge Estimator (notes[0].title)",
+    "Argmin objective: \\hat{\\beta}_R = \\arg \\min_\\beta \\{(y - X\\beta)'(y - X\\beta) + \\lambda\\beta'\\beta\\} (notes[0].derivation_steps[0])",
+    "FOC: -2X'(y - X\\hat{\\beta}_R) + 2\\lambda\\hat{\\beta}_R = 0 (notes[0].derivation_steps[1])",
+    "Normal equation form: (X'X + \\lambda I)\\hat{\\beta}_R = X'y (notes[0].derivation_steps[2])",
+    "Closed-form estimator: \\hat{\\beta}_R = (X'X + \\lambda I)^{-1}X'y (notes[0].derivation_steps[3])"
+   ],
+   "missing_or_unfinished": []
+  },
+  {
+   "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+   "covered": [
+    "Title: Ridge Estimator – bias mechanism (notes[0].title)",
+    "Starting estimator: \\hat{\\beta}_R = (X'X + \\lambda I)^{-1}X'y (notes[0].derivation_steps[3])",
+    "Model specification: y = X\\beta + \\epsilon (notes[0].derivation_steps[4])",
+    "Expansion: \\hat{\\beta}_R = (X'X + \\lambda I)^{-1}X'X\\beta + (X'X + \\lambda I)^{-1}X'\\epsilon (notes[0].derivation_steps[5])",
+    "Step instruction: 'Take conditional expectation on X on both sides' (notes[0].derivation_steps[6])",
+    "Expectation result: E(\\hat{\\beta}_R | X) = (X'X + \\lambda I)^{-1}X'X\\beta (notes[0].derivation_steps[6])",
+    "Algebraic matrix identity: X'X = (X'X + \\lambda I) - \\lambda I (notes[0].derivation_steps[7])",
+    "Rewritten expectation: E(\\hat{\\beta}_R | X) = [I - \\lambda(X'X + \\lambda I)^{-1}]\\beta (notes[0].derivation_steps[8])",
+    "Bias formula: Bias(\\hat{\\beta}_R | X) = -\\lambda(X'X + \\lambda I)^{-1}\\beta (notes[0].derivation_steps[9])",
+    "Red annotation 1: Scalar form bias dependence on beta1, beta2, lambda, n, and r (notes[0].figure_interpretation[1], notes[0].limits_and_behavior[3])",
+    "Red annotation 2: Ridge does not shrink parameters independently when regressors are correlated (notes[0].figure_interpretation[1], notes[0].limits_and_behavior[3])",
+    "Red annotation 3: When r = 0, ridge shrinks each variable independently of the other true beta value (notes[0].figure_interpretation[1], notes[0].limits_and_behavior[2])"
+   ],
+   "missing_or_unfinished": []
+  }
+ ],
+ "unfinished": [],
+ "provenance_ack": "page identities accepted from client manifest only; no sources invented",
+ "repair_metadata": {
+  "origin": "Offline Pi-assisted revision, independently reviewed and corrected by Codex; no new notes endpoint inference. Original Gemini response preserved unchanged.",
+  "raw_file_path": "docs/H1_EML_CANDIDATE.json",
+  "raw_full_sha256": "3c36247bb3e4d9fa1264e6370c5b89a772092296b76dd8c48a667916a9c999b3",
+  "source_render_sha256": {
+   "benchmark/renders/EML_Lecture4_GC_p21.png": "43c58c55b5854057690c3738318fcf310297e50ba0ec38ea72bb49efe3c75660",
+   "benchmark/renders/EML_Lecture4_GC_p22.png": "bc282b14c153e95dde6ae266b3d59e055d952cf07fded48208cf8e84accce053"
+  },
+  "primary_assessment": "docs/H1_EML_ASSESSMENT.json",
+  "schema_note": "Derived research artifact: symbol source labels distinguish meaning from occurrence, derivation justifications have separate evidence labels, and limits entries carry text/basis. No production schema adoption implied."
+ }
+}

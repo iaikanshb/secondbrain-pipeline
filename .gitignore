@@ -62,3 +62,6 @@ backfill/transcripts/
 backfill/done.json
 backfill/errors.log
 backfill/spotcheck_out/
+
+# Benchmark evidence: preserve on disk, keep out of git (large raw renders/outputs)
+/benchmark/

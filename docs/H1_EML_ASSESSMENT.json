@@ -1,0 +1,260 @@
+{
+ "schema": "h1-eml-source-review/1",
+ "scope": "first two-page math increment only",
+ "verdict": "PARTIAL_REQUIRES_OFFLINE_REPAIR",
+ "method": "Primary directly viewed BOTH original preserved renders and read every candidate field, every practice item and the historical baseline projection. Worker review separately pending; not a model-inventory-only assessment.",
+ "source_coverage": {
+  "rows": [
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+    "source_item": "title",
+    "original_evidence": "Ridge Estimator",
+    "candidate_pointer": "/notes/0/title",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+    "source_item": "penalized objective",
+    "original_evidence": "Original p21 printed equation 1",
+    "candidate_pointer": "/notes/0/derivation_steps/0/equation",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+    "source_item": "first-order condition",
+    "original_evidence": "Original p21 printed equation 2",
+    "candidate_pointer": "/notes/0/derivation_steps/1/equation",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+    "source_item": "normal equation",
+    "original_evidence": "Original p21 printed equation 3",
+    "candidate_pointer": "/notes/0/derivation_steps/2/equation",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+    "source_item": "closed-form ridge estimator",
+    "original_evidence": "Original p21 printed equation 4",
+    "candidate_pointer": "/notes/0/derivation_steps/3/equation",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "source_item": "title",
+    "original_evidence": "Ridge Estimator – bias mechanism",
+    "candidate_pointer": "/notes/0/title",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "source_item": "starting estimator",
+    "original_evidence": "Original p22 printed starting estimator",
+    "candidate_pointer": "/notes/0/derivation_steps/3/equation",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "source_item": "linear model",
+    "original_evidence": "Original p22 printed linear model",
+    "candidate_pointer": "/notes/0/derivation_steps/4/equation",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "source_item": "substitution expansion",
+    "original_evidence": "Original p22 printed substitution expansion",
+    "candidate_pointer": "/notes/0/derivation_steps/5/equation",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "source_item": "conditional expectation",
+    "original_evidence": "Original p22 printed conditional expectation",
+    "candidate_pointer": "/notes/0/derivation_steps/6/equation",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "source_item": "matrix identity",
+    "original_evidence": "Original p22 printed matrix identity",
+    "candidate_pointer": "/notes/0/derivation_steps/7/equation",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "source_item": "rewritten expectation",
+    "original_evidence": "Original p22 printed rewritten expectation",
+    "candidate_pointer": "/notes/0/derivation_steps/8/equation",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "source_item": "conditional bias formula",
+    "original_evidence": "Original p22 printed conditional bias formula",
+    "candidate_pointer": "/notes/0/derivation_steps/9/equation",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "source_item": "conditional-expectation instruction",
+    "original_evidence": "Take conditional expectation on X on both sides",
+    "candidate_pointer": "/notes/0/derivation_steps/6/justification",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "source_item": "scalar bias beta1/beta2/lambda/n/r dependence",
+    "original_evidence": "Original p22 red annotation: scalar bias beta1/beta2/lambda/n/r dependence",
+    "candidate_pointer": "/notes/0/figure_interpretation/1/description",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "source_item": "correlated regressors: coupled shrinkage",
+    "original_evidence": "Original p22 red annotation: correlated regressors: coupled shrinkage",
+    "candidate_pointer": "/notes/0/figure_interpretation/1/description",
+    "grade": "PASS"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "source_item": "r=0: independent of other true beta magnitude",
+    "original_evidence": "Original p22 red annotation: r=0: independent of other true beta magnitude",
+    "candidate_pointer": "/notes/0/figure_interpretation/1/description",
+    "grade": "PASS"
+   }
+  ],
+  "counts": {
+   "PASS": 17,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "NOT CHECKED": 0
+  },
+  "limit": "Source-presence checks, not an accuracy percentage; attribution/practice findings below qualify acceptance."
+ },
+ "findings": [
+  {
+   "id": "attribution-symbols",
+   "grade": "FAIL",
+   "category": "source attribution",
+   "candidate_pointers": [
+    "/notes/0/symbols/0/source",
+    "/notes/0/symbols/1/source",
+    "/notes/0/symbols/2/source",
+    "/notes/0/symbols/3/source",
+    "/notes/0/symbols/4/source",
+    "/notes/0/symbols/5/source",
+    "/notes/0/symbols/6/source",
+    "/notes/0/symbols/9/source",
+    "/notes/0/symbols/10/source"
+   ],
+   "evidence": "Dimensions, parameter constraints and meanings of n/r are labelled observed, although neither original page explicitly prints those definitions. They are useful teaching context but must be labelled standard_prerequisite/derived.",
+   "repair": "Split observed symbol occurrence from added definition/dimension context; preserve equations and useful explanation."
+  },
+  {
+   "id": "attribution-exogeneity",
+   "grade": "FAIL",
+   "category": "source attribution",
+   "candidate_pointers": [
+    "/notes/0/assumptions/2"
+   ],
+   "evidence": "Zero conditional mean ... (observed in step transition). The assumption is needed for that transition but is not explicitly stated on either page.",
+   "repair": "Mark as standard prerequisite/inferred condition, not observed source text."
+  },
+  {
+   "id": "orthogonality-conditions",
+   "grade": "PARTIAL",
+   "category": "mathematical conditions",
+   "candidate_pointers": [
+    "/notes/0/assumptions/3",
+    "/notes/0/limits_and_behavior/2"
+   ],
+   "evidence": "r is called sample correlation and r=0 is equated with X'X diagonal. Zero sample correlation implies orthogonality only with appropriate centering/conventions; those are unprinted on this pair.",
+   "repair": "State centering/standardization or express the general claim directly as diagonal X'X; preserve slide wording separately."
+  },
+  {
+   "id": "svd-scope",
+   "grade": "PARTIAL",
+   "category": "generated practice completeness",
+   "candidate_pointers": [
+    "/generated_practice/1/statement",
+    "/generated_practice/1/answer_or_hint"
+   ],
+   "evidence": "D=diag(d1,...,dp), sum j=1..p and X=UDV' do not declare thin-SVD dimension conventions or n>=p; question also requests lambda=0 behavior but answer explains mainly lambda>0.",
+   "repair": "Specify n>=p with thin SVD or use q=min(n,p) and rectangular/full conventions; state nonunique OLS and distinct Moore-Penrose lambda->0 limit when singular."
+  },
+  {
+   "id": "context-tags",
+   "grade": "PARTIAL",
+   "category": "source attribution",
+   "candidate_pointers": [
+    "/notes/0/limits_and_behavior",
+    "/notes/0/derivation_steps"
+   ],
+   "evidence": "Additional Moore-Penrose/eigenvalue/positivity explanations are useful but some are untagged, and observed equation rows also label added justifications as observed.",
+   "repair": "Attach separate evidence labels for printed equations and added mathematical explanation."
+  },
+  {
+   "id": "json-wrapper",
+   "grade": "PARTIAL",
+   "category": "format",
+   "candidate_pointers": [],
+   "evidence": "Provider returned a single fenced JSON block despite JSON-only instruction. Root stripped only exact outer fences; json.loads then succeeds. No content repair or model retry.",
+   "repair": "Keep raw response, deterministic wrapper parsing and clear structural validation."
+  }
+ ],
+ "strengths": [
+  "All printed ridge/bias equations, conditional-expectation instruction and three red annotations accounted for.",
+  "Single coherent explanation with matrix-calculus prerequisites, explicit lambda conditions, detailed ten-step derivation and authored practice solutions.",
+  "Unlike historical baseline, lambda->0 OLS/bias-zero statement is qualified by nonsingularity.",
+  "Two authored practice items stay separate; no original question is invented; trusted page IDs match client manifest."
+ ],
+ "baseline_comparison": {
+  "baseline_source": "docs/H1_EML_BASELINE_PROJECTION.json",
+  "historical_provider": "glm-5.3-flash",
+  "candidate_provider": "gemini-3.8-flash",
+  "comparability": "Different provider, changed prompt schema and original-image author access; no controlled same-model or isolated local-inventory parity claim.",
+  "usage": "Candidate10086tokens for2pages; historical4674T2tokens for6pages excluded original images and used a different prompt. Candidate is below historical34243 combinedT1+T2 total but this is not matched cost parity or known V1 parity.",
+  "educational_signal": "More explicit derivation/assumptions/answers and red-annotation detail, but provenance labels and practice need repairs."
+ },
+ "transport": {
+  "cache_replay_zero_send_twice": true,
+  "attempts_and_totals_unchanged_by_replays": true,
+  "ledger_hash_unchanged_on_second_replay": true,
+  "first_replay_pins_previously_unpersisted_key_count": 6,
+  "usage": {
+   "prompt_tokens": 4445,
+   "completion_tokens": 5641,
+   "total_tokens": 10086
+  },
+  "settled_totals": {
+   "tokens": 10086,
+   "spend": 0.0244875
+  },
+  "attempts": 1,
+  "all_page_ids_in_trusted_manifest": true,
+  "one_note_two_authored_practice_no_original_problems": true,
+  "format": "exact outerjsonmarkdownfences removed offline only; original cache preserved"
+ },
+ "raw_candidate": {
+  "file": "docs/H1_EML_CANDIDATE.json",
+  "sha256": "3c36247bb3e4d9fa1264e6370c5b89a772092296b76dd8c48a667916a9c999b3",
+  "original_response_receipt": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-run-001/transport_receipts/0001-response.json",
+  "raw_cache_preserved": true
+ },
+ "acceptance": "Accept successful bounded transport and cached artifact only. Do not mark math teaching result, fullH1, H2 or production approved.",
+ "next_safe_operation": "Offline repair a separately labelled derived candidate for attribution and generated SVD practice; keep raw candidate/cache unchanged. Then review that repair before planning visual/question H1 increments.",
+ "worker_review": {
+  "task_id": "e9483074841a5ff7",
+  "raw_file": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-worker-review-9a4c.json",
+  "sha256": "d241d1b5c582051f920a051a899f487b0712fff7ed5d184896453176060a5561",
+  "verdict": "rejected as complete; useful independently confirmed source observations retained",
+  "corrections": [
+   "F15 invents a4096 output cap; actual pinned request/receipt cap is8192 and actual5641 is within it.",
+   "F10 overaccepts SVD scope and does not check requested lambda0 answer; primary PARTIAL remains.",
+   "Several pointer strings contain ranges/comma lists rather than resolvable JSON pointers.",
+   "Useful prerequisite context need not be marked unfinished when explicitly labelled; correct the evidence labels instead."
+  ]
+ }
+}

@@ -1,0 +1,382 @@
+{
+ "schema_version": 1,
+ "scope": "offline_h1_preflight",
+ "generated_utc": "2026-10-19T23:55:23.493478+00:00",
+ "input_plan": "UPGRADE_PLAN.md v0.2.10, base commit930a3ec",
+ "status": "NOT_READY_FOR_INGESTION",
+ "no_network": true,
+ "fresh_inference_performed": false,
+ "method": "Primary read actual clients, provider router, prototype/probe/legacy-local scripts and full baseline metadata; pure AST-extracted cache-key check only, no provider module/script import or execution. Original worker delivery preserved and rejected as complete; specific baseline, reservation, key-availability and recovery claims corrected.",
+ "effective_public_config": {
+  "endpoint": "https://api.z.ai/api/paas/v4/chat/completions",
+  "model": "glm-5.3-flash",
+  "zai_api_key_present_in_current_subprocess_or_project_env": false,
+  "limits": "Availability check is local, not a provider/account probe. No secrets or credential hashes recorded."
+ },
+ "client_findings": [
+  {
+   "file": "zai_client.py",
+   "finding": "chat() supports a single inline image and a fixed4096 output cap; returns text only, discards usage/finish/model details. One requests.post, no retries/cache/reservation. Header claim about subscription coverage is not entitlement evidence."
+  },
+  {
+   "file": "gemini_client.py",
+   "finding": "_try_model max len(keys)+2 plus per-model fallback and providers.creation Zai fallback; json_call can call twice on parse error. No shared transport budget/attempt reservation. vision_call carries1image but discards response usage via_text_of."
+  },
+  {
+   "file": "benchmark/new_pipeline/runner.py",
+   "finding": "Direct requests.post bypasses current zai_client.chat, headerclaimmax2perlogicaltask not durable acrossruns; ledger count is totalallhistory not isolatedH1run, write post-send and non-atomic, malformed ledger resets empty via_read_json. No token/spend reservation; estimate1100/image is notupperbound. Returns empty text cache as hit; cache_key omits endpoint/model and only first64base64 chars perimage."
+  },
+  {
+   "file": "benchmark/new_pipeline/runner.py",
+   "finding": "Six actual distinct render SHA256s collapse into three image-prefix groups: EML21/22,CMM11/22,Quiz1/2 each share the image fragment used by cache identity. This establishes a collision risk without modifying images."
+  },
+  {
+   "file": "benchmark/new_pipeline/probe.py",
+   "finding": "main issues direct request without approval flag/cap precheck and records afterward. Do not run as safe preflight."
+  },
+  {
+   "file": "benchmark/new_pipeline/runner.py",
+   "finding": "T2template only page analysis, noimagepayload; T2baseline4notes7practice unassessed byT3. main preserves existing parsed artifacts with exists-check but may create missing outputs evenoncache replay. No script execution in this preflight."
+  },
+  {
+   "file": "benchmark/new_pipeline/local_t1.py",
+   "finding": "LegacyOCR comparison imports frozencheckout and runslocalOCRwarmup/inference. Not the Gemma H1 evidence; do not run it."
+  },
+  {
+   "file": "benchmark/new_pipeline_outputs/t2_study_output.json",
+   "finding": "Baseline is not quality gold. Targeted directview of original Quiz1physical2 confirms [1] annotations occur in supplied solution steps, while cachedT2 inserts(a)[1] as problem marking despite parent[2+3]; require source-first assessment of both baseline and candidate, not mere baseline parity."
+  },
+  {
+   "file": "benchmark/new_pipeline_outputs/usage_ledger.json",
+   "finding": "A t3_assessment transport attempt is present (31,991reportedtokens/73.9s/6images), but its referenced cachetext is empty. Thus no usable baselineT3 assessment exists; do not say no transport attempt ever occurred."
+  },
+  {
+   "file": "benchmark/new_pipeline_outputs",
+   "finding": "Parsed successfulT1 andT2 cache JSON exactly equal their accepted parsed artifacts. HistoricalT2small576token run follows emptyT1 and is not the4note/7practice baseline."
+  },
+  {
+   "file": "zai_client.py/config.py",
+   "finding": "Current orchestrator subprocess environment and project.env expose no ZAI_API_KEY. Endpoint publicURL defaults to generalPAAS; a worker credential or old200cache does not establish its present configured APIaccess. Key absence is missing configuration/evidence, not automatically a new user approval gate."
+  }
+ ],
+ "baseline": {
+  "ledger_entries": [
+   {
+    "task": "t1_visual_analysis",
+    "attempt": 1,
+    "ok": true,
+    "model": "glm-5.3-flash",
+    "prompt_tokens": 27664,
+    "completion_tokens": 4096,
+    "total_tokens": 31760,
+    "latency_s": 83.0,
+    "images_sent": 6,
+    "cache_key": "a3a77c86ecb18e672ecb43fbdc2d902e",
+    "ledger_index": 0,
+    "cache_sha256": "2e5c7dd04a40147f78e9364fa0e34e429b871c81c72ff06b223ac2b2681917a2",
+    "text_chars": 0
+   },
+   {
+    "task": "t2_authoring",
+    "attempt": 1,
+    "ok": true,
+    "model": "glm-5.3-flash",
+    "prompt_tokens": 121,
+    "completion_tokens": 455,
+    "total_tokens": 576,
+    "latency_s": 12.1,
+    "images_sent": 0,
+    "cache_key": "e0f7fde1124d9f346feded822e142e87",
+    "ledger_index": 1,
+    "cache_sha256": "aee6bac2a9d44acd6176a062f5824b59227e45e39f169853c24bd36fb6327969",
+    "text_chars": 1118
+   },
+   {
+    "task": "t3_assessment",
+    "attempt": 1,
+    "ok": true,
+    "model": "glm-5.3-flash",
+    "prompt_tokens": 27895,
+    "completion_tokens": 4096,
+    "total_tokens": 31991,
+    "latency_s": 73.9,
+    "images_sent": 6,
+    "cache_key": "ee688c47530dec007055113ee131593d",
+    "ledger_index": 2,
+    "cache_sha256": "ef43f120165badb1c614cdfd8a17e25d58dbd3ba5f0c776a849c79a92760cc1e",
+    "text_chars": 0
+   },
+   {
+    "task": "probe_thinking_disabled",
+    "attempt": 1,
+    "ok": true,
+    "model": "glm-5.3-flash",
+    "latency_s": 1.6,
+    "ledger_index": 3
+   },
+   {
+    "task": "t1_visual_analysis",
+    "attempt": 1,
+    "ok": true,
+    "model": "glm-5.3-flash",
+    "prompt_tokens": 27664,
+    "completion_tokens": 1905,
+    "total_tokens": 29569,
+    "latency_s": 37.8,
+    "images_sent": 6,
+    "cache_key": "31c61ecce561ac9b363e3bbd2ab83c49",
+    "max_tokens": 8192,
+    "ledger_index": 4,
+    "cache_sha256": "5b99617c3c816f2cde57813e60ab64872d39a44c7b324fa0ade7117c2fa3032e",
+    "text_chars": 6330
+   },
+   {
+    "task": "t2_authoring",
+    "attempt": 1,
+    "ok": true,
+    "model": "glm-5.3-flash",
+    "prompt_tokens": 2162,
+    "completion_tokens": 2512,
+    "total_tokens": 4674,
+    "latency_s": 36.7,
+    "images_sent": 0,
+    "cache_key": "15f7bb8cbafb7050cd65fe6720f0196b",
+    "max_tokens": 8192,
+    "ledger_index": 5,
+    "cache_sha256": "941b9d7e94a6421ffa144baa37c7b1686c531807d498c4ff58e253d01186b949",
+    "text_chars": 9045
+   }
+  ],
+  "successful_t1_ledger_index": 4,
+  "successful_t2_ledger_index": 5,
+  "successful_t2": {
+   "cache_file": "benchmark/new_pipeline_outputs/cache/15f7bb8cbafb7050cd65fe6720f0196b.json",
+   "total_tokens": 4674,
+   "input_tokens": 2162,
+   "output_tokens": 2512,
+   "latency_s": 36.7,
+   "notes": 4,
+   "practice": 7
+  },
+  "excluded_baselines": [
+   "T1 ledger0/cachea3a77...:31,760tokens/83s, empty text.",
+   "T2 ledger1/cachee0f7...:576tokens/12.1s followed emptyT1; not the four-note/seven-practice baseline.",
+   "T3 ledger2/cacheee688...:31,991tokens/73.9s, empty text; no usable source-first assessment."
+  ],
+  "cache_equals_parsed_artifacts": [
+   {
+    "artifact": "benchmark/new_pipeline_outputs/t1_analysis.json",
+    "cache_key": "31c61ecce561ac9b363e3bbd2ab83c49",
+    "parsed_cache_equals_artifact": true,
+    "artifact_sha256": "b1932738dacfa35490cc9524211081aab123681d8137f5ad8b430e5e8566743a"
+   },
+   {
+    "artifact": "benchmark/new_pipeline_outputs/t2_study_output.json",
+    "cache_key": "15f7bb8cbafb7050cd65fe6720f0196b",
+    "parsed_cache_equals_artifact": true,
+    "artifact_sha256": "68b5d5ef2a755c95d9ede58d249321d888bdf1671ddd521c67da4348850c76b9"
+   }
+  ],
+  "quality_status": "Structurally available comparison outputs, not accepted educational ground truth. Compare both arms to original sources; targeted Quiz3 mark-slot issue confirmed by original render.",
+  "local_gemma_six": [
+   {
+    "file": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__single_CMM_L5_p11.json",
+    "sha256": "13ee57e5c1765e008fc26840c657a1b402415bb6e1cc6c36d2a9d68a2cb624f6"
+   },
+   {
+    "file": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__single_CMM_L5_p22.json",
+    "sha256": "65a690a23e3f2c8f13205fd67eaf9a5f001a766f0ebce4468ced3cca6d2d51da"
+   },
+   {
+    "file": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__single_EML_Lecture4_GC_p21.json",
+    "sha256": "1c018ea09e4df9f719b1835521e4acc171fb6b0611d9f6f0356d6d034f213a84"
+   },
+   {
+    "file": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__single_EML_Lecture4_GC_p22.json",
+    "sha256": "de9a5b7776c43aea284304200aa9d9e930dd02b7623b72ea3dfb8fa7dc04dd6e"
+   },
+   {
+    "file": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__single_Quiz_1_2024_p1.json",
+    "sha256": "b15c14f3060fa5821d101ba813ce7816ae0e2a264083c54a548de203dfcbf5ac"
+   },
+   {
+    "file": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__single_Quiz_1_2024_p2.json",
+    "sha256": "06ab5b877491bdc178449448cefeec4005817da8c25392c7b412feceeaefa489"
+   }
+  ]
+ },
+ "scope_selection": {
+  "matched_target": "Same six tuning pages as successful cloud baseline, staged in bounded increments; no claim that six is the smallest possible coherent scope.",
+  "initial_coherent_candidate": {
+   "pages": [
+    {
+     "pdf": "EML_Lecture4_GC.pdf",
+     "physical_page": 21
+    },
+    {
+     "pdf": "EML_Lecture4_GC.pdf",
+     "physical_page": 22
+    }
+   ],
+   "baseline_note_indices": [
+    0,
+    1
+   ],
+   "baseline_practice_indices": [
+    4,
+    5
+   ],
+   "rationale": "Connected ridge estimator/bias lecture pair; matched source and baseline projection available. Raw local output unchanged.",
+   "limit": "A first math-teaching signal only; visual and original-question fidelity remain unmeasured until later CMM/quiz increments. Not full H1 acceptance."
+  },
+  "original_source_access": "Trusted manifests and full source/render hashes required. Original images/crops mandatory for known visual/high-risk/ambiguous claims; local/native text not a silent substitute.",
+  "raw_vs_repaired": "Attribute source repairs/escalations separately; never overwrite local caches or compare repaired results as raw-local parity."
+ },
+ "readiness_gaps": [
+  "No ZAI_API_KEY in current subprocess/project.env; do not silently borrow Pi credentials or assume PAAS entitlement. Existing credential/provider metadata may be inspected later without modification or disclosure.",
+  "Current provider/image capability, account entitlement and price/rate units unverified; historical200 responses only establish historical function.",
+  "Prototype estimate is not a reservation; actual input27,664 vs ~6.7k estimated for6images disproves using estimate as a safe upper bound.",
+  "Durable pre-send attempt/token/spend reservation, shared retry accounting, lock/atomic writes, ambiguous-send recovery and unknown-usage fail-closed are missing.",
+  "Prototype cache identity collides for real distinct images and omits model/endpoint/full image hashes/trusted page manifest. Empty text is replayed as a cache hit.",
+  "Prototype caps are environment-overridable; per-task attempt loop resets across invocations and ledger malformed-read resets counter to empty. Probe bypasses cap/approval precheck.",
+  "Raw-POST continuation would violate existing-client policy; legacy benchmark code/evidence must be preserved, not retroactively rewritten."
+ ],
+ "budget_disposition": {
+  "live_budget_approved_for_this_operation": false,
+  "live_calls_performed": 0,
+  "per_logical_task_max_cost_bearing_attempts": 2,
+  "recommended_initial_live_attempts": 1,
+  "token_spend_cap_for_future_live_run": "UNSET until provider-specific conservative reservation and current verified rates/entitlement support a concrete cap; no request may send with unknown spend/usage headroom.",
+  "output_cap_reference": 8192,
+  "output_cap_status": "Historical successful benchmark configuration, not a complete budget policy.",
+  "rejected_worker_proposal": "60,000 total tokens with four scope attempts is unvalidated. Two observed31,760token attempts already exceed60,000, and two27,664input+8192maxoutput reservations total71,712. No measured V1 cost parity.",
+  "v1_totals": "UNKNOWN; user permits reasonable bounded cloud research aiming at/below priorV1, not a fabricated numeric parity result."
+ },
+ "smallest_next_engineering_milestone": {
+  "operation": "Add an opt-in guarded H1 request path THROUGH the existing zai_client; no provider calls. Preserve chat() compatibility and leave raw benchmark code/data untouched.",
+  "requirements": [
+   "Expose exact response usage/finish/model metadata and multi-image payload where needed via existing client; one actualsend path, no independent requests.post in a new runner.",
+   "Caller-supplied durable reservation immediately before each HTTPsend, not before outer retry loop; strict max2cost-bearing attempts and initial1attempt policy.",
+   "Isolated research run ledger/cache with full payload/model/endpoint/image hashes and trusted source manifest, singleton locking/atomic writes; valid cache replay makes zero sends.",
+   "Record send intent before send; crash/timeout/unknown usage retains reservation and prevents blind resend; no guessed usage or released unknown liabilities.",
+   "Fail closed for unknown rate/entitlement/usage or exceeded concrete token/spend caps; no provider fallback until same guard covers every send.",
+   "Use fake transport tests for pre-send denial, retries/caps, empty/malformed response, unknown usage, full-image cache identity, replay and interrupted/ambiguous send. Preserve legacy callers."
+  ],
+  "scope_limit": "H1 research safeguard only, not productionPhase0 completion. No new dependency, model, framework, endpoint probe or vault write."
+ },
+ "next_safe_operation": "Implement and verify the smallest opt-in existing-client H1 request guard with mocked transports and isolated research cache/ledger. Then separately verify current official provider/account metadata and resolve credentials before choosing/reserving a tiny live H1 operation; no new user approval needed for already authorized reasonable research.",
+ "artifacts": [
+  {
+   "file": "zai_client.py",
+   "sha256": "3425c11145777f50c7191e48e62ac6f4c43170de8e5e199a7bf469cde13f637d",
+   "symbols": {
+    "available": 19,
+    "chat": 23
+   }
+  },
+  {
+   "file": "gemini_client.py",
+   "sha256": "5fc7296a22c08ab057133260b5f1d1668f374f9209b1756b7817a3171cb8ae08",
+   "symbols": {
+    "_redact": 17,
+    "_get_keys": 28,
+    "_models": 36,
+    "_load_cooldowns": 46,
+    "_save_cooldowns": 61,
+    "_key_id": 69,
+    "_mark_cooldown": 73,
+    "_is_cooling_down": 79,
+    "_retry_delay": 85,
+    "_try_model": 102,
+    "_post": 204,
+    "_require_text": 218,
+    "_text_of": 233,
+    "text_call": 252,
+    "vision_call": 259,
+    "_balanced_block": 272,
+    "_extract_json_block": 294,
+    "_string_leaves": 352,
+    "json_call": 367,
+    "embed_call": 414,
+    "balanced_from": 305
+   }
+  },
+  {
+   "file": "providers.py",
+   "sha256": "d7bf72c9b66b5b6844626bfec38dcb9e0cfc2ad8ffd709f65baeebb881e3cf31",
+   "symbols": {
+    "_vision_zai": 38,
+    "_vision_gemini": 44,
+    "_vision_ollama_cloud": 49,
+    "_text_gemini": 54,
+    "_text_zai": 62,
+    "_text_ollama_cloud": 67,
+    "_log_failover": 104,
+    "vision": 115,
+    "text": 128,
+    "arbitrate": 133,
+    "_with_fallbacks": 138
+   }
+  },
+  {
+   "file": "config.py",
+   "sha256": "ab382c5fde24b9a35bbec180658ed12b4c71a06f882ec922ae8399431367fcb3",
+   "symbols": {
+    "_load_dotenv": 6,
+    "load_gemini_keys": 145
+   }
+  },
+  {
+   "file": "benchmark/new_pipeline/runner.py",
+   "sha256": "9bb3789f1ab4b86f5c4438131a1b289bf6dfd9a653c358f4bb2752940a5d5244",
+   "symbols": {
+    "_read_json": 73,
+    "_write_json": 84,
+    "_write_text": 95,
+    "_load_ledger": 106,
+    "_images": 116,
+    "_cache_key": 128,
+    "_estimate": 134,
+    "_record": 145,
+    "run_task": 152,
+    "_parse_obj": 241,
+    "main": 249
+   }
+  },
+  {
+   "file": "benchmark/new_pipeline/probe.py",
+   "sha256": "93459fdf8db07cdc634a8d1e8fd0fb1b77d59db364e32c67bf24f777c426be19",
+   "symbols": {
+    "main": 15
+   }
+  },
+  {
+   "file": "benchmark/new_pipeline/local_t1.py",
+   "sha256": "ce942bad42043370c601637d3942043f18803fef455356daa66eb366a8dd1fc3",
+   "symbols": {
+    "_render_clip": 21,
+    "_split_failure": 35,
+    "main": 60
+   }
+  },
+  {
+   "file": "benchmark/new_pipeline_outputs/t1_analysis.json",
+   "sha256": "b1932738dacfa35490cc9524211081aab123681d8137f5ad8b430e5e8566743a"
+  },
+  {
+   "file": "benchmark/new_pipeline_outputs/t2_study_output.json",
+   "sha256": "68b5d5ef2a755c95d9ede58d249321d888bdf1671ddd521c67da4348850c76b9"
+  },
+  {
+   "file": "benchmark/new_pipeline_outputs/usage_ledger.json",
+   "sha256": "d7f224bbdef4049b195041f71e914d3b8674358734fa68f726cb651fca67b557"
+  },
+  {
+   "file": "benchmark/selection_manifest.json",
+   "sha256": "49340a26532643f3ae30a209bb539c6d3d3e0d176a728f324cc437a177ea99af"
+  }
+ ],
+ "primary_review": "/home/iaikansh/.local/state/secondbrain-development/h1-preflight-primary-review.json",
+ "checks": "/home/iaikansh/.local/state/secondbrain-development/h1-preflight-checks.json",
+ "original_worker_delivery": "/home/iaikansh/.local/state/secondbrain-development/h1-preflight-worker-delivery.json"
+}

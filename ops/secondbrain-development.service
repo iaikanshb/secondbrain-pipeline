@@ -1,0 +1,20 @@
+[Unit]
+Description=Quota-aware SecondBrain development supervisor
+After=network-online.target
+StartLimitIntervalSec=900
+StartLimitBurst=3
+
+[Service]
+Type=simple
+WorkingDirectory=/home/iaikansh/Work/SecondBrainPipelineV2
+Environment=PATH=/home/iaikansh/omarchy/bin:/home/iaikansh/.local/bin:/home/iaikansh/.local/share/mise/installs/codex/latest/bin:/home/iaikansh/.local/share/mise/installs/pi/latest/pi:/home/iaikansh/.local/share/mise/shims:/usr/bin
+Environment=OMARCHY_PATH=/home/iaikansh/omarchy
+ExecStart=/usr/bin/python /home/iaikansh/Work/SecondBrainPipelineV2/dev_supervisor.py --config /home/iaikansh/.local/state/secondbrain-development/config.json run
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=20
+KillMode=control-group
+UMask=0077
+
+[Install]
+WantedBy=default.target

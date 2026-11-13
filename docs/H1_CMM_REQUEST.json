@@ -1,0 +1,167 @@
+{
+ "schema": "h1-cmm-request/1",
+ "source_pdf": {
+  "path": "benchmark/sources/CMM_L5.pdf",
+  "sha256": "3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d",
+  "page_count": 22,
+  "filename": "CMM_L5.pdf"
+ },
+ "pages": [
+  {
+   "page_id": "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000011",
+   "physical_page": 11,
+   "physical_id": "p000011",
+   "render_path": "benchmark/renders/CMM_L5_p11.png",
+   "render_sha256": "50a5f41eb5302204e25749718e1f94a32441f22d2e3bdff0ef638d353892f408",
+   "render_bytes": 185322,
+   "render_width_px": 2339,
+   "render_height_px": 1653,
+   "image_order": 1,
+   "inventory_cached_sha256": "13ee57e5c1765e008fc26840c657a1b402415bb6e1cc6c36d2a9d68a2cb624f6",
+   "raw_inventory_text_sha256": "09f782251ac148abc57b245b021b92c641c1445f60c221d259b81a4f7bb1c7f4",
+   "inventory_source": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__single_CMM_L5_p11.json"
+  },
+  {
+   "page_id": "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000022",
+   "physical_page": 22,
+   "physical_id": "p000022",
+   "render_path": "benchmark/renders/CMM_L5_p22.png",
+   "render_sha256": "1b498644985efea3b406dc4d48f2fbb21442081cdbfba105e296def8db75a6aa",
+   "render_bytes": 559463,
+   "render_width_px": 2339,
+   "render_height_px": 1653,
+   "image_order": 2,
+   "inventory_cached_sha256": "65a690a23e3f2c8f13205fd67eaf9a5f001a766f0ebce4468ced3cca6d2d51da",
+   "raw_inventory_text_sha256": "0b79d9c01a10fa61f354ecbbf4b569a74cec9d7213834781aad42af62526315d",
+   "inventory_source": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__single_CMM_L5_p22.json"
+  }
+ ],
+ "stripped_model_labels": [
+  "page",
+  "source_pdf",
+  "source_page"
+ ],
+ "inventory_provenance": {
+  "run": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__provenance.json",
+  "model_file_sha256": "0a270ec9fe6b34f4a0d33992b6135117b484ebc4766ab76b51d4ae8c457e4c42",
+  "quant": "Q4_K_M"
+ },
+ "prompt": {
+  "path": "docs/H1_CMM_PROMPT.txt",
+  "sha256": "82c9cf0f97962850159d5fdc831b54b4f28da610099321367cc78944921ace20",
+  "bytes": 11186,
+  "encoding": "UTF-8"
+ },
+ "trusted_page_id_scheme": "full document SHA256 and one-based physical page, six digits",
+ "scope": "Second H1 increment, two visual pages only; no full H1/H2 or production acceptance",
+ "request": {
+  "task": "h1-cmm11-22-authoring-001",
+  "model": "gemini-3.8-flash",
+  "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+  "max_tokens": 8192,
+  "reasoning_effort": "low",
+  "temperature": 0.1,
+  "images_order": [
+   "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000011",
+   "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000022"
+  ],
+  "guard_identity": "4b213bd0da00784d1493058315e90f6a51771a2f12740256cf867fd5be5b1da4",
+  "logical_payload_utf8_bytes": 1005177,
+  "logical_payload_sha256": "e6d2f45f077cb5adde0f651a135ee0234412b38131eb4bf56fee918cd083dc4b"
+ },
+ "trusted_guard_source_manifest": {
+  "document_sha256": "3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d",
+  "pages": [
+   {
+    "page_id": "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000011",
+    "physical_page": 11,
+    "render_sha256": "50a5f41eb5302204e25749718e1f94a32441f22d2e3bdff0ef638d353892f408",
+    "inventory_cached_sha256": "13ee57e5c1765e008fc26840c657a1b402415bb6e1cc6c36d2a9d68a2cb624f6"
+   },
+   {
+    "page_id": "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000022",
+    "physical_page": 22,
+    "render_sha256": "1b498644985efea3b406dc4d48f2fbb21442081cdbfba105e296def8db75a6aa",
+    "inventory_cached_sha256": "65a690a23e3f2c8f13205fd67eaf9a5f001a766f0ebce4468ced3cca6d2d51da"
+   }
+  ]
+ },
+ "reservation": {
+  "status": "policy/input bound initialized; ZERO generation attempts",
+  "run_state_dir": "/home/iaikansh/.local/state/secondbrain-development/h1-cmm-run-001",
+  "native_count_tokens": 5332,
+  "native_count_receipt": "/home/iaikansh/.local/state/secondbrain-development/h1-cmm-token-count-51c2.json",
+  "input_token_bound": 12288,
+  "max_output_including_thinking": 8192,
+  "total_token_ceiling": 20480,
+  "max_cost_bearing_attempts": 1,
+  "spend_ceiling_usd": 0.05,
+  "conservative_paid_rates_per_1k": {
+   "input_per_1k": 0.00075,
+   "output_per_1k": 0.00375
+  },
+  "max_nominal_paid_cost_usd": 0.039936,
+  "input_basis": "Round up twice exact native count plus1024 to4096:12288. Margin6956 for compatibility framing/count variation; prior EML native count equalled actual compatibility input4445. Operational reservation, not tokenizer proof; overage closes guard.",
+  "account_tier": "User says free keys, exact project billing tier unverified; no billing changes; conservative published paid shadow rates retained."
+ },
+ "aggregate_budget": {
+  "existing_runs": [
+   {
+    "manifest": "docs/H1_EML_REQUEST.json",
+    "state": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-run-001/state.json",
+    "state_sha256": "20bf7e4248f937e6843a4f3b29ce1f0cd16d8538050ce5a8532bc4051625c8c5",
+    "logical_task": "h1-eml21-22-authoring-001",
+    "attempts": 1,
+    "states": [
+     "completed"
+    ],
+    "totals_including_unresolved_reservations": {
+     "tokens": 10086,
+     "spend": 0.0244875
+    }
+   }
+  ],
+  "known_h1_usage_tokens": 10086,
+  "known_h1_paid_shadow_usd": 0.0244875,
+  "note": "Only existing accepted H1 notes runs included; coding subscriptions and earlier raw historical prototypes separate. New CMM reservation computed after exact count; no new notes generation in this milestone.",
+  "historical_v2_successful_T1_T2_token_reference": 34243,
+  "v1_totals": "unknown; this reference is not V1 or controlled cost parity",
+  "proposed_cmm_input_tokens": 12288,
+  "proposed_cmm_max_output": 8192,
+  "proposed_cmm_total_reservation": 20480,
+  "proposed_cmm_max_paid_shadow_usd": 0.039936,
+  "total_existing_liabilities_plus_CMM_reservation_tokens": 30566,
+  "total_existing_liabilities_plus_CMM_reservation_paid_shadow_usd": 0.0644235,
+  "this_two_increment_token_ceiling": 34243,
+  "this_two_increment_paid_shadow_ceiling": 0.1,
+  "required_before_send": "Re-load/revalidate accepted EML ledger and CMM ledger; include all known liabilities and proposed send, enforce the two-increment ceilings. Recover existing CMM attempt/cache instead of resend. No additional scopes reserved here."
+ },
+ "provider_evidence": {
+  "checked_utc": "2026-10-20T08:59:34.826457+00:00",
+  "reuse_model_metadata": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-model-metadata-0fad.json",
+  "pricing_url": "https://ai.google.dev/gemini-api/docs/pricing#gemini-3.8-flash",
+  "model_url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash",
+  "openai_url": "https://ai.google.dev/gemini-api/docs/openai",
+  "rates_valid_through": "2026-12-31",
+  "policy": "Same verified model,8192combinedthinking/output,lowreasoning; no model fallback, unknown/truncated output retained ambiguous; verified429 rotation/minimum600s all-keydeferral."
+ },
+ "verification": {
+  "trusted_artifact_hashes": 5,
+  "source_pdf_pages": 22,
+  "png_dimensions": [
+   2339,
+   1653
+  ],
+  "baseline_projection": "exact notes2/3 and authoredpractice6, no baseline answers inserted into prompt",
+  "exact_guard_client_capture": "actual pre_send hook and existing client, patchedHTTP in disposable ledger; no live generation",
+  "live_CMM_attempts": 0,
+  "live_CMM_totals": {
+   "tokens": 0,
+   "spend": 0.0
+  },
+  "non_generation_count_calls": 1,
+  "notes_generation_calls": 0,
+  "status": "READY_FOR_ONE_SEPARATE_GUARDED_VISUAL_H1_REQUEST",
+  "limits": "Model/prompt/image access differs from historicalGLM T2; no controlled parity/V1 claim. FullH1/H2 pending."
+ }
+}

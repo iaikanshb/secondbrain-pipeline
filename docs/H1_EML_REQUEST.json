@@ -1,0 +1,149 @@
+{
+ "schema": "h1-eml-candidate-manifest/1",
+ "generated_utc": "2026-10-20",
+ "source_pdf": {
+  "path": "benchmark/sources/EML_Lecture4_GC.pdf",
+  "filename": "EML_Lecture4_GC.pdf",
+  "sha256": "79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88",
+  "page_count": 41
+ },
+ "pages": [
+  {
+   "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+   "physical_page": 21,
+   "render_path": "benchmark/renders/EML_Lecture4_GC_p21.png",
+   "render_sha256": "43c58c55b5854057690c3738318fcf310297e50ba0ec38ea72bb49efe3c75660",
+   "render_bytes": 45410,
+   "render_width_px": 2000,
+   "render_height_px": 1500,
+   "render_sha256_matches_provenance": true,
+   "inventory_source": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__single_EML_Lecture4_GC_p21.json",
+   "inventory_cached_sha256": "1c018ea09e4df9f719b1835521e4acc171fb6b0611d9f6f0356d6d034f213a84",
+   "raw_inventory_text_sha256": "1dec5aa5065873386af2ffdbe1b568e1b74b57ef989b85b09da9a26c44981c23",
+   "raw_inventory_text_bytes": 1189,
+   "model_generated_provenance_fields_stripped": [
+    "source_pdf",
+    "source_page"
+   ],
+   "known_omissions": [
+    "79aedbbdba1b-p21 rows all PASS; no open omissions"
+   ]
+  },
+  {
+   "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+   "physical_page": 22,
+   "render_path": "benchmark/renders/EML_Lecture4_GC_p22.png",
+   "render_sha256": "bc282b14c153e95dde6ae266b3d59e055d952cf07fded48208cf8e84accce053",
+   "render_bytes": 156080,
+   "render_width_px": 2000,
+   "render_height_px": 1500,
+   "render_sha256_matches_provenance": true,
+   "inventory_source": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__single_EML_Lecture4_GC_p22.json",
+   "inventory_cached_sha256": "de9a5b7776c43aea284304200aa9d9e930dd02b7623b72ea3dfb8fa7dc04dd6e",
+   "raw_inventory_text_sha256": "365df500e3e10e3155b6f96f44868d031478b599842f117f2ba0768b960de19f",
+   "raw_inventory_text_bytes": 1733,
+   "model_generated_provenance_fields_stripped": [
+    "source_pdf",
+    "source_page"
+   ],
+   "known_omissions": [
+    "79aedbbdba1b-p22-08 (step label dropped, minor)",
+    "79aedbbdba1b-p22-09 (red annotation lambda/n/r lossy, minor)"
+   ]
+  }
+ ],
+ "gemma_provenance": {
+  "run": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__provenance.json",
+  "model_file_sha256": "0a270ec9fe6b34f4a0d33992b6135117b484ebc4766ab76b51d4ae8c457e4c42",
+  "quant": "Q4_K_M"
+ },
+ "prompt": {
+  "path": "docs/H1_EML_PROMPT.txt",
+  "sha256": "a5e585ff4fa63b928c42df935863d1b5b4f6d13f006440a71b0fca8d4cf66fa6",
+  "bytes": 7570
+ },
+ "scope": "First math-only H1 increment; not full H1/H2/production acceptance",
+ "trusted_page_id_scheme": "full document SHA256 plus physical one-based six-digit page number",
+ "worker_original_manifest_sha256": "39aede51e1d9680c71a5a018cb26e227485c259cfed62e04cb6f71af8bffb44a",
+ "request": {
+  "task": "h1-eml21-22-authoring-001",
+  "model": "gemini-3.8-flash",
+  "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+  "max_tokens": 8192,
+  "reasoning_effort": "low",
+  "temperature": 0.1,
+  "images_order": [
+   "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+   "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022"
+  ],
+  "guard_identity": "d971a697bd18e88dd093df7b3dd46c0338a3368eba934cbfbd88f8b47aa7bde0",
+  "exact_payload_utf8_bytes": 277036,
+  "exact_payload_sha256": "75e4d26ca4802a3eb19b75c56b54fda4545435c5d1340ef6110091dd7760446d"
+ },
+ "trusted_guard_source_manifest": {
+  "document_sha256": "79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88",
+  "pages": [
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+    "physical_page": 21,
+    "render_sha256": "43c58c55b5854057690c3738318fcf310297e50ba0ec38ea72bb49efe3c75660",
+    "inventory_cached_sha256": "1c018ea09e4df9f719b1835521e4acc171fb6b0611d9f6f0356d6d034f213a84"
+   },
+   {
+    "page_id": "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022",
+    "physical_page": 22,
+    "render_sha256": "bc282b14c153e95dde6ae266b3d59e055d952cf07fded48208cf8e84accce053",
+    "inventory_cached_sha256": "de9a5b7776c43aea284304200aa9d9e930dd02b7623b72ea3dfb8fa7dc04dd6e"
+   }
+  ]
+ },
+ "reservation": {
+  "status": "policy and input bound initialized; no generation attempt reserved or sent yet",
+  "run_state_dir": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-run-001",
+  "native_count_tokens": 4445,
+  "native_count_receipt": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-token-count-0fad.json",
+  "input_token_bound": 16384,
+  "max_output_including_thinking": 8192,
+  "total_token_ceiling": 24576,
+  "max_cost_bearing_attempts": 1,
+  "spend_ceiling_usd": 0.05,
+  "conservative_paid_rates_per_1k": {
+   "input_per_1k": 0.00075,
+   "output_per_1k": 0.00375
+  },
+  "max_nominal_paid_cost_usd": 0.043008,
+  "free_tier": "User describes keys as free tier; model public free tier verified, exact key project billing tier unverified. No billing changes. Paid-rate shadow reservation retained conservatively.",
+  "input_basis": "Exact native count4445 plus11939 tokens of operational margin; also exceeds prompt7570UTF8bytes+3096 documented768px image tiles+4096framing allowance. Conservative reservation, not a tokenizer proof; any actual overage latches guard.",
+  "v1_totals": "unknown;24576 bound is below prior successful V2 six-page T1+T2 total34243, not a V1 parity claim"
+ },
+ "provider_evidence": {
+  "checked_utc": "2026-10-20T08:28:17.567926+00:00",
+  "metadata": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-model-metadata-0fad.json",
+  "pricing_url": "https://ai.google.dev/gemini-api/docs/pricing#gemini-3.8-flash",
+  "model_url": "https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash",
+  "tokens_url": "https://ai.google.dev/gemini-api/docs/tokens",
+  "openai_url": "https://ai.google.dev/gemini-api/docs/openai",
+  "thinking_url": "https://ai.google.dev/gemini-api/docs/thinking",
+  "max_tokens_support_primary_staff": "https://discuss.ai.google.dev/t/gemini-3-6-flash-openai-compatible-token-limits-response-fields-and-auth-keys/183372",
+  "rates_valid_through": "2026-12-31",
+  "generation_limit_contract": "OpenAI-compatible max_tokens maps to combined thinking+visible output ceiling; native guide and official staff support reference. Actual response must carry valid usage and stop; unknown/truncated results stay ambiguous.",
+  "account_limits": "Exact project RPM/TPM/RPD unknown; user authorizes handling returned rate limits, key rotation and durable>=600s all-key wait. Do not infer per-key independence of project quotas."
+ },
+ "verification": {
+  "source_render_inventory_hashes": "all5 match preserved manifests and actualfiles",
+  "pdf_pages": 41,
+  "prompt_baseline_leakage": "baseline notes/practice remain in independent projection, not prompt",
+  "exact_transport_capture": "actual guard/client accepted exact prompt+2images+model+output+reasoning; patched HTTP prevented network; isolated disposable ledger only",
+  "live_guard_totals": {
+   "tokens": 0,
+   "spend": 0.0
+  },
+  "live_guard_attempts": 0,
+  "generation_calls": 0,
+  "non_generation_provider_calls": [
+   "one models.get",
+   "one countTokens"
+  ],
+  "remaining": "Dispatch exactly one guarded notes attempt in next bounded operation, then independently assess original sources and baseline; full H1/H2 still unrun"
+ }
+}
