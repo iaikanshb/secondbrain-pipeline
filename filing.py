@@ -9,6 +9,8 @@ notation/treatment taught), falling back to the model's general knowledge
 -- clearly flagged as such -- only when no textbook covers that course.
 """
 import datetime
+import re
+from collections.abc import Sequence
 
 import dedupe
 import embeddings
@@ -69,7 +71,9 @@ If needs_expansion is true, this should be the terse source content as-is -- do 
 it yourself, that happens in a separate grounded pass.",
   "needs_expansion": true or false,
   "expansion_query": "if needs_expansion is true, a short search phrase (2-6 words) naming the \
-concept, for looking it up in the course textbook -- else empty string"
+concept, for looking it up in the course textbook -- else empty string",
+  "pages": [integers: the page numbers from the '--- page N ---' markers whose content this \
+note actually draws from]
 }}
 
 This is JSON: every literal backslash inside "body" (LaTeX commands like \\text, \\begin{{cases}}, \\frac) \
@@ -136,7 +140,18 @@ def _expand_if_needed(note: dict, existing_desc: str) -> tuple[str, bool]:
     hits = textbook_index.search(course, query) if textbook_index.has_book_for(course) else []
 
     if hits:
-        excerpt = "\n\n".join(f"[p.{h['page']} of {h['book']}]\n{h['text'][:2000]}" for h in hits)
+        # Grounding-time vision OCR: the index stores raw text-layer text
+        # (what FTS5 needs), but the excerpt flowing into the note should
+        # be the clean version -- so cited pages are re-extracted with
+        # vision OCR here, falling back to the raw text layer on any
+        # failure. Cost scales with actual citations, not page count.
+        import ground_ocr
+
+        excerpt = "\n\n".join(
+            f"[p.{h['page']} of {h['book']}]\n"
+            + (ground_ocr.clean_page_text(h["book"], h["page"]) or h["text"])[:2000]
+            for h in hits
+        )
         expanded = gemini_client.text_call(
             GROUND_EXPAND_PROMPT.format(terse=note["body"], excerpt=excerpt, existing_notes=existing_desc,
                                          book=hits[0]["book"], page=hits[0]["page"])
@@ -153,7 +168,7 @@ def _expand_if_needed(note: dict, existing_desc: str) -> tuple[str, bool]:
     return flagged_body, True
 
 
-def file_transcript(transcript: str, source_name: str, review_flags: list[int]) -> list[str]:
+def file_transcript(transcript: str, source_name: str, review_flags: Sequence[int | str]) -> list[str]:
     existing = vault.existing_notes()
     existing_desc = "\n".join(
         f"- {n['title']} -- {', '.join(n['tags']) if n['tags'] else '(no tags)'}"
@@ -170,7 +185,40 @@ def file_transcript(transcript: str, source_name: str, review_flags: list[int]) 
     proposed = gemini_client.json_call(prompt)
 
     today = datetime.date.today().isoformat()
-    review_flagged = bool(review_flags)
+    # Page-level flags stain only notes that actually cite a flagged
+    # page. A note without a usable "pages" field stays blanket-flagged
+    # (conservative fallback), so an omitted field never hides a flag.
+    flagged_pages: set[int] = set()
+    for f in review_flags:
+        m = re.match(r"page (\d+)", str(f))
+        try:
+            if m:
+                flagged_pages.add(int(m.group(1)))
+            elif str(f).isdigit():
+                flagged_pages.add(int(str(f)))
+        except ValueError:
+            continue
+
+    def _page_of(flag: "int | str") -> "int | None":
+        try:
+            m = re.match(r"page (\d+)", str(flag))
+            if m:
+                return int(m.group(1))
+            return int(str(flag))
+        except ValueError:
+            return None
+
+    def _note_flags(note: dict) -> "list[int | str]":
+        if not note.get("pages"):
+            return list(review_flags)  # omitted field = conservative blanket
+        try:
+            mine = flagged_pages & {int(p) for p in note["pages"]}
+        except (TypeError, ValueError):
+            return list(review_flags)
+        if not mine:
+            return []
+        return [f for f in review_flags
+                if (p := _page_of(f)) is not None and p in mine]
 
     # Pass 1: expand every note and resolve the title it will *actually*
     # land under -- dedupe.resolve_title() can redirect a proposed note into
@@ -208,12 +256,13 @@ def file_transcript(transcript: str, source_name: str, review_flags: list[int]) 
         body = vault.remap_links(body, title_map)
         body = vault.defuse_invalid_links(body, valid_titles)
 
+        my_flags = _note_flags(note)
+        review_flagged = bool(my_flags)
         if review_flagged:
             flag_note = (
                 f"> [!review] OCR verification flagged page(s) "
-                f"{', '.join(map(str, review_flags))} of `{source_name}` as uncertain "
-                f"(illegible handwriting or a correction was needed). Check against the "
-                f"source in 02-Resources/ before trusting this note fully.\n\n"
+                f"{', '.join(str(f) for f in my_flags)} of `{source_name}` as uncertain. "
+                f"Check against the source in 02-Resources/ before trusting this note fully.\n\n"
             )
             body = flag_note + body
 
@@ -232,7 +281,10 @@ def file_transcript(transcript: str, source_name: str, review_flags: list[int]) 
         # dedupe redirect means the file on disk may be an LLM-merged
         # combination of this content and an existing note, not what was
         # just proposed. No-ops entirely if embeddings aren't configured.
-        with open(path, encoding="utf-8") as f:
-            embeddings.reindex_note(title, f.read())
+        try:
+            with open(path, encoding="utf-8") as f:
+                embeddings.reindex_note(title, f.read())
+        except OSError:
+            pass  # embedding is best-effort; the note itself is already written
 
     return written_paths

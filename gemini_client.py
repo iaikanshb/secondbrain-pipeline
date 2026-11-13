@@ -2,15 +2,27 @@ import base64
 import itertools
 import json
 import os
+import re
 import time
+
+from typing import Any
 
 import json_repair
 import requests
 
 import config
+import zai_client
+
+_KEY_RE = re.compile(r"key=[^&\s\"']+")
+
+
+def _redact(msg: str) -> str:
+    """Gemini auth rides in the URL (?key=...); requests exceptions embed
+    the URL. Redact before any exception text reaches stdout/journal."""
+    return _KEY_RE.sub("key=REDACTED", msg)
 
 _keys = None
-_key_cycle = None
+_key_cycle = itertools.count()  # placeholder shape; replaced lazily in _get_keys
 
 COOLDOWN_FILE = os.path.join(os.path.dirname(__file__), "key_cooldowns.json")
 
@@ -240,10 +252,10 @@ def _text_of(response: dict) -> str:
 
 
 def text_call(prompt: str, json_mode: bool = False) -> str:
-    payload = {"contents": [{"parts": [{"text": prompt}]}]}
-    if json_mode:
-        payload["generationConfig"] = {"responseMimeType": "application/json"}
-    return _text_of(_post(payload, validate=_require_text))
+    # Creation/filing -- provider is a one-line toggle in providers.py
+    # (ROLES["creation"]); default Gemini with z.ai fallback.
+    import providers
+    return providers.text(prompt, json_mode=json_mode)
 
 
 def vision_call(prompt: str, image_bytes: bytes, mime_type: str = "image/png") -> str:
@@ -259,12 +271,91 @@ def vision_call(prompt: str, image_bytes: bytes, mime_type: str = "image/png") -
     return _text_of(_post(payload, validate=_require_text))
 
 
-def json_call(prompt: str) -> dict:
+def _balanced_block(text: str, opener: str, closer: str, start: int) -> str | None:
+    depth = 0
+    in_str = False
+    esc = False
+    for i in range(start, len(text)):
+        ch = text[i]
+        if esc:
+            esc = False
+        elif ch == "\\":
+            esc = True
+        elif ch == '"':
+            in_str = not in_str
+        elif not in_str:
+            if ch == opener:
+                depth += 1
+            elif ch == closer:
+                depth -= 1
+                if depth == 0:
+                    return text[start:i + 1]
+    return None
+
+
+def _extract_json_block(text: str) -> str:
+    """The Ollama cloud glm-5.3-flash endpoint ignores format:"json" and
+    emits reasoning prose before (and around) the JSON. Extract the LARGEST
+    balanced top-level {...} or [...] structure -- the answer is always the
+    biggest JSON structure in the output; analysis debris produces only
+    small fragments, and nested fragments (e.g. a tags array inside the
+    answer) are contained within the answer block and lose to it."""
+    stripped = text.lstrip()
+    if stripped.startswith(("{", "[")):
+        return text
+
+    def balanced_from(start: int, opener: str, closer: str) -> "int | None":
+        depth = 0
+        in_str = False
+        esc = False
+        for i in range(start, len(text)):
+            ch = text[i]
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = not in_str
+            elif not in_str:
+                if ch == opener:
+                    depth += 1
+                elif ch == closer:
+                    depth -= 1
+                    if depth == 0:
+                        return i + 1
+        return None
+
+    # collect maximal blocks: scan for each opener, skip past each block's
+    # end so nested structures never shadow their parent
+    blocks = []
+    pos = 0
+    while pos < len(text):
+        b = text.find("{", pos)
+        a = text.find("[", pos)
+        if b == -1 and a == -1:
+            break
+        start = min(x for x in (b, a) if x != -1)
+        opener, closer = ("{", "}") if start == b else ("[", "]")
+        end = balanced_from(start, opener, closer)
+        if end is None:
+            pos = start + 1
+            continue
+        blocks.append(text[start:end])
+        pos = end
+    if not blocks:
+        return text
+    return max(blocks, key=len)
+
+
+def json_call(prompt: str) -> Any:
+    """Returns whatever JSON structure the prompt asked for -- callers
+    expect arrays as often as objects (filing/flashcards prompts request
+    JSON arrays), so no dict coercion here. Raw parse: LLM-generated JSON
+    containing LaTeX routinely ships single backslashes (\text,
+    \begin{cases}, ...) where JSON needs \\ -- seen live, not
+    hypothetical. json_repair tolerates this instead of hard-failing."""
     raw = text_call(prompt, json_mode=True)
-    # LLM-generated JSON containing LaTeX routinely ships single backslashes
-    # (\text, \begin{cases}, ...) where JSON needs \\ -- seen live, not
-    # hypothetical. json_repair tolerates this instead of hard-failing.
-    return json_repair.loads(raw)
+    return json_repair.loads(_extract_json_block(raw))
 
 
 # gemini-embedding-001 confirmed live (2026-08-30): a real GA model (not

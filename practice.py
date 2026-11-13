@@ -4,6 +4,7 @@ Individual questions get linked to whatever concept notes they test. No
 answers are generated (deliberate: you practice against these yourself).
 """
 import datetime
+from collections.abc import Sequence
 
 import gemini_client
 import vault
@@ -45,7 +46,7 @@ MUST be written doubled (\\\\text, \\\\begin{{cases}}) so it parses as valid JSO
 Output only the JSON object, nothing else."""
 
 
-def file_practice(transcript: str, source_name: str, review_flags: list[int]) -> str:
+def file_practice(transcript: str, source_name: str, review_flags: Sequence[int | str]) -> str:
     existing = vault.existing_notes()
     existing_desc = "\n".join(
         f"- {n['title']} -- {', '.join(n['tags']) if n['tags'] else '(no tags)'}"

@@ -8,9 +8,13 @@ No pipeline can guarantee zero missed characters on real handwriting; the
 second pass catches a meaningful share of first-pass slips, and anything
 still uncertain is surfaced explicitly rather than silently trusted.
 """
+import re
 from dataclasses import dataclass
 
-import gemini_client
+import requests
+
+import glm_ocr
+import zai_client  # type: ignore  # resolved at runtime (same dir); pyright LSP root differs from repo root
 
 TRANSCRIBE_PROMPT = """Transcribe this page image verbatim, line by line, in reading order.
 
@@ -42,21 +46,98 @@ class PageResult:
     has_illegible: bool
 
 
-def transcribe_and_verify(image_bytes: bytes) -> PageResult:
-    draft = gemini_client.vision_call(TRANSCRIBE_PROMPT, image_bytes)
-    verified_raw = gemini_client.vision_call(
-        VERIFY_PROMPT_TEMPLATE.format(draft=draft), image_bytes
-    )
+ARBITRATION_CAP = 15  # max z.ai escalations per document -- bounds worst-case quota impact
+_arbitrations_used = 0
 
-    first_line, _, rest = verified_raw.partition("\n")
-    if first_line.strip().upper().startswith("CORRECTED:"):
-        needed_correction = "yes" in first_line.lower()
-        text = rest.lstrip("\n")
+MATH_SPAN = re.compile(r"\$\$.*?\$\$|\$[^$\n]+\$", re.S)
+ARBITRATION_PROMPT = """Two transcriptions were made of the same page image; they disagree on some mathematical expressions.
+
+Transcription A:
+---
+{a}
+---
+
+Transcription B:
+---
+{b}
+---
+
+Decide which transcription's mathematical expressions are correct, using ONLY what is visible in the image. Output the corrected full transcription (the version with the right math) verbatim, with no commentary."""
+
+
+def begin_document() -> None:
+    global _arbitrations_used
+    _arbitrations_used = 0
+
+
+def _math_spans(text: str) -> list[str]:
+    return MATH_SPAN.findall(text)
+
+
+def _arbitrate(draft: str, verified: str, image_bytes: bytes) -> str | None:
+    """When the verify pass changed math-bearing content, get a third opinion
+    from a different model family. Returns the winning transcription, or None
+    when arbitration is unavailable (no key, quota, cap) -- callers keep the
+    verified text and rely on the review flag instead."""
+    global _arbitrations_used
+    if not zai_client.available() or _arbitrations_used >= ARBITRATION_CAP:
+        return None
+    import base64
+    try:
+        out = zai_client.chat(
+            ARBITRATION_PROMPT.format(a=draft, b=verified),
+            image_b64=base64.b64encode(image_bytes).decode())
+        _arbitrations_used += 1
+        return out.strip()
+    except (requests.exceptions.RequestException, RuntimeError, KeyError, ValueError):
+        return None
+
+
+def transcribe_and_verify(image_bytes: bytes, page=None) -> PageResult:
+    # Primary pass: local GLM-OCR -- free, GPU-fast (~5s/page), no quota.
+    # Gemini is fully out of the OCR path: its free-tier vision calls were
+    # the slowest, most quota-constrained hop. A z.ai check runs ONLY on
+    # suspicious pages (illegibility markers, a loop-cut firing, or
+    # degenerately short output) -- clean pages ship the draft as-is, and
+    # the review-flag layer still covers whatever slips through.
+    # page-level path gets recursive split-on-abort for dense pages;
+    # bare bytes fall back to single-shot OCR.
+    if page is not None:
+        res = glm_ocr.ocr_pdf_page(page)
     else:
-        # Model didn't follow the format -- fail safe: treat as corrected
-        # so it gets flagged for human review rather than trusted blindly.
-        needed_correction = True
-        text = verified_raw
+        res = glm_ocr.ocr_page(image_bytes)
+    draft = res.text
+    loop_cut = res.degraded
+    text, needed_correction = draft, False
+
+    suspicious = loop_cut or "[illegible" in draft.lower() or len(draft.strip()) < 40
+    if suspicious:
+        import base64
+        try:
+            verified_raw = zai_client.chat(
+                VERIFY_PROMPT_TEMPLATE.format(draft=draft),
+                image_b64=base64.b64encode(image_bytes).decode())
+            first_line, _, rest = verified_raw.partition("\n")
+            if first_line.strip().upper().startswith("CORRECTED:"):
+                needed_correction = "yes" in first_line.lower()
+                text = rest.lstrip("\n")
+            else:
+                # Model didn't follow the format -- fail safe: treat as
+                # corrected so the page is flagged rather than trusted.
+                needed_correction = True
+                text = verified_raw
+        except (requests.exceptions.RequestException, RuntimeError,
+                KeyError, ValueError):
+            pass  # z.ai unavailable -> draft stands, review flag covers it
+
+    if needed_correction and _math_spans(draft) != _math_spans(text):
+        # The verify pass changed math-bearing content -- models of the same
+        # family make correlated mistakes, so get a third opinion from a
+        # different model family before trusting either. Unavailable/capped
+        # -> keep the verified text; the review flag still covers it.
+        arbitrated = _arbitrate(draft, text, image_bytes)
+        if arbitrated:
+            text = arbitrated
 
     return PageResult(
         text=text.strip(),

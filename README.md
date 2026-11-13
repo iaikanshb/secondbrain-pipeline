@@ -2,11 +2,12 @@
 
 Turns dropped-in lecture PDFs into a cross-linked, exam-ready Obsidian
 vault: topic notes, per-lecture study maps, and Anki flashcards, generated
-automatically. The core pipeline needs nothing but Python and a network
-connection — every filing/dedup/OCR call is a cloud request to Gemini. An
-entirely optional layer (semantic search, a stronger duplicate check) can
-additionally use any OpenAI-compatible embeddings endpoint, local or cloud
-— everything works exactly the same without one configured.
+automatically. OCR is local-first: pages run through GLM-OCR on the GPU via
+a local Ollama instance (free, no quota), with z.ai GLM arbitration only on
+suspicious pages. The filing/dedup/classification calls still go to Gemini's
+free tier. An entirely optional layer (semantic search, a stronger duplicate
+check) can additionally use any OpenAI-compatible embeddings endpoint, local
+or cloud — everything works exactly the same without one configured.
 
 ## Local setup
 
@@ -32,6 +33,23 @@ The local key files contain one key per line. They, `.env`, and `courses.txt`
 are all ignored by Git; keep the key files' permissions at `600`. Set
 `SECONDBRAIN_VAULT` to override the default vault location.
 
+### OCR backend (local Ollama + GLM-OCR)
+
+Vision OCR runs locally through Ollama and needs a one-time setup:
+
+```bash
+ollama pull glm-ocr
+```
+
+Ollama must be the official build (it ships the GPU backends; some distro
+packages bundle CPU-only). On an AMD GPU, install it upstream and, if ROCm
+lacks your GPU's kernel libraries (observed on RDNA4/gfx1201), force the
+Vulkan backend with a systemd override:
+`sudo systemctl edit ollama` → `[Service]` +
+`Environment=OLLAMA_LLM_LIBRARY=vulkan` → `sudo systemctl restart ollama`.
+Without Ollama reachable, OCR'd pages fail loudly and the file stays in the
+inbox for retry — nothing is silently skipped.
+
 For automatic runs (the systemd timer, not manual invocations), `.env` is
 loaded via the service's own `EnvironmentFile=` directive, since a
 background timer has no shell to source anything into.
@@ -41,10 +59,12 @@ background timer has no shell to source anything into.
 Automatic: drop files into `~/Documents/second-brain/00-Inbox-Lectures/`
 (slides, tutorials, exam papers) or `00-Inbox-Sources/` (textbooks, papers,
 reference material). A `systemd --user` timer (`secondbrain-ingest.timer`)
-checks both every 2 minutes and processes anything it finds — no command
-needed. Which folder a file lands in *is* the classification — a long
-lecture deck stays a lecture, a short paper is still a grounding source; no
-page-count guessing.
+runs daily at 04:00 (`Persistent=true`, so a missed window fires at next
+boot/login; user linger is enabled, so logout doesn't skip it) and processes
+anything it finds — no command needed. Which folder a file lands in *is* the
+classification — a long lecture deck stays a lecture, a short paper is still
+a grounding source; no page-count guessing. A failed file waits for the next
+window; run `ingest.py --inbox` manually to retry sooner.
 
 Manual, one specific file:
 ```bash
@@ -100,17 +120,35 @@ regeneration and a week of lectures were filed "no source for this
 course" despite the textbooks sitting untouched in `02-Resources/`.
 
 **`00-Inbox-Lectures/` → `ingest_lecture()`**:
-1. **`extract.py`** — per page, not per document: if the page has a real
-   text layer, extract it directly with PyMuPDF (lossless, free, instant,
-   no model call). Only pages with no text layer (scans, photographed
-   handwriting) fall through to vision OCR. Confirmed exercised in
-   production, not just tested in isolation: a real lecture deck with 4
-   non-text pages went through OCR+verification cleanly.
-2. **`ocr.py`** — for those pages: Gemini vision transcribes verbatim, then
-   a second pass re-checks the transcript against the same image and
-   corrects it. Anything still uncertain (illegible handwriting, a
-   correction needed) is flagged, not silently trusted — no OCR pipeline is
-   provably lossless.
+1. **`extract.py`** — per page, not per document. A page with a real,
+   *trustworthy* text layer is extracted directly with PyMuPDF (free,
+   instant, no model call); pages with no text layer (scans, photographed
+   handwriting) — and pages whose text layer is *suspect* — fall through
+   to vision OCR. "Suspect" matters because born-digital Office exports
+   (PowerPoint/Word) ship text layers whose math is silently corrupted:
+   dropped Greek glyphs, shredded superscripts, scattered fractions
+   (confirmed live on a real econometrics deck — the text layer lost every
+   β and λ while looking like clean prose). Detection combines corruption
+   fragments (`(  ;  )` holes, detached superscripts, argmin debris) with
+   a producer check: Office-produced PDFs containing any math glyphs are
+   routed to OCR wholesale, since Office corruption is omission, not
+   garbage — the page can look clean while being wrong. Examined in
+   production: the heuristic routes the 10 equation-dense pages of the
+   deck that motivated it to OCR while leaving its 30 prose pages fast
+   and free.
+2. **`ocr.py` + `glm_ocr.py` + `zai_client.py`** — OCR is local-first and
+   VRAM-disciplined: the model loads into GPU when an ingest run starts
+   (`glm_ocr.warmup()`, only if lecture material is waiting), stays warm
+   across the whole run, and is released in a `finally` when it ends —
+   VRAM is never held at rest, and a crash can't leak it. Primary pass:
+   GLM-OCR (0.9B, ~5s/page on an RX 9070 via Ollama/Vulkan; a 0.9B model
+   that leads OmniDocBench, beating far larger general VLMs). Gemini is
+   fully out of the OCR path — its free-tier vision calls were the
+   slowest, most quota-constrained hop. Instead, a z.ai (GLM) check runs
+   *only* on suspicious pages — an illegibility marker, a repetition-loop
+   cut, or degenerately short output — and if that check changes
+   math-bearing content, a third opinion arbitrates between the two.
+   Everything uncertain is flagged for review, never silently trusted.
 3. **`classify.py`** — one cheap call: lecture-shaped content vs. a
    problem set/exam paper.
 4. **`filing.py`** (lecture) — splits the transcript into topic-sized

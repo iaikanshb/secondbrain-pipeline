@@ -18,11 +18,13 @@ which folder a file lands in decides how it's processed:
 Nothing here touches llama-server or the GPU -- every model call is a
 cloud request to Gemini.
 """
+import contextlib
 import datetime
 import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import audit
 import classify
@@ -31,6 +33,7 @@ import coverage
 import extract
 import filing
 import flashcards
+import glm_ocr
 import moc
 import practice
 import rebuild
@@ -39,11 +42,11 @@ import vault
 
 
 def _notify(title: str, body: str, urgency: str = "normal") -> None:
-    try:
+    # Best-effort by contract: a missing notify-send or session bus must
+    # never fail an ingest run over a desktop notification.
+    with contextlib.suppress(FileNotFoundError, subprocess.SubprocessError):
         subprocess.run(["notify-send", "-u", urgency, "-a", "secondbrain", title, body],
                         timeout=5, check=False)
-    except (FileNotFoundError, subprocess.SubprocessError):
-        pass
 
 
 def _load_failure_state() -> dict:
@@ -64,8 +67,13 @@ def _save_failure_state(state: dict) -> None:
         pass
 
 
-def _file_identity(path: str) -> tuple:
-    st = os.stat(path)
+def _file_identity(path: str) -> tuple | None:
+    # None = file vanished between listing and stat -- callers treat that as
+    # "identity unknown, retry freely".
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
     return (st.st_mtime_ns, st.st_size)
 
 
@@ -75,7 +83,10 @@ def _record_failure(path: str, err: Exception) -> int:
     count -- only byte-identical repeat failures accumulate. Returns the
     new count."""
     state = _load_failure_state()
-    ident = list(_file_identity(path))
+    ident = _file_identity(path)
+    if ident is None:
+        return 1  # vanished -- nothing durable to count against
+    ident = list(ident)
     entry = state.get(path)
     if entry and entry.get("ident") == ident:
         entry["count"] += 1
@@ -102,7 +113,8 @@ def _held_out(path: str) -> bool:
     entry = _load_failure_state().get(path)
     if not entry:
         return False
-    if entry.get("ident") != list(_file_identity(path)):
+    current = _file_identity(path)
+    if current is None or entry.get("ident") != list(current):
         return False  # file changed since the failures -- retry freely
     return entry.get("count", 0) >= config.MAX_FILE_FAILURES
 
@@ -121,7 +133,9 @@ def ingest_source(pdf_path: str, remove_source_after: bool = False) -> None:
     if not is_new:
         print(f"[{os.path.basename(pdf_path)}] identical content already indexed as {name}, skipping.")
         if remove_source_after:
-            os.remove(pdf_path)
+            # missing_ok: a vanished inbox file is the handled
+            # FileNotFoundError case in _process_inbox, not a failure here.
+            Path(pdf_path).unlink(missing_ok=True)
         return
 
     try:
@@ -167,7 +181,8 @@ def ingest_source(pdf_path: str, remove_source_after: bool = False) -> None:
     # no-op, returns the same already-staged path), so re-running this
     # whole function on the same still-present inbox file is always safe.
     if remove_source_after:
-        os.remove(pdf_path)
+        # missing_ok: see note in ingest_source / ingest_lecture above.
+        Path(pdf_path).unlink(missing_ok=True)
 
     # The exact scenario this closes: a lecture got filed (and its terse
     # slides expanded from general knowledge, flagged llm-expanded) before
@@ -193,7 +208,9 @@ def ingest_lecture(pdf_path: str, remove_source_after: bool = False) -> None:
     if not is_new:
         print(f"[{os.path.basename(pdf_path)}] identical content already in the vault as {name}, skipping.")
         if remove_source_after:
-            os.remove(pdf_path)
+            # missing_ok: a vanished inbox file is the handled
+            # FileNotFoundError case in _process_inbox, not a failure here.
+            Path(pdf_path).unlink(missing_ok=True)
         return
 
     try:
@@ -296,14 +313,17 @@ def ingest_lecture(pdf_path: str, remove_source_after: bool = False) -> None:
     # dropped a file from the retry queue when staging+removal happened
     # upfront instead.
     if remove_source_after:
-        os.remove(pdf_path)
+        # missing_ok: see note in ingest_source / ingest_lecture above.
+        Path(pdf_path).unlink(missing_ok=True)
 
 
 def _process_inbox(dir_path: str, handler) -> tuple[list[str], int]:
     """Returns (failed filenames, count that succeeded)."""
+    # Missing inbox dir = nothing to do, not an error.
+    names = sorted(p.name for p in Path(dir_path).iterdir()) if Path(dir_path).is_dir() else []
     pdfs = [
         os.path.join(dir_path, f)
-        for f in sorted(os.listdir(dir_path))
+        for f in names
         if f.lower().endswith(".pdf")
     ]
     failures = []
@@ -387,33 +407,55 @@ def _self_heal_index() -> None:
         )
 
 
+def _run_inbox_pass() -> None:
+    """One full pass over both inboxes -- extracted from main() so the OCR
+    model's VRAM lifecycle can wrap it."""
+    # Lectures first: lecture material usually self-identifies its
+    # course clearly (a title/header), while a paper or textbook often
+    # doesn't -- so lectures establish the course name known_courses()
+    # offers, and a source dropped in the same batch can then actually
+    # match it instead of guessing its own new label. (Grounding lookups
+    # aren't affected by this order -- they happen per-note at filing
+    # time regardless of when a source was indexed.)
+    lecture_failures, lecture_ok = _process_inbox(config.INBOX_LECTURES, ingest_lecture)
+    source_failures, source_ok = _process_inbox(config.INBOX_SOURCES, ingest_source)
+    total_failed = len(lecture_failures) + len(source_failures)
+    total_ok = lecture_ok + source_ok
+
+    if total_failed:
+        print(f"{total_failed} file(s) failed this run, left for retry: "
+              f"{', '.join(lecture_failures + source_failures)}")
+    if total_ok:
+        print(f"done: {total_ok} file(s) processed.")
+    elif not total_failed:
+        print("both inboxes empty.")
+
+    if total_ok:
+        # Only worth the (cheap, local, no-LLM) check when the vault
+        # actually changed -- a pure no-op run has nothing new to audit.
+        _run_audit()
+
+
 def main() -> None:
     if len(sys.argv) == 2 and sys.argv[1] == "--inbox":
         _self_heal_index()
-        # Lectures first: lecture material usually self-identifies its
-        # course clearly (a title/header), while a paper or textbook often
-        # doesn't -- so lectures establish the course name known_courses()
-        # offers, and a source dropped in the same batch can then actually
-        # match it instead of guessing its own new label. (Grounding lookups
-        # aren't affected by this order -- they happen per-note at filing
-        # time regardless of when a source was indexed.)
-        lecture_failures, lecture_ok = _process_inbox(config.INBOX_LECTURES, ingest_lecture)
-        source_failures, source_ok = _process_inbox(config.INBOX_SOURCES, ingest_source)
-        total_failed = len(lecture_failures) + len(source_failures)
-        total_ok = lecture_ok + source_ok
-
-        if total_failed:
-            print(f"{total_failed} file(s) failed this run, left for retry: "
-                  f"{', '.join(lecture_failures + source_failures)}")
-        if total_ok:
-            print(f"done: {total_ok} file(s) processed.")
-        elif not total_failed:
-            print("both inboxes empty.")
-
-        if total_ok:
-            # Only worth the (cheap, local, no-LLM) check when the vault
-            # actually changed -- a pure no-op run has nothing new to audit.
-            _run_audit()
+        # VRAM lifecycle for the OCR model: load once at ingest start (only
+        # when lecture material is waiting -- sources never OCR), release in
+        # the finally. VRAM is held exactly for the run's duration, never at
+        # rest, and a crash can't leak it either.
+        inbox_has_lectures = False
+        try:
+            inbox = Path(config.INBOX_LECTURES)
+            inbox_has_lectures = inbox.is_dir() and any(
+                p.suffix.lower() == ".pdf" for p in inbox.iterdir())
+        except OSError:
+            inbox_has_lectures = False
+        try:
+            if inbox_has_lectures:
+                glm_ocr.warmup()
+            _run_inbox_pass()
+        finally:
+            glm_ocr.unload()
         return
 
     if len(sys.argv) == 3 and sys.argv[2] == "--source":
@@ -425,7 +467,11 @@ def main() -> None:
         print(__doc__)
         sys.exit(1)
 
-    ingest_lecture(sys.argv[1])
+    try:
+        glm_ocr.warmup()  # single-file lecture run: OCR is likely
+        ingest_lecture(sys.argv[1])
+    finally:
+        glm_ocr.unload()
     _run_audit()
 
 

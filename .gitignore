@@ -52,3 +52,13 @@ courses.txt
 
 # Ingest retry bookkeeping (per-file consecutive failure counts)
 ingest_failures.json
+
+# local artifacts, not project code
+.config/
+gemini_keys.txt.corrupted.bak
+
+# backfill run artifacts (transcripts, checkpoints, spot-check output)
+backfill/transcripts/
+backfill/done.json
+backfill/errors.log
+backfill/spotcheck_out/

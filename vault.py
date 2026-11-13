@@ -23,12 +23,19 @@ def existing_notes() -> list[dict]:
     notes = []
     if not os.path.isdir(config.NOTES):
         return notes
-    for fname in sorted(os.listdir(config.NOTES)):
+    try:
+        note_files = sorted(os.listdir(config.NOTES))
+    except OSError:
+        return notes
+    for fname in note_files:
         if not fname.endswith(".md"):
             continue
         path = os.path.join(config.NOTES, fname)
-        with open(path, encoding="utf-8") as f:
-            content = f.read()
+        try:
+            with open(path, encoding="utf-8") as f:
+                content = f.read()
+        except OSError:
+            continue
         if content.startswith("---"):
             end = content.find("\n---", 3)
             if end != -1:
@@ -53,11 +60,18 @@ def known_courses() -> list[str]:
     instead of guessing at a fresh label."""
     found = set(courses_mod.canonical()) | {n["course"] for n in existing_notes() if n.get("course")}
     if os.path.isdir(config.PRACTICE):
-        for fname in os.listdir(config.PRACTICE):
+        try:
+            practice_files = os.listdir(config.PRACTICE)
+        except OSError:
+            practice_files = []
+        for fname in practice_files:
             if not fname.endswith(".md"):
                 continue
-            with open(os.path.join(config.PRACTICE, fname), encoding="utf-8") as f:
-                content = f.read()
+            try:
+                with open(os.path.join(config.PRACTICE, fname), encoding="utf-8") as f:
+                    content = f.read()
+            except OSError:
+                continue
             if content.startswith("---"):
                 end = content.find("\n---", 3)
                 if end != -1:
@@ -109,8 +123,11 @@ def defuse_invalid_links(body: str, valid_titles: set) -> str:
 
 
 def _read_markdown(path: str) -> tuple[dict, str]:
-    with open(path, encoding="utf-8") as f:
-        content = f.read()
+    try:
+        with open(path, encoding="utf-8") as f:
+            content = f.read()
+    except OSError:
+        return {}, ""
     end = content.find("\n---", 3)
     fm = yaml.safe_load(content[3:end]) or {} if end != -1 else {}
     body = content[end + 4:].lstrip("\n") if end != -1 else content
@@ -153,6 +170,10 @@ def _write_markdown(target_dir: str, doc_type: str, title: str, course: str,
     # filename and stored title, so the two can never drift apart.
     title = sanitize_title(title)
     path = os.path.join(target_dir, f"{title}.md")
+    try:
+        os.makedirs(target_dir, exist_ok=True)
+    except OSError as e:
+        raise RuntimeError(f"cannot create dir {target_dir}: {e}") from e
 
     if os.path.exists(path):
         # A same-title note already exists -- merge instead of the previous
@@ -182,8 +203,11 @@ def _write_markdown(target_dir: str, doc_type: str, title: str, course: str,
     }
     frontmatter = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True)
     content = f"---\n{frontmatter}---\n\n{body.strip()}\n"
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(content)
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content)
+    except OSError:
+        raise  # write failures here are real failures -- let ingest's handler clean up
     return path
 
 
@@ -210,7 +234,10 @@ def write_moc(title: str, course: str, tags: list[str], source: str, created: st
     with its own previous version). Lecture MOCs go through the normal
     merge-safe path since a genuine title collision there should behave
     like everything else in the vault."""
-    os.makedirs(config.MOCS, exist_ok=True)
+    try:
+        os.makedirs(config.MOCS, exist_ok=True)
+    except OSError as e:
+        raise RuntimeError(f"cannot create MOC dir {config.MOCS}: {e}") from e
     if overwrite:
         title = sanitize_title(title)
         path = os.path.join(config.MOCS, f"{title}.md")
@@ -225,8 +252,11 @@ def write_moc(title: str, course: str, tags: list[str], source: str, created: st
         }
         frontmatter = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True)
         content = f"---\n{frontmatter}---\n\n{body.strip()}\n"
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(content)
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+        except OSError as e:
+            raise RuntimeError(f"cannot write MOC {path}: {e}") from e
         return path
     return _write_markdown(config.MOCS, moc_type, title, course, tags, source, created, "clean", body)
 
@@ -234,9 +264,12 @@ def write_moc(title: str, course: str, tags: list[str], source: str, created: st
 def _sha256(path: str) -> str:
     import hashlib
     h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(65536), b""):
-            h.update(chunk)
+    try:
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                h.update(chunk)
+    except OSError:
+        pass
     return h.hexdigest()
 
 
@@ -254,7 +287,7 @@ def _content_hash(path: str) -> str:
 
         import pymupdf
         doc = pymupdf.open(path)
-        text = "".join(page.get_text() for page in doc)
+        text = "".join(str(page.get_text()) for page in doc)
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
     except Exception:
         return _sha256(path)
@@ -287,7 +320,11 @@ def stage_resource(source_path: str) -> tuple[str, bool]:
         return dest, False
 
     if os.path.isdir(config.RESOURCES):
-        for fname in os.listdir(config.RESOURCES):
+        try:
+            fnames = os.listdir(config.RESOURCES)
+        except OSError:
+            fnames = []
+        for fname in fnames:
             existing = os.path.join(config.RESOURCES, fname)
             if existing == dest or not os.path.isfile(existing):
                 continue

@@ -12,22 +12,33 @@ recovers the practice-shaped fragment of a lecture-shaped document.
 import gemini_client
 
 EXTRACT_PROMPT = """The document below was filed as instructional/lecture material. Some lecture \
-documents also contain one or more sections that pose questions, problems, or tasks for the \
-student to work through themselves -- e.g. "Tutorial Questions", "Practice Questions", \
-"Exercises", "Hands-on Exercises", "Hands-on Task", "Think About It", a numbered problem set at \
-the end, or similar. These are NOT worked examples explained inline as part of the teaching (skip \
-those) -- only sections explicitly posed as something the student answers or completes on their \
-own, with no answer given in the document.
+documents also contain questions, problems, or tasks for the student to work through: labeled \
+sections (e.g. "Tutorial Questions", "Practice Questions", "Exercises", "Hands-on Task", \
+"Think About It", a numbered problem set at the end) AND isolated one-off questions posed on \
+their own. Capture ALL of them -- including questions the document already answers, worked \
+examples, and questions that merely point at homework or solutions elsewhere (write those as \
+the question plus whatever answer/pointer the document gives). The only things to skip are \
+non-questions: rhetorical asides, polls, admin remarks, and layout fragments.
+
+Quality bar for isolated (unsectioned) questions:
+- A short fragment ("Others?", "More of these?", a bare noun with "?") is NOT skipped if its \
+  referent is recoverable from the nearby slides: reconstruct the full question from the \
+  surrounding transcript content, write it out in full, and prefix it with "[reconstructed: \
+  <topic>]". Only skip a fragment if nothing in the document lets you reconstruct what it asks
+- Each output question must be self-contained (understandable with the bracketed context alone) \
+  and substantive (a real task or concept question worth practicing, not a poll or admin remark)
 
 Document:
 ---
 {transcript}
 ---
 
-If the document contains any such section(s), output them verbatim -- original wording and \
-numbering preserved, concatenated in source order, with the original section heading kept before \
-each one if the source has one. If the document contains no such section at all, output exactly \
-the single word NONE.
+Output verbatim: original wording and numbering preserved, in source order, with the original \
+section heading kept before each section if the source has one. Isolated questions with no section \
+heading go under the heading "## Isolated questions", one per line, prefixed with the slide topic \
+in square brackets (e.g. "[packet switching] Why is circuit switching wasteful for bursty \
+traffic?") so they carry their context. If nothing passes the quality bar, output exactly the \
+single word NONE.
 
 Output only the extracted text (or NONE), nothing else."""
 

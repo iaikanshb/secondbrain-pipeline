@@ -3,6 +3,9 @@ takes. Only relevant for 00-Inbox-Lectures/: anything in 00-Inbox-Sources/
 always goes straight to local indexing regardless of content (see ingest.py)
 -- which folder a file lands in is the classification, not a heuristic.
 """
+import os
+import re
+
 import gemini_client
 
 CLASSIFY_PROMPT = """Look at this excerpt from a document and classify it.
@@ -19,11 +22,32 @@ Is this primarily:
 Respond with exactly one word: "lecture" or "practice"."""
 
 
-def classify_document(transcript: str) -> str:
+# Filename wins over content: name patterns are deterministic, and the
+# first 3000 chars of a lecture deck are often course-admin slides
+# (assessment plans, AI-use policy) that read as "practice" to an LLM.
+# Lookarounds, not \b: "_Tutorial3" and "Assignment1" have no word
+# boundaries (underscore/digit are word chars), and "Assigment" is a real
+# filename typo in this corpus.
+_PRACTICE_NAME = re.compile(
+    r"(?<![a-z0-9])(tut(orial)?\d*|assign?ment\d*|quiz\d*|exam|practice|problem|"
+    r"exercise|a\d+|ws\d+)(?![a-z0-9])", re.I)
+_LECTURE_NAME = re.compile(r"(?<![a-z0-9])(lec(ture)?\d*|l\d+)(?![a-z0-9])", re.I)
+
+
+def classify_document(transcript: str, filename: str = "") -> str:
+    if filename:
+        base = os.path.basename(filename)
+        if _PRACTICE_NAME.search(base):
+            return "practice"
+        if _LECTURE_NAME.search(base):
+            return "lecture"
     excerpt = transcript[:3000]
     raw = gemini_client.text_call(CLASSIFY_PROMPT.format(excerpt=excerpt))
-    verdict = raw.strip().lower()
-    return "practice" if "practice" in verdict else "lecture"
+    # Strict verdict: only a reply whose first word IS the answer counts.
+    # A substring match turned "this is lecture material, not practice"
+    # into practice.
+    first = raw.strip().lower().split()[0] if raw.strip() else ""
+    return "practice" if first.startswith("practice") else "lecture"
 
 
 COURSE_PROMPT = """A file named "{filename}" needs to be filed under the right course.
