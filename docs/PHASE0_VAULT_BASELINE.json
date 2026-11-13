@@ -1,0 +1,189 @@
+{
+  "schema": "phase0-vault-characterization/2",
+  "operation": "op-debccb40872a",
+  "base_commit": "94a4c242025d196183bad09e6c62abd6401f4587",
+  "reviewed_at": "2026-10-20T19:42:33.027903+00:00",
+  "worker": {
+    "task": "7e1703ee6eda6c4b",
+    "result": "original rejected ascomplete; finalidle19:29:12Z",
+    "original_snapshot": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-original-debc",
+    "review": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-worker-review-debc.json"
+  },
+  "primary_corrections": [
+    "Mock initial MOC course/model lookup",
+    "Sanitize all inherited GIT_* settings for actualsourcehelper too",
+    "Strict dirfd-aware writeguard without relative exemptions",
+    "Actual resolved git executable and explicit cwd under temporarytree; fixed commandlist and escape/env guards",
+    "Negative probes deny nonGit, missingcwd, outsidecwd and gitdir escapes"
+  ],
+  "actual_helper_cases": [
+    "Existing note modelmerge drops aliases/custom metadata, retains stickyreview and corrupts comma-containing source filenames; knownfields/body behavior asserted",
+    "MOC overwrite replaces content/metadata without modelmerge; both initial and second writes course/model isolated",
+    "Two real byte-distinct red/blue vector PDFs with empty native text collapse to one archive through actual stage_resource",
+    "Actual vault.git_commit in fresh temporaryGit repo sweeps unrelatedpre-stagedfile; real commit/index inspected"
+  ],
+  "unsafe_results": "LEGACY CHARACTERIZATION, no production safety approval or sourcebehaviorfix",
+  "combined_regression": {
+    "interpreter": "/home/iaikansh/secondbrain-pipeline/.venv/bin/python",
+    "backfill_module": "/home/iaikansh/Work/SecondBrainPipelineV2/backfill/backfill.py",
+    "temporary_run": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9",
+    "source_config_vault": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/vault",
+    "state_paths": {
+      "ERRORS": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/errors.log",
+      "DONE": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/done.json",
+      "TRANSCRIPTS": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/transcripts"
+    },
+    "denial_self_probes": {
+      "request": 1,
+      "connect": 1,
+      "connect_ex": 1,
+      "create_connection": 1,
+      "audit_network": 5,
+      "outside_write": 2
+    },
+    "unexpected_denials": {
+      "request": 0,
+      "connect": 0,
+      "connect_ex": 0,
+      "create_connection": 0,
+      "audit_network": 0,
+      "outside_write": 0
+    },
+    "collected": 23,
+    "test_files": [
+      "test_phase0_vault.py",
+      "test_phase0_characterization.py",
+      "backfill/test_ocr_reliability.py"
+    ],
+    "outcomes": {
+      "passed": 23
+    },
+    "pytest_exit": 0,
+    "no_bytecode": true,
+    "plugins_autoload_disabled": true,
+    "git_calls": [
+      {
+        "exe": "/usr/bin/git",
+        "argv": [
+          "/usr/bin/git",
+          "init",
+          "--quiet",
+          "--template=/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/tmpm78pf0u4/empty-templates"
+        ],
+        "cwd": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/tmpm78pf0u4/gitrepo"
+      },
+      {
+        "exe": "/usr/bin/git",
+        "argv": [
+          "/usr/bin/git",
+          "config",
+          "user.name",
+          "phase0-fixture"
+        ],
+        "cwd": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/tmpm78pf0u4/gitrepo"
+      },
+      {
+        "exe": "/usr/bin/git",
+        "argv": [
+          "/usr/bin/git",
+          "config",
+          "user.email",
+          "phase0-fixture@invalid"
+        ],
+        "cwd": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/tmpm78pf0u4/gitrepo"
+      },
+      {
+        "exe": "/usr/bin/git",
+        "argv": [
+          "/usr/bin/git",
+          "add",
+          "--",
+          "unrelated-prestaged.txt"
+        ],
+        "cwd": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/tmpm78pf0u4/gitrepo"
+      },
+      {
+        "exe": "/usr/bin/git",
+        "argv": [
+          "git",
+          "add",
+          "--",
+          "pipeline-file.md"
+        ],
+        "cwd": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/tmpm78pf0u4/gitrepo"
+      },
+      {
+        "exe": "/usr/bin/git",
+        "argv": [
+          "git",
+          "diff",
+          "--cached",
+          "--quiet"
+        ],
+        "cwd": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/tmpm78pf0u4/gitrepo"
+      },
+      {
+        "exe": "/usr/bin/git",
+        "argv": [
+          "git",
+          "commit",
+          "-q",
+          "-m",
+          "Backfill lec.pdf: 1 note(s)"
+        ],
+        "cwd": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/tmpm78pf0u4/gitrepo"
+      },
+      {
+        "exe": "/usr/bin/git",
+        "argv": [
+          "/usr/bin/git",
+          "show",
+          "--name-only",
+          "--format="
+        ],
+        "cwd": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/tmpm78pf0u4/gitrepo"
+      },
+      {
+        "exe": "/usr/bin/git",
+        "argv": [
+          "/usr/bin/git",
+          "status",
+          "--porcelain"
+        ],
+        "cwd": "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-n8czt4g9/tmpm78pf0u4/gitrepo"
+      }
+    ]
+  },
+  "command": "PYTHONDONTWRITEBYTECODE=1 /home/iaikansh/secondbrain-pipeline/.venv/bin/python /home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/run_reviewed.py",
+  "new_test_typecheck": {
+    "summary": {
+      "filesAnalyzed": 1,
+      "errorCount": 0,
+      "warningCount": 0,
+      "informationCount": 0,
+      "timeInSec": 1.497
+    },
+    "exit": 0,
+    "command": "node /home/iaikansh/.local/share/nvim/mason/packages/pyright/node_modules/pyright/index.js --project pyrightconfig.json --pythonpath /home/iaikansh/secondbrain-pipeline/.venv/bin/python --outputjson test_phase0_vault.py",
+    "existing_spotcheck_errors": 3
+  },
+  "preservation": {
+    "existing_source_test_hashes_unchanged": 46,
+    "repo_error_done_cooldown_state_unchanged": true,
+    "protected_H2_runtime_hashes_unchanged": 5
+  },
+  "evidence_sha256": {
+    "test_phase0_vault.py": "390e4eef9f90880e7eb71237e0726df819ed47cefd7586c865de2283ba0ab78e",
+    "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/run_reviewed.py": "59eef35b3ea874eef91a8958bdbb99713ae376ccad23fc880ed844da94a9f699",
+    "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/reviewed-run.log": "ae56084936dbfc8341cdcb5cee794eaafe6745755daf92a1a9698d9e82eb7b77",
+    "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/pyright.json": "101a93e4fa7158400f7d33b8d08baffa56ab790482de059055597b448e72f22b",
+    "/home/iaikansh/.local/state/secondbrain-development/phase0-vault-primary-debc/pyright.stderr": "643be95473e3173fea364fcdd73f0bae5ef2e41e4b5fcdb90d71d41fa06997c6"
+  },
+  "limitations": [
+    "Goldens demonstrate legacydefects, not repair/safetyapproval",
+    "Python audit notOSsandbox; trusted fixed Git fixture subprocess inspected",
+    "Threeexisting spotcheck typeerrors remainopen"
+  ],
+  "next": "Read-only protected ownership inventory/bootstrap from explicitly verified pipeline commits; unknowns protected. Then staging/metadata/commit/sourceidentity repairs and original Phase0 gates.",
+  "phase0_gate_passed": false
+}

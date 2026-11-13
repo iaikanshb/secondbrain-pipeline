@@ -17,6 +17,7 @@ os.environ.setdefault("SECONDBRAIN_VAULT", os.path.expanduser("~/Documents/secon
 
 import config  # noqa: E402
 import moc  # noqa: E402
+import vault  # noqa: E402
 import yaml  # noqa: E402
 
 
@@ -46,8 +47,14 @@ def main() -> None:
             fm = yaml.safe_load(head[3:end]) or {}
         except yaml.YAMLError:
             continue
-        src = str(fm.get("source", "")).split(",")[0].strip()
-        if src:
+        # shared reader: exact labels only; ambiguous legacy scalars are
+        # reported and skipped, never guessed into phantom MOC groupings
+        try:
+            labels = vault.read_source_labels(fm.get("source"), path=path)
+        except vault.MetadataError as e:
+            print(f"  WARN: ambiguous/unsupported source field, skipped: {e}")
+            continue
+        for src in labels:
             by_source.setdefault(src, []).append(
                 (str(fm.get("course", "")), fn[:-3]))
 

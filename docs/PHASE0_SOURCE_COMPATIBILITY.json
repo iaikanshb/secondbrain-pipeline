@@ -1,0 +1,58 @@
+{
+  "operation": "op-f54a75c39ad3",
+  "task": "19e00cac23760efb",
+  "verdict": "accepted after primary corrections",
+  "base_commit": "1c4bf902ca603addf2fff5d359d4336e97674cf0",
+  "original_delivery_preserved": "/home/iaikansh/.local/state/secondbrain-development/source-compat-delivery-f54a",
+  "verified_behavior": [
+    "One shared source reader accepts missing/empty, unambiguous legacy singleton strings and explicit arrays of exact filename labels; commas within array items and filename whitespace remain literal",
+    "Ambiguous comma-bearing legacy scalar remains untouched and explicitly unresolved; unsupported/blank array items fail loudly",
+    "Note/practice/MOC producers emit source arrays; note merge uses deterministic exact-label union; opaque user sources key remains preserved and labels are not trusted provenance",
+    "Actual rebuild ambiguity reporting occurs around strict metadata read before model, source lookup, rewrite or Git; original bytes intact",
+    "Actual temporary backfill ordering uses exact singleton/array dates, including comma filenames; ambiguous scalars never assign phantom fragment dates",
+    "Actual temporary regen main groups all exact labels and reports ambiguous notes, with model boundary mocked and original bytes intact",
+    "Original four vault goldens retained; intentional source-list metadata contract update replaces former list rejection regression"
+  ],
+  "primary_corrections": [
+    "Worker rebuild catch was after _read_markdown, which already raises SourceAmbiguityError; catch moved to actual boundary and tested through rebuild()",
+    "Legacy singleton whitespace was stripped; exact filename labels now retained, blank array items rejected instead of silently omitted",
+    "Worker test loaded backfill under a second module identity resetting state paths; primary imports existing pinned actual module and explicitly isolates its state paths",
+    "Source-text search assertion for regen replaced with actual temporary main grouping/reporting and byte-preservation test",
+    "Backfill test only proved nonexistent phantom resource absent; primary tests real fragment filenames and resulting date assignments",
+    "Restored original merge-prompt body assertions removed unnecessarily from golden",
+    "Worker changed test_vault_metadata.py outside its initial file list; narrowly necessary list-shape expectation update inspected and accepted; no other overlaps"
+  ],
+  "verification": {
+    "combined_unique_tests": 93,
+    "additional_subtests": 20,
+    "source_compat_cases": 10,
+    "previous_baseline": 83,
+    "unexpected_network_or_outsidewrite_denials": 0,
+    "changed_files_pyright": 7,
+    "pyright_errors": 0,
+    "pyright_warnings": 0
+  },
+  "logs": [
+    "source-combined-final-f54a.log",
+    "source-pyright-final-f54a.json"
+  ],
+  "hashes": {
+    "vault.py": "576f569f9e52d56e6e61e504d7903eca53f1abfda8394b14e011e08a43df3575",
+    "rebuild.py": "496062075f8d3ecee8acd219622d62faf3b62d5b8cbb8384c3dd7114f2c25877",
+    "backfill/backfill.py": "2279166065cffa46f6852617eb7d00fc4689fe6647fe3106b30a5a51c7c66a7b",
+    "bin/regen_mocs.py": "024adb5bb2ebbccd28df255271df5266a9184d4354fb2247e5227413f4fd959d",
+    "test_phase0_vault.py": "5d9637b252ab3dd54da9590ea70ff41e8751bbf68bd48cc8f8a50caea6399252",
+    "test_vault_metadata.py": "0ac07eece931264f0f8949f372fb8b4406441fb4870947a18f03a419cef71373",
+    "test_vault_source_compat.py": "8927381c141339a949747179c7567775c5433c459b95d71d28c4c0f8c2b4c3d1"
+  },
+  "no_live_operations": true,
+  "no_provider_calls": true,
+  "remaining_limits": [
+    "External Markdown-reader support for source arrays is unverified; no live format adoption or migration",
+    "Legacy comma scalars are deliberately unresolved, not auto-migrated",
+    "Full structured document/page/item provenance records remain a later source-manifest gate",
+    "Existing body merges and direct writes remain unprotected until ownership/staging integration; this is not Phase0 acceptance",
+    "Backfill/regen retain their existing simple frontmatter scans; this source-field repair is not general parser or operational safety approval",
+    "Atomic staging/promotion, backups, conflict checks, journal, rollback and integrated usage remain open"
+  ]
+}

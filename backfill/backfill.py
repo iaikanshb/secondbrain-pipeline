@@ -19,9 +19,9 @@ per-doc completion to backfill/done.json -- a killed run picks up where
 it stopped. Post-backfill: filing calls route to
 z.ai glm-5.3-flash via zai_client (post-backfill topology).
 
-`--wipe` deletes the generated layers (01-Notes, 04-Practice, 05-MOCs,
-06-Flashcards) after writing a git commit recording the pre-wipe state.
-Wipe first, then run. Anki reset is manual, after the run completes.
+`--wipe` is DISABLED (Phase 0): it now raises a loud RuntimeError before
+any deletion; destructive wipe is not an approved migration strategy.
+Normal ingestion is unchanged. Anki changes are outside this command.
 """
 import datetime
 import json
@@ -555,13 +555,19 @@ def _doc_order() -> "list[tuple[str, str]]":
             except yaml.YAMLError as e:
                 print(f"  WARN: bad frontmatter in {p}: {e}")
                 continue
-            src = str(fm.get("source", ""))
             c = str(fm.get("created", ""))
             if not c:
                 continue
-            for part in src.split(","):
-                part = part.strip()
-                if part and (part not in created or c < created[part]):
+            # shared source reader: exact labels only -- ambiguous legacy
+            # scalars are REPORTED, never split into phantom fragments
+            try:
+                labels = vault.read_source_labels(fm.get("source"), path=p)
+            except vault.MetadataError as e:
+                _log_err(f"ambiguous/unsupported source, skipped in "
+                         f"created-date map: {e}")
+                continue
+            for part in labels:
+                if part not in created or c < created[part]:
                     created[part] = c
 
     # Recovered true created-dates (from pre-wipe vault frontmatter, commit
@@ -747,6 +753,21 @@ def _reindex_sources() -> None:
 
 
 def wipe() -> None:
+    """DISABLED (Phase 0, op-9950): destructive wipe is no longer an
+    approved migration strategy. This guard is unconditional and shared:
+    both direct wipe() calls and `main() --wipe` land here and fail loudly
+    BEFORE any Git query, file deletion or model warmup. Pending a
+    protected staging/rollback design, nothing is deleted. The historical
+    git-based deletion logic below is retained unreachable for reference
+    only and MUST NOT be re-enabled without an explicit Phase 0 decision.
+    """
+    raise RuntimeError(
+        "destructive wipe is DISABLED (Phase 0): not an approved migration "
+        "strategy; a protected staging/rollback path is pending. No files "
+        "were touched. Historical logic retained unreachable behind this "
+        "guard.")
+
+    # ---------------- historical disabled logic (unreachable) ----------------
     """Delete the generated layers -- TRACKED FILES ONLY, via git. The
     pre-wipe state is recorded by a git commit before this runs, so this
     is one-command reversible. rmtree is forbidden here: the vault can

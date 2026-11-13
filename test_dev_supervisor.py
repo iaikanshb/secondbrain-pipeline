@@ -944,5 +944,200 @@ class NativeRecoveryTests(unittest.TestCase):
         self.assertEqual([a[5] for a in interrupts], ["w9:p2"])
 
 
+
+    def _paused_worker(self, name="w1"):
+        path = os.path.join(self.tmp, f"{name}.jsonl")
+        with open(path, "w") as h:
+            h.write("{}\n")
+        prompt = os.path.join(self.tmp, f"{name}.md")
+        with open(prompt, "w") as h:
+            h.write("unfinished offline work")
+        job: dict = {"id": f"job-{name}", "pane": "w9:p2", "session_path": path,
+               "status": "paused", "prompt_path": prompt,
+               "prompt_sha256": ds.sha256_file(prompt)}
+        self.agents.append({"agent": "pi", "pane_id": "w9:p2", "cwd": self.cwd,
+                            "agent_status": "idle",
+                            "agent_session": {"kind": "path", "value": path}})
+        st = self.sup.load(); assert st is not None
+        st["operation"]["workers"] = [job]
+        self.sup.save(st)
+        return job
+
+    def test_paused_zai_worker_resumes_once_while_codex_limited(self):
+        self.sup.tick(now=self.now)
+        self._paused_worker()
+        later = self.now + datetime.timedelta(seconds=60)
+        self.write_quota(later, codex=.93, zai=.2)
+        st = self.sup.tick(now=later)
+        self.assertEqual(st["state"], "WAITING_FOR_CODEX")
+        self.assertEqual(sum("Recovery for saved task" in t for t in self.messages), 1)
+        self.assertEqual([a for a in self.calls if a[3:5] == ["agent", "start"]], [])
+        self.sup.tick(now=later)  # repeat: no duplicate recovery prompt
+        self.assertEqual(sum("Recovery for saved task" in t for t in self.messages), 1)
+        saved = self.sup.load(); assert saved is not None
+        self.assertEqual(saved["operation"]["workers"][0]["status"], "active")
+
+    def test_missing_zai_worker_restored_while_codex_limited(self):
+        self.sup.tick(now=self.now)
+        path = os.path.join(self.tmp, "lost.jsonl")
+        with open(path, "w") as h:
+            h.write("{}\n")
+        prompt = os.path.join(self.tmp, "lost.md")
+        with open(prompt, "w") as h:
+            h.write("unfinished offline work")
+        st = self.sup.load(); assert st is not None
+        st["operation"]["workers"] = [{"id": "job-lost", "pane": "w9:p9",
+            "session_path": path, "status": "paused",
+            "prompt_path": prompt, "prompt_sha256": ds.sha256_file(prompt)}]
+        self.sup.save(st)
+        later = self.now + datetime.timedelta(seconds=60)
+        self.write_quota(later, codex=.93, zai=.2)
+        st = self.sup.tick(now=later)
+        self.assertEqual(st["state"], "WAITING_FOR_CODEX")
+        starts = [a for a in self.calls if a[3:5] == ["agent", "start"]]
+        self.assertEqual(len(starts), 1)
+        self.assertIn("--kind", starts[0]); self.assertIn("pi", starts[0])
+        self.sup.tick(now=later)
+        self.assertEqual(len([a for a in self.calls if a[3:5] == ["agent", "start"]]), 1)
+
+    def test_zai_stale_keeps_paused_worker_closed(self):
+        self.sup.tick(now=self.now)
+        self._paused_worker()
+        later = self.now + datetime.timedelta(seconds=3600)  # usage now stale
+        st = self.sup.tick(now=later)
+        self.assertEqual(sum("Recovery for saved task" in t for t in self.messages), 0)
+        saved = self.sup.load(); assert saved is not None
+        self.assertEqual(saved["operation"]["workers"][0]["status"], "paused")
+
+    def test_zai_cutoff_interrupts_and_blocks_resume(self):
+        self.sup.tick(now=self.now)
+        job = self._paused_worker()
+        job["pane"] = "w9:p2"
+        working = {"agent": "pi", "pane_id": "w9:p2", "cwd": self.cwd,
+                   "agent_status": "working",
+                   "agent_session": {"kind": "path", "value": job["session_path"]}}
+        self.agents = [self.entry, working]
+        later = self.now + datetime.timedelta(seconds=60)
+        self.write_quota(later, codex=.93, zai=.96)
+        self.sup.tick(now=later)
+        self.assertEqual(working["agent_status"], "idle")  # interrupted
+        self.assertEqual(sum("Recovery for saved task" in t for t in self.messages), 0)
+        saved = self.sup.load(); assert saved is not None
+        self.assertEqual(saved["operation"]["workers"][0]["status"], "paused")
+
+    def test_zai_hysteresis_holds_resume_but_keeps_registration(self):
+        self.sup.tick(now=self.now)
+        job = self._paused_worker()
+        # fixture models a worker actually paused BY Zai limiting earlier
+        job["zai_resume_gate"] = True
+        st = self.sup.load(); assert st is not None
+        st["operation"]["workers"] = [job]
+        self.sup.save(st)
+        later = self.now + datetime.timedelta(seconds=60)
+        self.write_quota(later, codex=.93, zai=.87)  # fresh, above resume_max .85
+        self.sup.tick(now=later)
+        self.assertEqual(sum("Recovery for saved task" in t for t in self.messages), 0)
+        saved = self.sup.load(); assert saved is not None
+        self.assertEqual(saved["operation"]["workers"][0]["status"], "paused")
+        self.assertEqual(saved["operation"]["workers"][0].get("next_safe_action"),
+                         "await Zai resume hysteresis")
+
+    def test_manual_pause_stops_paused_worker_no_recovery(self):
+        self.sup.tick(now=self.now)
+        job = self._paused_worker()
+        later = self.now + datetime.timedelta(seconds=60)
+        self.write_quota(later, codex=.93, zai=.2)
+        ds.atomic_flag(self.sup.pause_flag)
+        self.sup.tick(now=later)
+        self.assertEqual(sum("Recovery for saved task" in t for t in self.messages), 0)
+
+
+
+    def test_codex_reservation_ceiling_does_not_starve_zai_recovery(self):
+        self.sup.tick(now=self.now)
+        self._paused_worker()
+        later = self.now + datetime.timedelta(seconds=60)
+        self.write_quota(later, codex=.90, zai=.2)
+        st = self.sup.tick(now=later)
+        self.assertEqual(st["state"], "CHECKPOINTING")  # current reserved root may finish
+        self.assertEqual(sum("Recovery for saved task" in t for t in self.messages), 1)
+
+    def test_actual_stale_tick_then_fresh_zai_resumes_once_during_codex_wait(self):
+        self.sup.tick(now=self.now)
+        self._paused_worker()
+        st = self.sup.load()
+        assert st is not None
+        st["operation"]["workers"][0]["status"] = "active"
+        self.sup.save(st)
+        self.agents[-1]["agent_status"] = "working"
+        stale = self.now + datetime.timedelta(seconds=3600)
+        st = self.sup.tick(now=stale)
+        self.assertEqual(st["state"], "WAITING_FOR_BOTH")
+        fresh = stale + datetime.timedelta(seconds=60)
+        self.write_quota(fresh, codex=.93, zai=.2)
+        for _ in range(2):
+            st = self.sup.tick(now=fresh)
+            self.assertEqual(st["state"], "WAITING_FOR_CODEX")
+        self.assertEqual(sum("Recovery for saved task" in t for t in self.messages), 1)
+        root_prompts = [a for a in self.calls if a[3:6] == ["agent", "prompt", "w9:p3"]]
+        self.assertEqual(len(root_prompts), 1)  # initial operation only
+
+
+class CollectorCadenceTests(unittest.TestCase):
+    def simulate(self, workers=True, state="WAITING_FOR_CODEX", success=True):
+        from unittest.mock import patch
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            usage = os.path.join(tmp, "usage")
+            os.mkdir(usage)
+            sup = make_sup(tmp, usage, ds.FakeTransport())
+            init_op(sup)
+            st = sup.load()
+            assert st is not None
+            st["state"] = state
+            st["operation"]["workers"] = ([{"status": "active"}] if workers else [])
+            sup.save(st)
+            clock = [0.0]
+            collected, ages = [], []
+            last_update = [0.0]
+            def refresh(config):
+                collected.append(clock[0])
+                clock[0] += 45  # real collector's maximum duration
+                if success:
+                    last_update[0] = clock[0]
+                return success
+            def tick(*args):
+                ages.append(clock[0] - last_update[0])
+            def sleep(seconds):
+                clock[0] += seconds
+                if clock[0] >= 1900:
+                    Path(tmp, "stop.flag").touch()
+            with patch.object(ds.time, "monotonic", lambda: clock[0]), \
+                 patch.object(ds.time, "time", lambda: 1000000 + clock[0]), \
+                 patch.object(ds, "refresh_collector", refresh), \
+                 patch.object(ds, "do_tick", tick):
+                ds.run_loop(tmp, usage, {}, interval=30, sleep_fn=sleep)
+            return collected, ages
+
+    def test_unfinished_workers_keep_successful_usage_fresh_during_codex_wait(self):
+        calls, ages = self.simulate()
+        self.assertGreater(len(calls), 8)
+        self.assertLess(max(ages), ds.MAX_RECORD_AGE_S)
+
+    def test_no_workers_use_long_wait_cadence(self):
+        calls, _ = self.simulate(workers=False)
+        self.assertGreaterEqual(min(b-a for a,b in zip(calls,calls[1:])), 900)
+
+    def test_manual_pause_uses_long_cadence_even_with_registered_workers(self):
+        calls, _ = self.simulate(state="PAUSED")
+        self.assertGreaterEqual(min(b-a for a,b in zip(calls,calls[1:])), 900)
+
+    def test_collector_failures_back_off_with_bound(self):
+        calls, _ = self.simulate(success=False)
+        gaps = [b-a for a,b in zip(calls,calls[1:])]
+        self.assertGreater(gaps[-1], gaps[0])
+        self.assertLessEqual(max(gaps), 975)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

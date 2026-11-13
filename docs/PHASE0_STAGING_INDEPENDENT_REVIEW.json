@@ -1,0 +1,45 @@
+{
+  "operation": "op-121d405da6bd",
+  "baseline_source": "16be454",
+  "snapshot": "/home/iaikansh/.local/state/secondbrain-development/staging-delivery-121d",
+  "no_actual_live_or_provider_operations": true,
+  "guard_unexpected_denials": 0,
+  "task": "c671707f781767d5",
+  "result": "rejected",
+  "combined": {
+    "collected": 144,
+    "passed": 141,
+    "failed": 3,
+    "additional_passing_subtests": 99
+  },
+  "reproduced_failures": {
+    "success_fd_leak": {
+      "calls": 8,
+      "leaked": 11
+    },
+    "proposal_directory_swap_accepted": {
+      "returned": true,
+      "ready_in_detached_dir": true,
+      "named_proposal_empty": true
+    },
+    "absent_base_premature_readiness": {
+      "returned": false,
+      "exception": "BaseConflictError",
+      "manifest_published": true
+    }
+  },
+  "findings": [
+    "Successful source calls leak unclosed proposals_fd and loaded pid_fd in _stage_locked; exact8calls leaked11fds; independent6fresh+replay loop leaked18",
+    "_rewalk_stage opens named proposal dir but never compares its identity with held pid_fd; renamed pid dir and empty replacement accepted, ready manifest written into detached old directory",
+    "Pre-publication base recheck executes only for PRESENT base and only held root; ABSENT target appearing after proposal artifact produces BaseConflictError after readiness already published",
+    "Raw ELOOP from lock symlink escapes typed StagingError contract (safe rejection but wrong error classification)",
+    "Between-call empty stage root replacement cannot be distinguished from first use by current5argAPI without durable initialization binding; parent chooses explicit one-time initialization/root marker beforestagecalls, no implicit reinitialization onresume"
+  ],
+  "decision": "Require explicit idempotent initialize_stage(vault_root,stage_root) under stage only and then require valid bound root marker for every stage request; missing marker never auto-initialized. No global tracker or outside-stage writes. Both testfixtures will explicitly initialize; recovery never reinitializes a missing root automatically.",
+  "evidence": [
+    "staging-combined-corrected-121d.log",
+    "staging-adversarial-121d.json",
+    "phase0-staging-primary-121d/reproduce.py",
+    "staging-pyright-final-121d.json"
+  ]
+}

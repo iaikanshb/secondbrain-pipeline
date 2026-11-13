@@ -75,9 +75,13 @@ VALID_STATES = {
     "INITIALIZING", "RUNNING", "CHECKPOINTING", "WAITING_FOR_CODEX",
     "WAITING_FOR_ZAI", "WAITING_FOR_BOTH", "BLOCKED_ON_APPROVAL",
     "RECOVERING", "COMPLETE", "FAILED_REQUIRES_INTERVENTION",
-    "PAUSED", "STOPPED", "WAITING_FOR_TASK_RETRY",
+    "PAUSED", "STOPPED", "WAITING_FOR_TASK_RETRY", "WAITING_FOR_WORKER",
 }
 _OK_AGENT_STATUS = {"idle", "done"}
+
+
+def scheduling_providers(config):
+    return ("codex",) if config.get("worker_backend") == "opencode" else PROVIDERS
 
 
 def utcnow():
@@ -450,7 +454,14 @@ class HerdrTransport:
                 "stderr": r.stderr.strip()[:200]}
 
     def interrupt_worker(self, worker):
-        matches = [a for a in self.list_agents() if a.get("agent") == "pi" and
+        if worker.get("backend") == "opencode":
+            import opencode_worker as oc
+            info = oc.api("session.get", params={"sessionID": worker["session_path"]})["data"]
+            if info.get("id") != worker["session_path"] or info.get("location", {}).get("directory") != self.config["expected_cwd"]:
+                raise RuntimeError("worker native identity changed")
+            oc.api("session.interrupt", params={"sessionID": worker["session_path"], "resume": "false"})
+            return True
+        matches = [a for a in self.list_agents() if a.get("agent") == worker.get("backend", "pi") and
                    isinstance(a.get("agent_session"), dict) and
                    a["agent_session"].get("value") == worker["session_path"]]
         if len(matches) != 1:
@@ -465,7 +476,26 @@ class HerdrTransport:
         return False
 
     def worker_session(self, worker):
-        matches = [a for a in self.list_agents() if a.get("agent") == "pi" and
+        if worker.get("backend") == "opencode":
+            # Installed Mini does not emit HERDR's older plugin session hooks.
+            # Verify exact foreground argv and native session, never trust pane name alone.
+            entries = [a for a in self.list_agents() if a.get("agent") == "opencode"
+                       and a.get("pane_id") == worker["pane"]]
+            if len(entries) != 1:
+                return None
+            r = self._herdr("pane", "process-info", "--pane", worker["pane"])
+            if r.returncode:
+                raise RuntimeError("cannot verify owned OpenCode process")
+            processes = json.loads(r.stdout)["result"]["process_info"]["foreground_processes"]
+            sid = worker["session_path"]
+            matches = [p for p in processes if "opencode" in os.path.basename((p.get("argv") or [""])[0])
+                       and (p.get("argv") or []).count("--session") == 1
+                       and p["argv"][p["argv"].index("--session") + 1:] [:1] == [sid]
+                       and p.get("cwd") == self.config["expected_cwd"]]
+            if len(matches) != 1:
+                raise RuntimeError("OpenCode pane occupant differs from saved session")
+            return entries[0]
+        matches = [a for a in self.list_agents() if a.get("agent") == worker.get("backend", "pi") and
                    isinstance(a.get("agent_session"), dict) and
                    a["agent_session"].get("value") == worker["session_path"]]
         if len(matches) > 1:
@@ -486,6 +516,17 @@ class HerdrTransport:
         if not any(p.get("pid") == info["shell_pid"] and p.get("name") in
                    ("bash", "zsh", "fish", "sh") for p in info.get("foreground_processes", [])):
             return False
+        if worker.get("backend") == "opencode":
+            import opencode_worker as oc
+            oc.validate(worker["session_path"], self.config["expected_cwd"])
+            r = self._herdr("agent", "start", "sb-" + worker["id"][:10], "--kind", "opencode",
+                "--pane", pane, "--", "mini", "--session", worker["session_path"],
+                "--model", "opencode/minimax-m3.1-flash-free", "--agent", "sb-worker", timeout=40)
+            if not r.returncode:
+                self._herdr("pane", "report-agent-session", pane, "--source", "herdr:opencode",
+                    "--agent", "opencode", "--agent-session-id", worker["session_path"],
+                    "--session-start-source", "resume")
+            return r.returncode == 0
         if not os.path.isfile(worker["session_path"]):
             return False
         r = self._herdr("agent", "start", "sb-" + worker["id"][:10], "--kind", "pi",
@@ -677,7 +718,7 @@ class Supervisor:
         op["dispatch_intent_at"] = iso(utcnow())
         op["receipt_path"] = os.path.join(
             self.state_dir, "receipts", f"{op['id']}-a{op['attempt']}.json")
-        op["reservation"] = {p: RESERVATION for p in PROVIDERS}
+        op["reservation"] = {p: RESERVATION for p in scheduling_providers(self.config)}
         op["next_safe_action"] = \
             f"submit prompt for attempt {op['attempt']}"
         self.save(st)
@@ -700,7 +741,7 @@ class Supervisor:
                 f"Milestone: {op['milestone']}\nRead task instructions at {op['prompt_path']}.\n"
                 "Complete ONE bounded milestone, review actual results and return idle within "
                 "10 minutes. Persist all active worker identities and exact pending actions in "
-                "a handoff file. Do not start a second orchestrator. Default to one Pi/Z.ai worker; "
+                f"a handoff file. Do not start a second orchestrator. Worker backend: {self.config.get('worker_backend', 'pi')}. Default to one worker; "
                 "up to two are authorized for independent files when reservations fit. "
                 "Check only final worker output unless liveness/quota/failure requires otherwise. "
                 "Assign it with this supervisor's delegate CLI (see --help), which checkpoints identity, "
@@ -896,6 +937,9 @@ class Supervisor:
     def _watch_workers(self, st, q, now):
         if not isinstance(self.transport, HerdrTransport):
             return
+        if self.config.get("worker_backend") == "opencode":
+            self._watch_opencode_workers(st, now)
+            return
         resumed = 0
         observations = {}
         for job in st["operation"].get("workers", []):
@@ -922,8 +966,15 @@ class Supervisor:
                 if entry and entry.get("agent_status") == "working":
                     self.transport.interrupt_worker(job)
                     job["status"] = "paused"
+                # Hysteresis marker: this worker was paused BY Zai limiting;
+                # restore/resume must wait for Zai resume_max, not just the
+                # aggregate reservation check.
+                job["zai_resume_gate"] = True
                 continue
-            if not q["can_start_new"]:
+            # Existing Zai tasks recover on their own provider's headroom,
+            # including when Codex lacks its next-operation reservation.
+            zai_worst = q["providers"]["zai"].get("worst_consumed")
+            if zai_worst is None or zai_worst > PROVIDER_POLICY["zai"]["start_ceiling"]:
                 continue
             if not entry:
                 tries = job.get("restore_attempts", 0)
@@ -939,6 +990,9 @@ class Supervisor:
                 continue
             if job["status"] == "paused" and entry.get("agent_status") in _OK_AGENT_STATUS:
                 used = q["providers"]["zai"]["worst_consumed"]
+                if job.get("zai_resume_gate") and used > PROVIDER_POLICY["zai"]["resume_max"]:
+                    job["next_safe_action"] = "await Zai resume hysteresis"
+                    continue
                 if used + RESERVATION * (working + resumed + 1) + LAG_MARGIN > PROVIDER_POLICY["zai"]["hard_cutoff"]:
                     job["next_safe_action"] = "await headroom for this worker's own reservation"
                     continue
@@ -959,6 +1013,99 @@ class Supervisor:
                 if r.returncode == 0:
                     job["status"] = "active"
                     resumed += 1
+        self.save(st)
+
+    def _watch_opencode_workers(self, st, now):
+        import opencode_worker as oc
+        for job in st["operation"].get("workers", []):
+            if job["status"] in ("accepted", "rejected", "needs_review"):
+                continue
+            if job.get("backend", "pi") != "opencode":
+                job["next_safe_action"] = "Zai disabled by user-reported weekly exhaustion; review saved final output only"
+                continue
+            try:
+                view = oc.inspect(job["session_path"], self.config["expected_cwd"], job.get("cursor", 0))
+                job["cursor"] = view["cursor"]
+                job["last_state"] = view["state"]
+                if job.get("last_error", "").startswith("OpenCode observation unavailable:"):
+                    job.pop("last_error", None)
+                circuit = st.setdefault("opencode_circuit", {})
+                if view["state"] in ("retry", "error") and not (job["status"] == "paused" and view["state"] == "error"):
+                    # Persist BEFORE interrupt; a crash cannot repeat the attempt.
+                    if job["status"] not in ("paused", "resume_intent"):
+                        circuit["failures"] = circuit.get("failures", 0) + 1
+                        circuit["retry_at"] = max(view.get("retry_at") or 0,
+                            now.timestamp() + min(3600, 600 * 2 ** min(circuit["failures"] - 1, 3)))
+                        circuit["reason"] = view.get("error") or view["state"]
+                        job["status"] = "paused"
+                        self.save(st)
+                        self.transport.interrupt_worker(job)
+                    if circuit.get("failures", 0) >= 3:
+                        job["last_error"] = "three failed free-provider attempts; retained for review"
+                        job["status"] = "needs_review"
+                        job["next_safe_action"] = "Codex reviews final/partial evidence before any further assignment"
+                    continue
+                if view["state"] == "working":
+                    started = job.get("dispatched_at")
+                    if started and (now - parse_ts(started)).total_seconds() > 480:
+                        job["status"] = "paused"
+                        job["last_error"] = "bounded worker deadline; inspect partial results before a new task"
+                        self.save(st)
+                        self.transport.interrupt_worker(job)
+                    continue
+                if view["state"] != "idle" and not (job["status"] == "paused" and view["state"] == "error"):
+                    continue
+                if (view.get("metadata") or {}).get("outcome") == "succeeded" and job["status"] == "paused":
+                    job["status"] = "active"  # completed during the interrupt boundary; review, never replay
+                if job["status"] == "active":
+                    # Successful completion clears the consecutive-failure circuit.
+                    if (view.get("metadata") or {}).get("outcome") == "succeeded":
+                        st["opencode_circuit"] = {}
+                    job["next_safe_action"] = "review final output and actual files; no automatic replay"
+                    continue
+                if job["status"] != "paused" or job.get("last_error") or now.timestamp() < circuit.get("retry_at", 0):
+                    continue
+                if job.get("resume_count", 0) >= 3:
+                    job["last_error"] = "worker resume ceiling reached"
+                    continue
+                if sha256_file(job["prompt_path"]) != job["prompt_sha256"]:
+                    raise RuntimeError("worker instructions changed")
+                entry = self.transport.worker_session(job)
+                if entry is None:
+                    tries = job.get("restore_attempts", 0)
+                    if job.get("restore_after", 0) > now.timestamp():
+                        continue
+                    if tries >= 3:
+                        job["last_error"] = "worker restore ceiling reached"
+                        continue
+                    job["restore_attempts"] = tries + 1
+                    job["restore_after"] = now.timestamp() + 60 * 3 ** tries
+                    self.save(st)
+                    self.transport.restore_worker(job)
+                    continue
+                if entry.get("agent_status") not in _OK_AGENT_STATUS:
+                    continue
+                job["status"] = "resume_intent"
+                job["resume_count"] = job.get("resume_count", 0) + 1
+                job["dispatched_at"] = iso(now)
+                self.save(st)
+                r = self.transport._herdr("agent", "prompt", entry["pane_id"],
+                    f"Recovery for {job['id']}. Inspect existing files/final evidence first. "
+                    f"Continue only unfinished work in {job['prompt_path']}; never repeat successful "
+                    "operations or start other agents. If complete, report final evidence and stop.")
+                if not r.returncode:
+                    job["status"] = "active"
+            except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+                job["last_error"] = "OpenCode observation unavailable: " + str(error)[:250]
+                if job["status"] == "active":
+                    try:
+                        if self.transport.interrupt_worker(job):
+                            job["status"] = "paused"
+                    except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+                        pass
+                st.setdefault("opencode_circuit", {})["retry_at"] = now.timestamp() + 600
+                st["opencode_circuit"]["reason"] = "native observation unavailable; fail closed"
+                # Unknown delivery/native state is NEVER resubmitted.
         self.save(st)
 
     def tick(self, now=None):
@@ -1013,9 +1160,10 @@ class Supervisor:
                 active = False
             self._transition(st, "RECOVERING" if active else "RUNNING", "explicit gate approval")
 
-        q = quota_state(self.usage_dir, now=now)
+        providers = scheduling_providers(self.config)
+        q = quota_state(self.usage_dir, providers=providers, now=now)
         previous_labels = st.setdefault("known_window_labels", {})
-        for provider in PROVIDERS:
+        for provider in providers:
             detail = q["providers"][provider]
             labels = {w["label"] for w in scheduling_windows(detail.get("windows", []))}
             previous = {label for label in previous_labels.get(provider, [])
@@ -1028,11 +1176,13 @@ class Supervisor:
         st["quota_snapshot"] = q["providers"]
         st["quota_observed_at"] = iso(now)
         if self.config.get("collector_block"):
-            q["wait_for"].update(PROVIDERS)
+            q["wait_for"].update(providers)
             q["reasons"].append(self.config["collector_block"])
         self._watch_workers(st, q, now)
+        if st["state"] == "FAILED_REQUIRES_INTERVENTION":
+            return self.save(st)
         limiting = set(q["wait_for"])
-        for provider in PROVIDERS:
+        for provider in providers:
             detail = q["providers"][provider]
             if detail.get("worst_consumed", 1) > PROVIDER_POLICY[provider]["start_ceiling"]:
                 limiting.add(provider)
@@ -1040,7 +1190,7 @@ class Supervisor:
                     st["quota_hysteresis"] = sorted(set(st.get("quota_hysteresis", [])) | {provider})
         # Apply recovery hysteresis only to previously limiting providers.
         # Healthy providers do not need to wait for their own reset.
-        for provider in set(st.get("quota_hysteresis", [])):
+        for provider in set(st.get("quota_hysteresis", [])) & set(providers):
             if q["providers"][provider].get("worst_consumed", 1) > PROVIDER_POLICY[provider]["resume_max"]:
                 limiting.add(provider)
         st["quota_wait"] = bool(limiting)
@@ -1054,6 +1204,13 @@ class Supervisor:
         if not limiting and st["state"] in ("WAITING_FOR_CODEX", "WAITING_FOR_ZAI", "WAITING_FOR_BOTH"):
             st["limiting_providers"] = []
             self._transition(st, "RECOVERING" if active else "RUNNING", "fresh usable quota recovered")
+        circuit = st.get("opencode_circuit", {})
+        if not active and circuit.get("retry_at", 0) > now.timestamp():
+            op["next_safe_action"] = "await OpenCode cooldown; no allowance/reset percentage is published"
+            self._transition(st, "WAITING_FOR_WORKER", op["next_safe_action"])
+            return self.save(st)
+        if not active and st["state"] == "WAITING_FOR_WORKER":
+            self._transition(st, "RUNNING", "native worker cooldown elapsed; bounded recovery/review permitted")
         deadline = op.get("not_before")
         if not active and deadline is not None:
             if (isinstance(deadline, bool) or not isinstance(deadline, (int, float))
@@ -1072,7 +1229,7 @@ class Supervisor:
             return self.save(st)
         after = st.get("completion_observation_after")
         if after and any(parse_ts(q["providers"][p]["updatedAt"]) <= parse_ts(after)
-                         for p in PROVIDERS):
+                         for p in providers):
             op["next_safe_action"] = "await a fresh post-completion usage observation"
             return self.save(st)
 
@@ -1154,7 +1311,7 @@ class Supervisor:
             idle_at = op.setdefault("recovery_idle_at", iso(now))
             ready_after = parse_ts(idle_at) + datetime.timedelta(seconds=30)
             if now < ready_after or any(parse_ts(q["providers"][p]["updatedAt"]) < ready_after
-                                        for p in PROVIDERS):
+                                        for p in providers):
                 op["next_safe_action"] = "hold reservation until fresh usage after the idle recovery boundary"
                 return self.save(st)
             op["recovery_count"] = op.get("recovery_count", 0) + 1
@@ -1343,7 +1500,7 @@ def worker_command(args, state_dir, usage_dir, config):
                                "sha256": sha256_file(args.file), "check": args.check}
             sup.save(st)
             print(json.dumps(job)); return 0
-        path = os.path.realpath(args.session_path)
+        path = args.session_path if config.get("worker_backend") == "opencode" else os.path.realpath(args.session_path)
         task_path = os.path.abspath(args.prompt_path)
         task_hash = sha256_file(task_path)
         ident = hashlib.sha256((op["id"] + path + task_hash).encode()).hexdigest()[:16]
@@ -1353,29 +1510,47 @@ def worker_command(args, state_dir, usage_dir, config):
         if any(w["session_path"] == path and w["status"] not in ("accepted", "rejected")
                for w in workers):
             raise RuntimeError("worker already owns an unreviewed task; inspect its final result first")
-        # This allocation consumes Z.ai only. The active orchestrator already
-        # owns its Codex reservation; do not require another one for delegation.
-        q = quota_state(usage_dir, providers=("zai",))
-        if q["wait_for"] or not q["can_start_new"] or sup.manual_flags() != {"paused":False,"stopped":False}:
-            raise RuntimeError("worker quota/manual gate is closed")
+        backend = config.get("worker_backend", "pi")
+        if backend not in ("pi", "opencode"):
+            raise RuntimeError("unsupported worker backend")
+        if sup.manual_flags() != {"paused": False, "stopped": False}:
+            raise RuntimeError("worker manual gate is closed")
         if op["status"] != "dispatched":
             raise RuntimeError("no active orchestrator operation to own worker")
         active_jobs = [w for w in workers if w["status"] not in ("accepted", "rejected")]
         if len(active_jobs) >= min(2, config.get("max_workers", 1)):
             raise RuntimeError("active worker ceiling reached; reattach/review existing work")
-        zai = q["providers"]["zai"]["worst_consumed"]
-        if zai + RESERVATION * (len(active_jobs) + 1) + LAG_MARGIN > PROVIDER_POLICY["zai"]["hard_cutoff"]:
-            raise RuntimeError("additional worker reservation does not fit Zai headroom")
+        if backend == "opencode":
+            import opencode_worker as oc
+            path = args.session_path
+            if not re.fullmatch(r"ses_[A-Za-z0-9]+", path):
+                raise RuntimeError("OpenCode requires an exact saved session ID")
+            if (st.get("opencode_circuit") or {}).get("retry_at", 0) > time.time():
+                raise RuntimeError("OpenCode worker cooldown is active")
+            if any(w.get("backend") == "opencode" for w in active_jobs):
+                raise RuntimeError("free-tier allowance unknown: one OpenCode worker at a time")
+            view = oc.inspect(path, config["expected_cwd"])
+            if view["state"] != "idle":
+                raise RuntimeError("OpenCode worker is active or state is unavailable")
+        else:
+            q = quota_state(usage_dir, providers=("zai",))
+            if q["wait_for"] or not q["can_start_new"]:
+                raise RuntimeError("worker quota gate is closed")
+            used = q["providers"]["zai"]["worst_consumed"]
+            if used + RESERVATION * (len(active_jobs) + 1) + LAG_MARGIN > PROVIDER_POLICY["zai"]["hard_cutoff"]:
+                raise RuntimeError("additional worker reservation does not fit Zai headroom")
         transport = HerdrTransport(config)
         job = {"id": ident, "session_path": path, "pane": args.pane,
                "goal": args.goal, "scope": op["scope"], "base_commit": op["base_commit"],
-               "branch": op["branch"], "prompt_path": task_path,
-               "prompt_sha256": task_hash, "status": "intent", "reserved": RESERVATION,
+               "branch": op["branch"], "prompt_path": task_path, "backend": backend,
+               "prompt_sha256": task_hash, "status": "intent", "reserved": RESERVATION if backend == "pi" else None,
+               "dispatched_at": iso(utcnow()),
                "next_safe_action": "observe actual worker session; never blind resubmit"}
         entry = transport.worker_session(job)
         if not entry or entry["pane_id"] != args.pane or entry.get("cwd") != config["expected_cwd"] or entry.get("agent_status") not in _OK_AGENT_STATUS:
             raise RuntimeError("worker target is missing, busy or has a different identity")
-        validate_pi_model(path, args.pane, config["expected_cwd"], transport)
+        if backend == "pi":
+            validate_pi_model(path, args.pane, config["expected_cwd"], transport)
         workers.append(job)
         sup.save(st)  # durable ownership/intent BEFORE submission
         text = (f"[secondbrain-worker {ident}] Read {task_path} and complete this bounded task: {args.goal}. "
@@ -1442,11 +1617,20 @@ def run_loop(state_dir, usage_dir, config, interval=DEFAULT_TICK_INTERVAL_S,
                 if collector and refreshed and not failures:
                     latest = Supervisor(state_dir, usage_dir, config).load()
                     if latest and latest["state"] in ("WAITING_FOR_CODEX", "WAITING_FOR_ZAI",
-                            "WAITING_FOR_BOTH", "WAITING_FOR_TASK_RETRY", "PAUSED", "BLOCKED_ON_APPROVAL", "COMPLETE"):
-                        # No reason to probe a long wait every two minutes.
-                        # A fresh read is still mandatory before any resumed work.
-                        refresh_after = max(refresh_after, time.monotonic() + 900)
+                            "WAITING_FOR_BOTH", "WAITING_FOR_TASK_RETRY", "WAITING_FOR_WORKER", "PAUSED", "BLOCKED_ON_APPROVAL", "COMPLETE"):
+                        # No reason to probe a long wait every two minutes --
+                        # UNLESS registered unfinished workers still need
+                        # supervision/recovery (op-32c7): stale provider data
+                        # during a Codex wait must not interrupt them. A fresh
+                        # read is still mandatory before any resumed work.
+                        _unfinished = [w for w in (latest.get("operation") or {}).get("workers", [])
+                                       if w.get("status") not in ("accepted", "rejected")]
+                        if not _unfinished or latest["state"] in ("PAUSED", "BLOCKED_ON_APPROVAL", "COMPLETE"):
+                            refresh_after = max(refresh_after, time.monotonic() + 900)
                         deadline = latest["operation"].get("not_before")
+                        worker_deadline = (latest.get("opencode_circuit") or {}).get("retry_at")
+                        if worker_deadline:
+                            deadline = min(deadline, worker_deadline) if deadline else worker_deadline
                         if isinstance(deadline, (int, float)) and not isinstance(deadline, bool) \
                                 and math.isfinite(deadline):
                             refresh_after = min(refresh_after, time.monotonic() + max(
@@ -1583,7 +1767,8 @@ def main(argv=None):
     p = sub.add_parser("delegate")
     p.add_argument("--op-id", required=True)
     p.add_argument("--pane", required=True)
-    p.add_argument("--session-path", required=True)
+    p.add_argument("--session-path", "--session-id", dest="session_path", required=True,
+                   help="saved Pi path or exact OpenCode session ID for the configured backend")
     p.add_argument("--prompt-path", required=True)
     p.add_argument("--goal", required=True)
     p = sub.add_parser("worker-review")
@@ -1639,7 +1824,7 @@ def main(argv=None):
 
     if a.cmd == "quota":
         now = parse_ts(a.now) if a.now else None
-        print(json.dumps(quota_state(usage_dir, now=now), indent=1,
+        print(json.dumps(quota_state(usage_dir, providers=scheduling_providers(cli_config), now=now), indent=1,
                          default=lambda value: sorted(value) if isinstance(value, set) else str(value)))
         return 0
 
@@ -1753,6 +1938,9 @@ def main(argv=None):
             "updated_at": st.get("updated_at"),
             "quota": st.get("quota_snapshot"),
             "quota_observed_at": st.get("quota_observed_at"),
+            "worker_backend": cli_config.get("worker_backend", "pi"),
+            "worker_cooldown": st.get("opencode_circuit", {}),
+            "disabled_worker_providers": cli_config.get("disabled_worker_providers", {}),
             "last_accepted_milestone": st.get("last_accepted_milestone"),
             "next_safe_operation": st.get("next_safe_operation"),
             "workers": st["operation"].get("workers", []),

@@ -107,11 +107,12 @@ def _strip_expanded_callout(body: str) -> str:
     return "\n".join(out)
 
 
-def _parse_source_fm(source_field: str) -> list[str]:
-    """Parse a note's source field into individual filenames (handles comma-separated values)."""
-    if not source_field:
-        return []
-    return [s.strip() for s in source_field.split(",") if s.strip()]
+def _parse_source_fm(source_field) -> list[str]:
+    """Shared compatibility reader (vault.read_source_labels): legacy
+    single-source strings and explicit exact-label arrays are accepted; a
+    comma-bearing scalar is AMBIGUOUS and raises vault.SourceAmbiguityError
+    instead of being split into guessed fragments."""
+    return vault.read_source_labels(source_field, path="<source-field>")
 
 
 def rebuild(course_filter: str = "", source_filter: str = "") -> list[str]:
@@ -134,7 +135,12 @@ def rebuild(course_filter: str = "", source_filter: str = "") -> list[str]:
         if not fname.endswith(".md"):
             continue
         path = os.path.join(config.NOTES, fname)
-        fm, body = vault._read_markdown(path)
+        try:
+            fm, body = vault._read_markdown(path)
+        except vault.SourceAmbiguityError as e:
+            flagged.append(fname)
+            print(f"  SKIPPED (ambiguous source field, unfinished): {e}")
+            continue
 
         status = fm.get("status", "")
         if "llm-expanded" not in status:
@@ -143,7 +149,8 @@ def rebuild(course_filter: str = "", source_filter: str = "") -> list[str]:
         if course_filter and course != course_filter:
             continue
         # If source-filtering, only process notes whose 'source' field matches
-        if source_filter_set and not source_filter_set.intersection(_parse_source_fm(fm.get("source", ""))):
+        note_sources = _parse_source_fm(fm.get("source"))
+        if source_filter_set and not source_filter_set.intersection(note_sources):
             continue
         if not textbook_index.has_book_for(course):
             continue  # still nothing to ground against -- leave as-is

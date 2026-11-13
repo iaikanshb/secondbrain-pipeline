@@ -1,0 +1,32 @@
+{
+  "operation": "op-1c26d681e957",
+  "task": "8e6ffebc4a27bf8f",
+  "verdict": "accepted after primary test corrections",
+  "behavior": "Direct wipe() and actual main --wipe, including --smoke --wipe, raise before any Git, delete, model warmup or run; no bypass. Historical body remains unreachable, CLI flag still recognized; ordinary ingestion paths unchanged.",
+  "worker_delivery_preserved": "/home/iaikansh/.local/state/secondbrain-development/deliveries-1c26",
+  "primary_corrections": [
+    "Removed contradictory wipe-first header instruction",
+    "Deny actual stdlib subprocess.run, not an absent optional backfill module attribute",
+    "Do not reload backfill: preserve parent-pinned temporary errors/done/transcript state; actual module file identity asserted",
+    "Assert actual RuntimeError propagation instead of converting it to SystemExit inside tests",
+    "Owned TemporaryDirectory cleanup and typed importlib module resolution without ignores/casts"
+  ],
+  "verification": {
+    "combined_unique_tests": 48,
+    "additional_subtests": 3,
+    "network_or_outsidewrite_denial_events_during_tests": 0,
+    "twofile_pyright": "0 errors/0warnings",
+    "metadata_code_in_verified_run": "Restored accepted HEAD vault.py/test_phase0_vault.py; rejected metadata source not used in accepted baseline"
+  },
+  "logs": [
+    "wipe-combined-final-1c26.log",
+    "wipe-pyright-final-1c26.json"
+  ],
+  "hashes": {
+    "backfill/backfill.py": "cf624819bdd00464b2988039270624607d6b5c6b6c7b3b1781d8d39dfb9b7464",
+    "test_backfill_wipe_disabled.py": "d4a80f8f1d85aae5eee9fc78c027f14e91a4c4b67232ca75de860aef1425ec99"
+  },
+  "no_live_or_frozen_writes": true,
+  "no_model_calls": true,
+  "not_claimed": "Phase0 gate, protected writer/staging/promotion/rollback or complete metadata repair"
+}

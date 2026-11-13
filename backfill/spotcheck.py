@@ -31,7 +31,13 @@ def main() -> None:
     doc = pymupdf.open(PDF)
     for pno in PAGES:
         page = doc[pno - 1]
-        text_layer = page.get_text()
+        # explicit native text mode; the return must be a real str -- fail
+        # loudly BEFORE writing/counting rather than stringify a non-str
+        text_layer = page.get_text("text")
+        if not isinstance(text_layer, str):
+            raise TypeError(
+                f"page {pno}: get_text('text') returned "
+                f"{type(text_layer).__name__}, expected str")
         with open(f"{OUT}/p{pno}_textlayer.txt", "w") as f:
             f.write(text_layer)
         png = page.get_pixmap(dpi=200).tobytes("png")

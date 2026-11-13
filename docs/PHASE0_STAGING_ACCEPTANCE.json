@@ -1,0 +1,51 @@
+{
+  "operation": "op-f231e1332679",
+  "verdict": "accepted after primary corrections, isolated staging primitive only",
+  "base": "c97b0df",
+  "snapshot": "/home/iaikansh/.local/state/secondbrain-development/staging-delivery-f231",
+  "verified_behavior": [
+    "Explicit bound root initialization; missing/corrupt/copied/replaced markers fail without implicit recovery initialization",
+    "Protected exact-byte before/proposed artifacts, immutable intent and verified ready replay, no vault mutations",
+    "Present and absent target conflicts before readiness, actual held pid-directory checks, root/symlink/FIFO protection",
+    "Same-stage injected interruption/recovery, concurrent same-ID replay, no success or rejection fd leaks in tested paths"
+  ],
+  "primary_corrections": [
+    "Empty existing proposal rejection raised before registering newly opened pid fd; all branches now register ownership immediately",
+    "Marker identities now strict three-int shapes; malformed scalar/bool values rejected as typed errors",
+    "Initialization rejects an existing symlink/nonregular staging lock before creating marker",
+    "Absolute root containment handles filesystem-root parent correctly",
+    "Independent lock test forgot initialized marker in expected stage snapshot; now compares exact prior state",
+    "Independent replay swap tests demanded deletion of preexisting successful manifest in detached old directory; now require preservation of old evidence and empty replacement",
+    "Re-pinned vault-before assertions where worker reintroduced post-state self comparison",
+    "Audit unlink/rename semantics check resolved parent entries; O_NOFOLLOW open checks final-symlink entry safely, realpath avoids recursive audit effects; no blanket relative path exemption"
+  ],
+  "verification": {
+    "combined_unique_tests": 164,
+    "additional_subtests": 105,
+    "unexpected_network_or_outsidewrite_denials": 0,
+    "changed_pyright_files": 3,
+    "errors": 0,
+    "warnings": 0,
+    "source_tests": 39,
+    "independent_tests": 32,
+    "accepted_prior_tests": 93
+  },
+  "evidence": [
+    "staging-combined-verified-f231.log",
+    "staging-pyright-verified-f231.json"
+  ],
+  "hashes": {
+    "vault_staging.py": "c3d6de4875d78c84ad5df34f00d1a26eda1da074d700acc9297a05534eaa4fac",
+    "test_vault_staging.py": "f9a42a99723db547da20e7124916b05c0ce53317b39dc1f31f0e86b25b60484a",
+    "test_vault_staging_adversarial.py": "16412bf36fa710dcf86fee8cd6f76fb577366e87978ecfb404f4a028081e6f67"
+  },
+  "limits": [
+    "No writer integration or stop to legacy unconditional merge path yet",
+    "No promotion or atomic rollback journal/actual pre-promotion backup",
+    "Stage artifacts confer no trusted ownership or source provenance",
+    "Pre-intent or corrupt initialization evidence remains fail-closed, no automatic adoption",
+    "Single-host cooperating flock and tested syscall interleavings; no claim against all hostile same-user filesystem races",
+    "No Phase0/whole-course/live format/production gate acceptance"
+  ],
+  "no_real_provider_or_vault_operations": true
+}

@@ -1,0 +1,113 @@
+{
+  "schema": "phase0-ownership-preflight/5",
+  "operation": "op-a6fcc55dc65d",
+  "base_commit": "2a807e48eccbb0ec0aa16b2cc7c8afd812d7bda4",
+  "status": "READ-ONLY inspector and empty-trust live baseline accepted after primary corrections; no Phase0 gate or write authority",
+  "worker": {
+    "task": "3e0103b632712145",
+    "pane": "w6:pB",
+    "final": "2026-10-20T23:17:47.236Z",
+    "original_delivery_preserved": "/home/iaikansh/.local/state/secondbrain-development/ownership-delivery-a6fc",
+    "review": "/home/iaikansh/.local/state/secondbrain-development/ownership-review-a6fc.json"
+  },
+  "primary_corrections": [
+    "Final owned path is re-walked from held root fd without following symlinks; ancestor rename-and-symlink cannot leave stale owned identity",
+    "Vault root identity uncertainty downgrades owned records",
+    "Raw write_bytes binary fixture, inode-based outside read spy and actual os.open credential denial",
+    "Duplicate early unittest entrypoint removed; direct script discovers all20 tests"
+  ],
+  "verification": {
+    "ownership_tests": 20,
+    "existing_baseline_tests": 23,
+    "combined_unique_tests_passed": 43,
+    "additional_unittest_subtests_passed": 3,
+    "combined_log": "/home/iaikansh/.local/state/secondbrain-development/ownership-combined-accepted-a6fc.log",
+    "strict_runner": "/home/iaikansh/.local/state/secondbrain-development/phase0-ownership-primary-a6fc/run_reviewed.py",
+    "typecheck": "0 errors /0 warnings for actual source/tests",
+    "typecheck_file": "/home/iaikansh/.local/state/secondbrain-development/ownership-pyright-accepted-a6fc.json",
+    "network_and_outside_write_denials_during_tests": 0,
+    "count_correction": "Earlier38collected/41passreports means38unique tests plus3subtests. It was insufficiently explained, not41unique full tests or setup/teardown inflation. Corrected runner counts unique nodes separately."
+  },
+  "live_inventory": {
+    "source_sha256": "473c43c7c543ba71255fc95aaa315e911fe1ed64252fa79526fd3a21926c8219",
+    "inventory_file": "/home/iaikansh/.local/state/secondbrain-development/ownership-live-a6fc/inventory.json",
+    "inventory_sha256": "b246077154ce6403101d1256710d59c6a3acfe460a332c39057ddc9ce93d4e45",
+    "counts": {
+      "owned": 0,
+      "protected": 821,
+      "protected-unknown": 0,
+      "protected-unread": 77,
+      "excluded-git-internal": 1,
+      "walk-errors": 0
+    },
+    "records": 899,
+    "trusted_commits": [],
+    "head_before": "8cfb2f9f10ded1dfe123e1eef7544ac5d8d0e327",
+    "head_after": "8cfb2f9f10ded1dfe123e1eef7544ac5d8d0e327",
+    "self_probes": {
+      "write_denied": 1,
+      "secret_read_denied": 1,
+      "unsafe_process": 1,
+      "network_denied": 1
+    },
+    "unexpected_denials": {
+      "write_denied": 0,
+      "secret_read_denied": 0,
+      "unsafe_process": 0,
+      "network_denied": 0
+    },
+    "git_queries": [
+      [
+        "/usr/bin/git",
+        "-C",
+        "/home/iaikansh/Documents/second-brain",
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.eol=lf",
+        "rev-parse",
+        "HEAD"
+      ],
+      [
+        "/usr/bin/git",
+        "-C",
+        "/home/iaikansh/Documents/second-brain",
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.eol=lf",
+        "rev-parse",
+        "HEAD"
+      ]
+    ],
+    "no_live_writes": true,
+    "no_model_calls": true,
+    "excluded_descendants": "unknown; scope records are not individual file counts"
+  },
+  "unread_scope_interpretation": {
+    "directory_scopes": 1,
+    "nondirectory_entries": 76,
+    "descendants": "unknown for excluded directories; do not treat77 entries as77 individually inspected files"
+  },
+  "ownership_policy": "No independently verified trusted pipeline commit supplied. All identifiable legacy files protected by default. Commit existence, author and message alone do not authorize ownership. No change to vault.py writers or production route.",
+  "remaining_phase0": [
+    "Protected writer/metadata compatibility and ambiguity handling",
+    "Isolated staging/manifest/conflict recheck/atomic promotion and rollback",
+    "Git path isolation/disable wipe/known legacy bug fixes and integrated usage accounting",
+    "Three known spotcheck type errors still open; repository-wide clean check not claimed"
+  ],
+  "fingerprints": {
+    "vault_ownership.py": "473c43c7c543ba71255fc95aaa315e911fe1ed64252fa79526fd3a21926c8219",
+    "test_vault_ownership.py": "d840dc4854bdaa5de0d65de499a3e36bab3094da03b3763d38c80dd2b04aed4e"
+  },
+  "limitations": [
+    "Python audit guards are verification, not an OS sandbox; actual fixed subprocess argv inspected",
+    "Inventory is a point-in-time read-only baseline, not promotion authority; final write conflicts must be rechecked",
+    "Original unaccepted livecounts/reports remain preserved; no evidence deleted",
+    "Historical authentic LEARNING_CONTRACT missing; consolidated educational requirements remain binding"
+  ]
+}

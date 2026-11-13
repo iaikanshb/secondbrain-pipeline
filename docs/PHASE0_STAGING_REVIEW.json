@@ -1,0 +1,53 @@
+{
+  "operation": "op-294eaaddad4b",
+  "task": "ed03ed17bed23245",
+  "verdict": "rejected",
+  "accepted_base": "16be45424d182a98881fe8166cf52c0fdb7f7f01",
+  "original_delivery": "/home/iaikansh/.local/state/secondbrain-development/staging-delivery-294e",
+  "verification": {
+    "worker_tests_plus_accepted_baseline": 108,
+    "additional_subtests": 27,
+    "unexpected_combined_denials": 0,
+    "parent_adversarial_failure_groups": 5,
+    "adversarial_unexpected_denials": 0
+  },
+  "reproduced_failures": {
+    "stage_symlink_writes_vault": {
+      "returned": true,
+      "fake_vault_manifest_created": true
+    },
+    "base_artifact_ignored": {
+      "corrupt_replay_returned": true,
+      "missing_replay_returned": true
+    },
+    "partial_base_rebound": {
+      "returned": true,
+      "old_snapshot_overwritten": true,
+      "resumed_marker_lost": true
+    },
+    "malformed_state_returned_as_success": {
+      "returned": true,
+      "unvalidated_target_state": "owned"
+    },
+    "replaced_vault_root_accepted": {
+      "returned": true
+    }
+  },
+  "source_findings": [
+    "Stage proposals/lock/proposal directory/artifact paths are opened/mutated by pathname and follow symlinks; no stage fd-root protection. An in-stage proposals symlink publishes readiness inside the synthetic vault.",
+    "Replay never reads/verifies base.md or absent marker; corrupt and missing base snapshots return success.",
+    "Partial recovery has no immutable intent binding original root/path/base; it overwrites existing base artifacts with current changed bytes. _resume_or_fail publishes but its returned manifest is ignored, causing a second publication.",
+    "Malformed base state falls into absent branch, target_state is not validated; modified manifest can return owned status despite no permission grants policy.",
+    "Manifest persists root path string but not root identity; replacement root with absent target is accepted on replay.",
+    "Root symlink checks are path preflight only; opening absolute root O_NOFOLLOW protects final component only; ancestor swaps between validation/read remain unproven. _recheck_target rereads rather than using held root identity.",
+    "Atomic error cleanup deletes temporary evidence despite report saying never deletes; stage lock/proposals mutations occur before target validation, unlike claimed all-validation-first.",
+    "Worker report claims no suppressions but test includes two type-ignore comments; remove unnecessary suppression with dynamic intentional bad-input invocation and report actual checks."
+  ],
+  "evidence": [
+    "staging-combined-294e.log",
+    "staging-adversarial-294e.json",
+    "phase0-staging-primary-294e/reproduce.py"
+  ],
+  "authorization_respected": "All parent reproductions used synthetic temporary trees, strict network/process/outside-write denial; no actual vault/frozen/model/endpoint operations",
+  "next_safe": "Repair only existing untracked staging files; independent second Pi may own new adversarial test file after identity and reservations verify. No acceptance or integration until actual final files and tests pass."
+}

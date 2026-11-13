@@ -1,162 +1,131 @@
-# Architecture & Design Rationale
+# Architecture and current implementation
 
-> **Status:** describes the **existing V1 pipeline as it runs today** — not the
-> target V2 system. The V2 target design lives in `UPGRADE_PLAN.md` (v0.2.3);
-> this document has not been updated to V2 and must not be read as the
-> implementation contract for it.
+This describes the V1 code at `ef25125` in
+`/home/iaikansh/Work/SecondBrainPipelineV2`, reconciled on 21 October 2026.
+`UPGRADE_PLAN.md` is the authoritative V2 target and execution policy. The
+production V2 route is not implemented. H0 permits a provisional visual
+inventory pilot with exceptions; H1 automatic teaching parity is unestablished;
+both H2 assessors falsely accepted known defects. Research helpers and their
+passing transport tests are not a production quality gate.
 
-This document records **how the pipeline works, and why it converged to this
-state** — the decisions, the evidence behind them, and the things we
-deliberately did *not* build. The README covers usage; this covers reasoning.
-For the original mid-run engineering log, see `backfill/OCR_HANDOFF.md`
-(machine-local, gitignored) and `docs/archive/MERGE_PLAN.md` (superseded draft).
+The frozen legacy checkout and live vault are separate locations. This review
+used static source inspection and read-only service queries. It did not run
+legacy ingestion, model requests, count requests or vault writes. The installed
+`backfill.service` is **inactive and disabled**, verified with
+`systemctl --user show backfill.service -p ActiveState -p UnitFileState`.
+This is an installed-state observation, not proof that all dependencies work.
 
-## Component map
+## Components and actual responsibilities
 
-| File | Role |
+| Component | Current behavior and source entry points |
 |---|---|
-| `backfill/backfill.py` | Batch driver: chronology-ordered ingest of every PDF in `02-Resources/`, OCR ladder, per-doc vault commits, checkpointing |
-| `glm_ocr.py` | Local OCR via Ollama `glm-ocr`; coverage measurement, cleanup, repeat-guard, split/retry logic |
-| `ground_ocr.py` | Cloud R3 vision OCR (z.ai GLM) for escalated pages; textbook page re-OCR for grounded filing |
-| `ocr.py` | Shared OCR plumbing (call sites adapted to `OcrResult`) |
-| `providers.py` | **The only file that names a provider.** Role → provider + fallback chains |
-| `gemini_client.py`, `zai_client.py` | Provider clients; Gemini key rotation via `gemini_keys.txt` |
-| `filing.py` | Note filing; grounded expansion cites textbook pages and re-OCRs them (vision) to verify |
-| `extract.py` | Question/practice extraction from lecture decks and assignment PDFs |
-| `dedupe.py` | Title-exact merge with aliases; semantic dedupe intentionally off (see Non-goals) |
-| `flashcards.py` | Anki TSV generation, including questions recovered from solved exercises |
-| `moc.py` | Per-lecture and per-course maps |
-| `classify.py`, `courses.py` | Course routing; course list lives in `courses.txt` (gitignored, per-machine) |
-| `rebuild.py`, `textbook_index.py` | Re-grounding of `llm-expanded` notes once a textbook is indexed |
-| `audit.py`, `coverage.py`, `search.py`, `embeddings.py`, `anki_sync.py` | Post-run tools; embeddings/search are optional |
-| `bin/secondbrain-ingest` | Legacy timer wrapper around `backfill.py`; no-ops when nothing is unprocessed |
-| `backfill/test_ocr_reliability.py` | 13 mocked-model regression tests (pytest; dev-only dep, not in requirements.txt) |
+| `backfill/backfill.py` | Actual batch entry point: `main`, `_run`, `_doc_order`, `_process_doc`. Reads archived PDFs, runs the page ladder, classifies, files, performs coverage recovery, creates maps/cards and commits touched paths. `bin/secondbrain-ingest` forwards arguments to this driver. |
+| `extract.py` | `extract_pdf` reads native PDF text layers with Office/math-corruption heuristics in `_text_layer_suspect`. By default suspect or sparse pages become empty entries and increment `pages_skipped`. It does **not** dispatch OCR or extract questions; setting `skip_ocr=False` does not implement an OCR branch. |
+| `glm_ocr.py` | Local Ollama `glm-ocr` transcription, coverage/token comparison, cleanup, bounded connection retries and split recovery. `OcrResult` retains reasons and modified raw text. `warmup`/`unload` are called by the batch driver. |
+| `ground_ocr.py` | `_ocr_chat` and `clean_page_text` provide targeted rendered textbook-page transcription, with provider routing for the default cloud path. |
+| `providers.py` | `ROLES`, `FALLBACKS`, `vision`, `text`, `arbitrate` dispatch legacy roles. Defaults in this checkout are R3 and grounding=`ollama-cloud`, creation and arbiter=`gemini`; creation/arbiter have Z.ai fallbacks. These are configured defaults, not verified endpoint availability. Other modules also name providers and models. |
+| `gemini_client.py`, `zai_client.py` | Existing transports. Gemini has key/model rotation, persisted cooldowns, text/vision/JSON/embedding helpers. Z.ai client also exposes opt-in guarded detailed transport and Gemini native token counting used by research. Legacy calls do not automatically share the research guard. |
+| `classify.py`, `courses.py` | Document classification and course identity normalization. |
+| `filing.py` | `file_transcript` proposes concept notes, expands from indexed references or marks general expansion, resolves duplicate titles and links, adds review flags and calls `vault.write_note`. Model-supplied page lists are used for flag scoping, not trusted V2 provenance. |
+| `dedupe.py` | Lexical title/tag candidates and optional embedding candidates; `check_duplicate` uses a model, and `resolve_title` can redirect to an existing title. It is not only exact-title matching. |
+| `practice.py` | `file_practice` files a whole original paper/sheet, requesting original numbering and links. Its prompt forbids answers/solutions; this is a V1 behavior, not the V2 contract to preserve supplied solutions. |
+| `exercises.py` | `extract_embedded_exercises` requests questions/worked examples from a lecture transcript, including contextual reconstructions. It returns text for the separate practice filing path; it is not PDF extraction. |
+| `coverage.py` | Model-based comparison of transcript and note bodies, with recovery text selection. This does not independently assess every original page. |
+| `vault.py` | Link/title helpers, direct note/practice/map writes, source copying/deduplication and Git commits. Existing same-title writes invoke a model merge. These helpers are not a protected staging/promotion system. |
+| `moc.py`, `flashcards.py` | Lecture/course navigation and generated Anki TSV rows. Course maps overwrite their target; TSV rows append. Anki integration is separate in `anki_sync.py`. |
+| `textbook_index.py`, `rebuild.py` | SQLite textbook indexing/search, manifest maintenance and re-grounding tools. These can write state or notes; they are not automatically read-only inspection commands. |
+| `audit.py`, `search.py`, `embeddings.py`, `reindex_embeddings.py` | Audit/search/index helpers; embedding availability is optional. Their existence does not imply V2 provenance-aware lecture-range retrieval. |
+| `bin/*.py`, `bin/overnight_finish.sh` | Repair/map/audit and legacy orchestration tools with their own write paths. They need the same future ownership and protection contracts. |
+| `h1_request.py`, `backfill/h2_cmm_dispatch.py` | Opt-in isolated research request guard and fixed experiment dispatcher. Preserve cached results/receipts/unknown liabilities; no further calls in the closed pilot. These are not integrated production ingestion accounting. |
+| `dev_supervisor.py`, `ops/secondbrain-development.service` | Deterministic development scheduling, HERDR session ownership, quota waits and recovery. Separate from the ingestion pipeline and its spending ledger. See `docs/DEVELOPMENT_SUPERVISOR.md`. |
 
-## The OCR verification ladder — and the evidence behind each decision
+`ocr.py`, `ingest.py` and `tools/` are absent in this checkout. Earlier references
+to them are historical assumptions, not modules to recreate merely to match docs.
+`LEARNING_CONTRACT.md` remains unavailable; the consolidated educational
+requirements in the canonical plan bind development. No authentic replacement
+was fabricated and no new history search was performed.
 
-The ladder exists because a single transcription pass cannot tell you what it
-failed to capture. Each rule below was adopted after observing a concrete
-failure, not by design a priori.
+## V1 execution and evidence limits
 
-1. **R0 pre-filters (no model).** Pixel-verified blank pages are skipped;
-   title-divider and image-only pages are certified by inspection. This came
-   from the vault run: several slide pages are genuinely image-only, and
-   re-OCRing blank pixels produced spurious "empty page" flags. (See vault
-   commit `8cfb2f9`: repeated mirrored ACK labels on a CN slide diagram
-   tripped the loop detector — a false positive, cleared by pixel
-   verification.)
+`main` optionally dispatches the destructive `--wipe` path. Otherwise it warms
+local OCR, calls `_run`, and unloads in `finally`. `_run` reindexes sources,
+orders documents, skips basename entries already present in `done.json`, and
+processes remaining documents independently. Exceptions are logged and the batch
+continues. Missing results are not a successful V2 completion state.
 
-2. **R1 local OCR (Ollama `glm-ocr`).** Every page, ~5s/page, free.
+The page ladder in `_page_transcript` uses local pixel checks, local GLM-OCR,
+coverage/degeneration checks, selective R3 transcription, and disagreement
+arbitration. Native text-layer coverage is a heuristic, not a mathematical or
+visual correctness proof. `done_reason=length` alone does not establish a
+failure. Sparse/image-only pages can lack a usable coverage reference. Agreement
+between models or an arbiter response cannot establish independent correctness;
+the H2 false-acceptance results reinforce this limit.
 
-3. **Coverage is the only completeness test; `done_reason` is ignored.**
-   Observed: glm-ocr's 4096-token context fills with the page image itself, so
-   `done_reason="length"` fires even on a verbatim-complete 2,770-char page.
-   Treating `length` as truncation caused spurious aborts. Coverage =
-   count-aware (multiset) token recall against the PDF's own text layer, with
-   a unicode-fold normalizer. Sparse references (<40 tokens) yield coverage
-   `None` = *unverified*, never silently accepted.
+`glm_ocr.cleanup` retains raw text when cleanup changes it, but
+`_repeat_block_start` finds a repeated block and cleanup truncates from that
+point onward. A unique suffix after a repeated block can therefore still be
+lost. The mirrored-label regression required by Phase 0 remains to be tested.
 
-4. **`COV_ACCEPT = 0.60`, not 0.75.** The original calibration used 0.75;
-   on slide-sized text that flagged 6/30 pages, most false positives.
-   0.60 matched human judgment on the calibration set. (History in the
-   `glm_ocr.py` comment and `OCR_HANDOFF.md`.)
+Cache v2 in `_cache_v2`/`_cache_current` records file metadata, page count, OCR
+configuration and per-page assessments. `_save_cache` uses replacement through
+a temporary file. This is not SHA-256 source revision identity or a durable
+multi-file promotion journal. Basename-based completion can also become stale
+after source replacement. Cached structural acceptance is not source fidelity.
 
-5. **dpi 200 default.** At dpi 250 the rendered image consumed so much of the
-   4096-token context that output truncated even on near-empty pages. Post-fix
-   live spot-checks: p244 recall 0.65 (style-mismatch false negative — fails
-   safe), p121 recall 0.98, p116 recall 0.81. Pages that previously aborted
-   now pass.
+For lectures, `_process_doc` files initial notes, asks for missing transcript
+coverage, and files recovered notes. Recovered paths join `touched`, but the
+original `written` and `note_bodies` lists still feed lecture maps and cards.
+Embedded-exercise extraction failures are caught; the document can still be
+committed and marked done. Review flags can persist through `_merge_status`.
+Consequently the old blanket claim that nothing silently degrades is unsupported.
 
-6. **R3 escalation (z.ai GLM vision).** Pages that are empty, degraded, or
-   below 0.60 coverage are re-transcribed in the cloud. Both transcripts are
-   kept; higher verified coverage wins. On text-layer-free pages, two
-   independent transcriptions overlapping near-fully *is* the completeness
-   evidence.
+## Write and recovery gaps to close in Phase 0
 
-7. **Arbitration (Gemini).** Disagreement below threshold escalates to Gemini —
-   a different model family than both GLM transcribers, so the arbiter shares
-   no correlated blind spots. Its transcript is adopted as verified. Only pages
-   where every provider fails keep an honest `review:` flag.
+- `vault._write_markdown` merges any existing same-title file without an ownership
+  check, reconstructs a fixed frontmatter dictionary, splits legacy sources on
+  commas, and writes directly. User edits, unknown metadata and comma-containing
+  filenames require explicit preservation.
+- `write_moc(overwrite=True)` writes directly and bypasses the merge path.
+  Flashcards append directly. There is no common isolated staging, verified
+  backup, edit-conflict recheck, atomic multi-file promotion or matching rollback
+  journal for these outputs.
+- `stage_resource` compares extracted PDF text, falling back to byte hashing on
+  errors. Distinct image-only PDFs can share empty extracted text. This is not
+  the trusted byte identity required by V2.
+- `git_commit` stages explicit paths but commits the entire existing index.
+  Unrelated previously staged files can be included. Explicit staging alone does
+  not satisfy the planned commit isolation rule.
+- `backfill.wipe` deletes tracked files in generated layers, including edited
+  tracked content. Being tracked does not establish pipeline ownership or a safe
+  migration strategy. This review did not execute it.
+- `_vision_ollama_cloud` accepts a prompt argument but calls `_ocr_chat` without
+  forwarding it; `_ocr_chat` uses its own transcription prompt. This remains a
+  concrete provider-interface defect for the planned time-boxed repair.
 
-8. **Reason taxonomy.** `repair:` = provenance-only (loop-cut with verified
-   repeated block, split applied, fence-line removal — cosmetic); `review:` =
-   unresolved condition (low coverage, empty, piece failed, unverified).
-   `_assessment_flags` promotes only `review:` reasons, so repairs don't flood
-   the flag list. `degraded = review: OR substantive repair (split/loop-cut)`
-   — and it is `degraded`, not review flags, that drives arbitration.
+The working legacy route must be retained while these gaps are characterized and
+fixed in isolation. This document does not authorize running it on the live vault.
 
-9. **Split accountability.** Splits happen only on a verified repeat-guard
-   (identified from the response body), max depth 2 (quarters). Auth/model
-   errors are re-raised; connection errors get bounded retries then
-   `OcrUnavailable` — no recursion against a downed server. Failed pieces
-   become `review: split piece N produced no text`.
+## Tracking, checks and remaining work
 
-10. **Calibration (30 stratified pages, glm-5.3-flash as R3):** per-stratum
-    recall — prose 0.94–0.99; EML math 0.66–0.96; CN slides 0.76–0.95.
-    Flag rate 3/30 @0.70 threshold, 6/30 @0.80. 29/30 escalated pre-dpi-fix
-    (inflated by the truncation bug, now fixed). Median 30s/page.
-    Extrapolated corpus: ~700–900 OCR'd pages, ~15–35 flagged pages, clustered
-    in math-heavy decks.
+`backfill/*.py`, its OCR reliability test and the H2 dispatcher are tracked.
+`.gitignore` excludes transcripts, `done.json`, errors, secrets and `benchmark/`;
+benchmark evidence is valuable and must be preserved. Historical claims that all
+backfill code is ignored are stale. `backfill/OCR_HANDOFF.md` and
+`backfill/doc_created.json` are tracked evidence; do not delete them as cleanup.
 
-## Reliability engineering
+`backfill/test_ocr_reliability.py` currently contains **14** top-level test
+functions, rather than the documented 13. It covers mocked OCR, assessment and
+cache cases, not the complete filing/write/commit path. Root guard, client and
+supervisor checks also exist; AGENTS.md's claim of no test suite is stale.
+`pyrightconfig.json` includes root `*.py`, without explicit changed-backfill
+coverage. The advertised `.venv` is absent locally. No tests or type checks were
+rerun for this documentation-only change; existing source hashes were checked.
+The next bounded task must establish an offline, network-blocked baseline before
+behavior changes, using installed tools without installing dependencies.
 
-- **Cache v2** (`backfill/transcripts/`): envelope `{version, page_count,
-  model, dpi, source{name,size,mtime}}` + per-page assessments (text,
-  coverage, reasons, source). Identity or page-count mismatch → retranscribe.
-  Legacy v1 string caches migrate, marked unverified. Atomic writes
-  (tmp + `os.replace`). This is what makes re-runs cheap and resume safe.
-- **Checkpointing**: `backfill/done.json` records per-doc completion; a killed
-  run picks up where it stopped. `done.json`, transcripts, and `errors.log`
-  are gitignored machine-local state.
-- **Per-doc vault commits**: every document lands as its own commit in the
-  vault repo, so any questionable output is individually revertible.
-- **Tests**: `backfill/test_ocr_reliability.py` — 13 mocked tests covering the
-  repeat-guard/split/recover path, degraded derivation, assessment flags, and
-  cache migration. 13/13 passing. Run:
-  `PYTHONPATH=. SECONDBRAIN_VAULT=/tmp/nothing .venv/bin/python -m pytest backfill/test_ocr_reliability.py -q`
-- **VRAM discipline**: every Ollama request carries `keep_alive="1h"`; the
-  model loads once via `warmup()` at run start and is explicitly unloaded in
-  `ingest.py`'s `try/finally` — one load per run, VRAM released after.
-- **Failure transparency**: quota exhaustion on any provider fails over its
-  chain and logs to `backfill/errors.log`; nothing silently degrades.
-
-## Operations
-
-- **Automated**: `~/.config/systemd/user/backfill.service` runs
-  `backfill.py` against `SECONDBRAIN_VAULT`; no-ops instantly when
-  `done.json` shows nothing unprocessed.
-- **Manual**: same command; caches make re-runs cheap.
-- **Post-run**: `bin/flag_audit.py` (verify every loop-flagged page) and
-  `bin/repair_disagreements.py` (arbitrate disagreement pages in caches);
-  both update caches and print docs to requeue.
-- **Rollback story**: vault docs — per-doc git commits; code — ff-only merges
-  keep `master@{n}` clean; provider migration — `pre-zai-migration` tag;
-  backfill removal — `pre-backfill-removal` tag; run state — machine-local,
-  deletable.
-
-## Known gaps and deliberate limitations
-
-- **Ingest path is not guarded by the test suite.** The 13 tests cover the
-  backfill-era OCR/assessment/cache code; `ingest.py`'s call sites were
-  verified by LSP pass and one /tmp smoke, but nothing automated runs them.
-- **TCOM**: course exists, no textbook indexed yet — every TCOM note is
-  general-knowledge and flagged until a textbook lands in `00-Inbox-Sources`.
-- **Review-flag backlog**: sustained use produces a trickle of `review:` pages
-  and `[!note] Expanded from general knowledge` markers that need a triage
-  habit after each ingest.
-- **The `backfill/` driver and its state are gitignored** (treated as
-  machine-local run artifacts per the merge plan). `OCR_HANDOFF.md` is the
-  engineering log; this file is the durable record of its conclusions.
-- `backfill/OCR_HANDOFF.md` predates the final threshold change (it says
-  `COV_ACCEPT = 0.75`; the code settled at 0.60 — see §4 above).
-
-## Explicit non-goals
-
-- **Semantic dedupe / embeddings are off by default.** The local embedder was
-  removed; dedupe is title-exact. Opting in (`EMBEDDING_PROVIDER=gemini`)
-  reuses key rotation but eats filing quota. Revisit if title-only dedupe
-  produces false-negative duplicates.
-- **No cross-machine generality.** Single-machine personal tool: local paths,
-  one GPU, per-machine `courses.txt`.
-- **No silent degradation anywhere**: every unresolved condition becomes a
-  visible flag with the exact pages listed.
+`README.md` still reports an older plan version and pre-H0/H1/H2 status. Refresh
+it and the stale environment/testing guidance separately. Phase 0 still requires
+characterization, protected ownership bootstrap, metadata compatibility, isolated
+staging/recovery/rollback, known-defect repairs and integrated HTTP accounting.
+No Phase 0 acceptance gate, model-route switch or production rollout is passed by
+this reconciliation. See `docs/PHASE0_RECONCILIATION.json` for review evidence.
