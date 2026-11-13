@@ -1,0 +1,110 @@
+{
+  "schema": "h1-quiz-finite-timeout-recovery-grant/1",
+  "grant_id": "h1-quiz-timeout-recovery-001",
+  "status": "REVIEWED_ONE_ADDITIONAL_ATTEMPT_ALLOWED_AFTER_PREFLIGHT",
+  "review_operation": "op-71df1bfaa17a",
+  "authorization": "User authorizes reasonable bounded notes research; this is one explicitly reviewed transient-transport exception, not a blanket retry or budget reset.",
+  "reason": "Original single Quiz call timed out at180s with no received response. Same provider previously completed CMM in132s; more time may permit completion, but this is not proof the timeout caused all failures. Old server-side completion/billing remains unknown.",
+  "request_manifest": "docs/H1_QUIZ_REQUEST.json",
+  "request_manifest_sha256": "4d37954080d64e231748416ba1a6b5044baae16e04b7d68000cb9daf144165c0",
+  "request_identity": "13ac1d1d9974ac23fcc92a7ee29870c0d9da4e22175a1d62a3a8894dfdcedc89",
+  "logical_payload_sha256": "abcea71020d1d33ee8564a5b746cb80d7a782a7ed86a9fc13b1debc515541e39",
+  "logical_task": "h1-quiz1-2-authoring-001",
+  "existing_runs": [
+    {
+      "state_path": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-run-001/state.json",
+      "sha256": "20bf7e4248f937e6843a4f3b29ce1f0cd16d8538050ce5a8532bc4051625c8c5",
+      "totals": {
+        "tokens": 10086,
+        "spend": 0.0244875
+      }
+    },
+    {
+      "state_path": "/home/iaikansh/.local/state/secondbrain-development/h1-cmm-run-001/state.json",
+      "sha256": "d6687480190ea7c918b31fe3c7d59f211d6d0943fc381a67785551313259a37a",
+      "totals": {
+        "tokens": 20480,
+        "spend": 0.039936
+      }
+    },
+    {
+      "state_path": "/home/iaikansh/.local/state/secondbrain-development/h1-cmm-recovery-run-001/state.json",
+      "sha256": "0d6a54004169b84c681cbadcb90f0a9a30af368b6ac303f6d98198f9fe8e3b6e",
+      "totals": {
+        "tokens": 10533,
+        "spend": 0.023502749999999996
+      }
+    },
+    {
+      "state_path": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-run-001/state.json",
+      "sha256": "4b56d6e006f7861da0ff53bfa7d2d21349f20ba89ae4837f6156ffb9ab259899",
+      "totals": {
+        "tokens": 20480,
+        "spend": 0.039936
+      }
+    }
+  ],
+  "recovery_run_state_dir": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-recovery-run-001",
+  "per_recovery_run": {
+    "run_state_dir": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-recovery-run-001",
+    "input_token_bound": 12288,
+    "max_output_including_thinking": 8192,
+    "total_token_ceiling": 20480,
+    "max_cost_bearing_attempts": 1,
+    "spend_ceiling_usd": 0.05,
+    "conservative_paid_rates_per_1k": {
+      "input_per_1k": 0.00075,
+      "output_per_1k": 0.00375
+    },
+    "native_count_tokens": 5939,
+    "native_count_receipt": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-token-count-64c6.json",
+    "max_nominal_paid_cost_usd": 0.039936,
+    "input_basis": "Round up max(12288,native_count*1.25+2048) to1024. Two prior matched exact native/compatibility counts (EML4445,CMM5332); margin still conservative, not a tokenizer guarantee. Overage closes guard.",
+    "status": "Validated offline and exact native count; ZERO notes-generation attempts"
+  },
+  "timeout": {
+    "connect_seconds": 15,
+    "read_seconds": 300,
+    "semantics": "Requests connect/read inactivity tuple, not a total wall-clock deadline; one model operation within the supervisor bounded milestone. Timeout leaves liability held and blocks retry."
+  },
+  "aggregate_policy": {
+    "token_ceiling": 98304,
+    "paid_shadow_ceiling_usd": "0.20",
+    "max_Quiz_cost_bearing_attempts_across_original_and_recovery": 2,
+    "expected_after_new_reservation_tokens": 82059,
+    "expected_after_new_reservation_paid_shadow_usd": "0.16779825",
+    "scope": "All existing H1 notes runs plus only the designated Quiz recovery; no H2 or other generations allocated."
+  },
+  "not_before_epoch": 1792502109.635469,
+  "not_before_utc": "2026-10-20T13:15:09.635469+00:00",
+  "backoff_semantics": "Conservative600s service recovery from locally persisted timeout result, not a verified provider quota reset. Deterministic supervisor enforces deadline without LLM inference.",
+  "required_before_send": [
+    "Accepted offline timeout/guard/aggregate verification and exact pinned grant SHA.",
+    "Original source/prompt/images/model/output/identity unchanged; no new token-count call.",
+    "Revalidate every prior ledger/hash and include all unresolved reservations. Original Quiz/CMM caps remain immutable, no reconciliation to zero.",
+    "Only the fixed recovery directory may be initialized offline; dispatch must reopen established state and inspect cache/receipts first. Lost/corrupt recovery state denies, no fresh run.",
+    "Before reserve include new reservation once; actual pre_send counts durable reservation and enforces98304/$0.20 and max2Quiz attempts across both runs.",
+    "Verified no-generation429 may rotate through fixed key slots and persist600s all-key cooldown; unknown responses keep liability.",
+    "Preserve response/exception receipts and raw cache. No blind resend after crash, successful replay must makezero sends."
+  ],
+  "after_failure": "If this single additional Quiz attempt is unsuccessful/unknown, stop further Quiz generation under this recovery policy. No automatic third attempt, new grant or cap increase. Preserve blockers and continue independent authorized offline work.",
+  "limits": [
+    "Original read timeout may have consumed the entire reservation; no refund presumed.",
+    "V1 token/spend totals and exact free-tier billing unverified; paid shadow recorded, no cost-parity claim.",
+    "Full H1/H2 and production remain unaccepted."
+  ],
+  "verification": {
+    "tests": "93 offline request/count/diagnostic/recovery tests pass; actual client/guard with mockedHTTP",
+    "aggregate_dispatcher": "Mocked exact future path passes token/spend/Quiz-chain denials, timeout tuple and cached replay; no realHTTP",
+    "source_code_change": "Timeout annotations/docs only; payload, legacy defaults, guard caps/states/retries unchanged.",
+    "no_notes_endpoint_calls": true
+  },
+  "recovery_initialization": {
+    "attempts": 0,
+    "totals": {
+      "tokens": 0,
+      "spend": 0.0
+    },
+    "state_sha256": "c0ca6ffe80251e6138cfbf7f754d9fac92cc2e9ebea42041abc6eca120605183"
+  }
+}

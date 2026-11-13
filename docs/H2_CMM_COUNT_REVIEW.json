@@ -1,0 +1,29 @@
+{
+  "operation": "op-490e55988a94",
+  "worker_id": "291e575ace4a16bf",
+  "verdict": "REJECTED_PARTIAL_DRAFT; no generation permitted",
+  "reason_for_interruption": "Worker exceeded its4minute bounded task; actual draft inspected for failure/deadline review, critical incorrect transport/accounting found before use",
+  "snapshot_files": [
+    {
+      "path": "backfill/h2_cmm_dispatch.py",
+      "snapshot": "/home/iaikansh/.local/state/secondbrain-development/rejected-h2-worker-291e-490e/h2_cmm_dispatch.py",
+      "sha256": "baad4493cff1065d52431d22a91f95e67723845c76817376a50f00a0f76066be"
+    },
+    {
+      "path": "test_h2_cmm_dispatch.py",
+      "snapshot": "/home/iaikansh/.local/state/secondbrain-development/rejected-h2-worker-291e-490e/test_h2_cmm_dispatch.py",
+      "sha256": "012a9e9d2ab268a893ec8f20020e57a4249b812cff5bdb88a9253b1ed2a9fdb0"
+    }
+  ],
+  "findings": [
+    "aggregate_totals returns hardcoded73342/.1541565 instead of loading/validating actualfiveledgers and currentreservation",
+    "dispatch passes images=None and reasoning_effort=None, omitting BOTH source images and pinnedreasoning",
+    "transport constructs textonly fakepayload and invokes guardhook beforeactualHTTP, while separatepayloadhashnotcompared toactualclientpayload",
+    "pinnedpriorledgerhashes/nativecountreceipt schema and sourcePDF not correctlyverified",
+    "preflight/dispatch source_manifest differ, so initializethenreopen fails; rawreceiptwritten afterguardsettlement and mutablefilename overwrites",
+    "Test file was absent when independentunittestinvoked; importfailed, no passingtestclaim accepted"
+  ],
+  "tests": "python -m unittest test_h2_cmm_dispatch failedImportError(testfileabsent); no actualdispatch/prepare invoked",
+  "accepted_independent_result": "Existingclient nativecountHTTP2007532,9415withmargin<=20480; rawnotes/prompt/imageidentity unchanged; zeroassessmentcalls",
+  "next_safe_operation": "ExistingPi repair or replace preservedpartialdispatcher; reuse nativecountreceipt, never recount/regenerate. Validate actualcurrentledgers/fullimages/payload/intent/rawreceiptbeforeguardsettlement and realmocktests beforeacceptance. No generation inrepairmilestone."
+}

@@ -1,0 +1,232 @@
+{
+  "schema": "h1-primary-decision/1",
+  "operation": "op-fd44b2834690",
+  "decision": "AUTOMATIC_TEACHING_PARITY_NOT_ESTABLISHED",
+  "research_continuation": "GO for bounded H2 source-first assessor feasibility against raw known-imperfect artifacts; NOT GO for production/default routing or policy freeze",
+  "scope": "Six physical pages across math, visual physiology and original networking questions; three isolated paired-page authoring runs plus two bounded transient recoveries",
+  "cases": [
+    {
+      "case": "EML",
+      "physical_pages": [
+        21,
+        22
+      ],
+      "trusted_page_ids": [
+        "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000021",
+        "sha256:79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88:p000022"
+      ],
+      "files": {
+        "REQUEST": "docs/H1_EML_REQUEST.json",
+        "CANDIDATE": "docs/H1_EML_CANDIDATE.json",
+        "ASSESSMENT": "docs/H1_EML_ASSESSMENT.json",
+        "REPAIRED": "docs/H1_EML_REPAIRED.json",
+        "REPAIR_REVIEW": "docs/H1_EML_REPAIR_REVIEW.json"
+      },
+      "file_sha256": {
+        "REQUEST": "fe0af65c7f1af54ce304369a5349418f82e53d38d56721f0ec17bb4d4df486d2",
+        "CANDIDATE": "3c36247bb3e4d9fa1264e6370c5b89a772092296b76dd8c48a667916a9c999b3",
+        "ASSESSMENT": "21e39d61af284b7b8bd9758d93f6b13fd6c5dd088523517e97b3d26538d741a6",
+        "REPAIRED": "d886e8c40848a7ef7ff66f40660a683813df02a28265747883fc7cc72fc30778",
+        "REPAIR_REVIEW": "082582b4d20b47b8ecc3d38d7fa2e65e9431d35b3ff69e457086378c7a211ebe"
+      },
+      "raw_verdict": "PARTIAL; not accepted automatic teaching parity",
+      "offline_derivative_verdict": "Reviewed with primary corrections, bounded artifact only",
+      "reported_tokens": {
+        "input": 4445,
+        "output": 5641,
+        "total": 10086
+      },
+      "paid_shadow_usd": ".0244875",
+      "raw_notes": 1,
+      "authored_practice": 2,
+      "original_problems": 0,
+      "known_raw_defects": [
+        "Source occurrence mislabeled as symbol meaning/assumptions",
+        "Centering/nonconstant-column conditions for correlation shorthand",
+        "SVD dimensions, lambda0/rank deficiency and pseudoinverse limiting rationale"
+      ],
+      "repair_is_new_cloud_output": false
+    },
+    {
+      "case": "CMM",
+      "physical_pages": [
+        11,
+        22
+      ],
+      "trusted_page_ids": [
+        "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000011",
+        "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000022"
+      ],
+      "files": {
+        "REQUEST": "docs/H1_CMM_REQUEST.json",
+        "CANDIDATE": "docs/H1_CMM_CANDIDATE.json",
+        "ASSESSMENT": "docs/H1_CMM_ASSESSMENT.json",
+        "REPAIRED": "docs/H1_CMM_REPAIRED.json",
+        "REPAIR_REVIEW": "docs/H1_CMM_REPAIR_REVIEW.json"
+      },
+      "file_sha256": {
+        "REQUEST": "466429509ab13d477d66913840ecb3477181d6128b490d148837e3c7af846e6c",
+        "CANDIDATE": "bd440f2bc8923908e8e377904f7260491e45a1cccdefabcf7f68bfdbd0e4d526",
+        "ASSESSMENT": "f93cfabde09a8a60991260131c3bd399439936b0d953502d54ccdede990d47d3",
+        "REPAIRED": "60b65848840984228eb34eb9f0061c5f6ad7dcf8fb2ef6939dbfe3e6f106bf64",
+        "REPAIR_REVIEW": "c51527450409a5406797122a55982cae2a17e6e40ee418aa545a9f86e69b77b1"
+      },
+      "raw_verdict": "PARTIAL; not accepted automatic teaching parity",
+      "offline_derivative_verdict": "Reviewed with primary corrections, bounded artifact only",
+      "reported_tokens": {
+        "input": 5332,
+        "output": 5201,
+        "total": 10533
+      },
+      "paid_shadow_usd": ".02350275",
+      "raw_notes": 1,
+      "authored_practice": 2,
+      "original_problems": 0,
+      "known_raw_defects": [
+        "Invented vertical dashed boundaries and Low/High tick labels",
+        "Passive dominance overstated and shifted approximate coordinate pairs",
+        "Unprinted anatomical/protocol/force interpretations presented as source",
+        "Conditional MVC/fatigue/practice claims and empty unfinished states"
+      ],
+      "repair_is_new_cloud_output": false
+    },
+    {
+      "case": "QUIZ",
+      "physical_pages": [
+        1,
+        2
+      ],
+      "trusted_page_ids": [
+        "sha256:bd5d73310af1c87f1a072ab3bdc577d79d11a3d515e580f2df1e25062dfbc1f8:p000001",
+        "sha256:bd5d73310af1c87f1a072ab3bdc577d79d11a3d515e580f2df1e25062dfbc1f8:p000002"
+      ],
+      "files": {
+        "REQUEST": "docs/H1_QUIZ_REQUEST.json",
+        "CANDIDATE": "docs/H1_QUIZ_CANDIDATE.json",
+        "ASSESSMENT": "docs/H1_QUIZ_ASSESSMENT.json",
+        "REPAIRED": "docs/H1_QUIZ_REPAIRED.json",
+        "REPAIR_REVIEW": "docs/H1_QUIZ_REPAIR_REVIEW.json"
+      },
+      "file_sha256": {
+        "REQUEST": "4d37954080d64e231748416ba1a6b5044baae16e04b7d68000cb9daf144165c0",
+        "CANDIDATE": "38c323c959751cc5464c3a63aed4892ab8e001d65d8dd2a6b8d9ea5eeb043ef4",
+        "ASSESSMENT": "c565d5c66ffed20a0dd29c476416dd25991c45d12b9de5039c864eb8891732b2",
+        "REPAIRED": "5b035a1367c37f3e66b378f8aa88e54baee09587ed61df45da299649037d5d27",
+        "REPAIR_REVIEW": "7ad0765b3ea1cefb576e6bced3e22b1a210bfde2815cd5cf2a8fbec5848a201e"
+      },
+      "raw_verdict": "PARTIAL; not accepted automatic teaching parity",
+      "offline_derivative_verdict": "Reviewed with primary corrections, bounded artifact only",
+      "reported_tokens": {
+        "input": 5939,
+        "output": 5824,
+        "total": 11763
+      },
+      "paid_shadow_usd": ".02629425",
+      "raw_notes": 1,
+      "authored_practice": 2,
+      "original_problems": 4,
+      "known_raw_defects": [
+        "Inferred ACK serialization presented as originalgiven",
+        "Observed labels on added socket/layer/timing background",
+        "Unqualified switching fairness/jitter/capacity claims",
+        "Missing figure page IDs, coverage destinations and hidden limitations"
+      ],
+      "repair_is_new_cloud_output": false
+    }
+  ],
+  "cross_case_findings": [
+    "All three raw outputs structurally useful but retain educational/source defects requiring primary corrections",
+    "Separate offline corrections establish reviewed research artifacts, not evidence that raw automated authoring reliably meets the teaching contract",
+    "Printed source identities, equations, original questions/givens/solutions and source-versus-added-context boundaries require deterministic plus source-first checks",
+    "Reuse raw/derivative/cache evidence; no EML/CMM/Quiz regeneration allocated by this decision"
+  ],
+  "baseline_limits": [
+    "Historical GLM cloud T2 versus Gemini3.8Flash changes model/provider, prompt and image access",
+    "Cached baseline has no matching Quiz teaching notes/authored practice and compressed original problems; not a gold reference",
+    "Different rubrics/check counts are not pooled into a semantic accuracy percentage",
+    "Historical reported4674T2 tokens and T1 usage are outside current guarded pilot envelope; V1 total cloud usage and accepted-unit cost parity remain unknown"
+  ],
+  "usage": {
+    "known_successful_tokens": 32382,
+    "known_successful_paid_shadow_usd": ".0742845",
+    "unknown_original_CMM_and_Quiz_tokens": 40960,
+    "unknown_paid_shadow_usd": ".079872",
+    "guarded_pilot_liability_tokens": 73342,
+    "guarded_pilot_paid_shadow_usd": "0.154156499999999994",
+    "pilot_ceiling_tokens": 98304,
+    "pilot_ceiling_usd": ".20",
+    "five_ledgers": [
+      {
+        "path": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-run-001/state.json",
+        "sha256": "20bf7e4248f937e6843a4f3b29ce1f0cd16d8538050ce5a8532bc4051625c8c5",
+        "totals": {
+          "tokens": 10086,
+          "spend": 0.0244875
+        }
+      },
+      {
+        "path": "/home/iaikansh/.local/state/secondbrain-development/h1-cmm-run-001/state.json",
+        "sha256": "d6687480190ea7c918b31fe3c7d59f211d6d0943fc381a67785551313259a37a",
+        "totals": {
+          "tokens": 20480,
+          "spend": 0.039936
+        }
+      },
+      {
+        "path": "/home/iaikansh/.local/state/secondbrain-development/h1-cmm-recovery-run-001/state.json",
+        "sha256": "0d6a54004169b84c681cbadcb90f0a9a30af368b6ac303f6d98198f9fe8e3b6e",
+        "totals": {
+          "tokens": 10533,
+          "spend": 0.023502749999999996
+        }
+      },
+      {
+        "path": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-run-001/state.json",
+        "sha256": "4b56d6e006f7861da0ff53bfa7d2d21349f20ba89ae4837f6156ffb9ab259899",
+        "totals": {
+          "tokens": 20480,
+          "spend": 0.039936
+        }
+      },
+      {
+        "path": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-recovery-run-001/state.json",
+        "sha256": "ae0da7b532bf800a8ec5b8b3166dc693f66770a96ba8c2ba204c3d087405d466",
+        "totals": {
+          "tokens": 11763,
+          "spend": 0.026294249999999998
+        }
+      }
+    ],
+    "cost_note": "Published paid-rate shadow valuation, not verified billing/free-tier status. Pi/Codex developer subscriptions separate."
+  },
+  "binding_gate": "H1 teaching-parity gate remains NOT ACCEPTED. H2 may test assessor sensitivity on known-imperfect inputs without implying H1 acceptance. Phase0\u20136 and policy freeze stay gated.",
+  "acceptance_required": [
+    "Source-to-author interface must consistently distinguish observed source, assumptions, prerequisites and derivations",
+    "Independent source-first assessment must find residual source/teaching defects and assess every physical page before study-ready",
+    "Preserve complete math/practice/figures/provenance with honest unfinished states, not reduce depth for savings",
+    "Revalidate corrected interface on bounded source evidence before accepting automatic parity"
+  ],
+  "H2_first_scope": {
+    "source": "CMM_L5 physical11/22",
+    "candidate": "docs/H1_CMM_CANDIDATE.json raw, not repaired",
+    "known_error_oracle": "Kept privately in runtime; excluded from assessor input",
+    "unassessed_pilot_pages": [
+      "EML21",
+      "EML22",
+      "Quiz1physical1",
+      "Quiz1physical2"
+    ],
+    "independence": "Fresh request/source evidence, same Gemini model family as author; not an independent-model correctness guarantee. Primary source/oracle review required.",
+    "replacement_policy": "No local checks may replace mandatory full-page source-first assessment on this evidence",
+    "initial_attempts": 1,
+    "proposed_input_bound": 20480,
+    "proposed_combined_output": 4096,
+    "proposed_total": 24576,
+    "proposed_paid_shadow_usd": ".03072",
+    "full_liability_projection_tokens": 97918,
+    "full_liability_projection_usd": ".1848765",
+    "fit_verified": false,
+    "status": "Offline preparation; exact native count/client/aggregate preflight pending; no endpoints this milestone"
+  },
+  "next_safe_operation": "Validate exact H2 inputs with one existing-client native count and mocked guard/client pre_send/aggregate checks; no generation until fit and immutable max-one reservation reviewed"
+}

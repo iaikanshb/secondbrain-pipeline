@@ -666,7 +666,7 @@ class RequestGuard:
                        model: str, images_b64: list[str] | None = None,
                        max_tokens: int = 4096,
                        reasoning_effort: str | None = None,
-                       timeout: int = 120) -> dict:
+                       timeout: int | tuple[int, int] = 120) -> dict:
         """Opt-in guarded Gemini request with key rotation.
 
         Keys come from the caller (never stored); the ledger records only

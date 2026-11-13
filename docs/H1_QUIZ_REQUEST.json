@@ -1,0 +1,164 @@
+{
+  "schema": "h1-quiz-request/1",
+  "status": "READY_FOR_ONE_SEPARATE_GUARDED_QUIZ_H1_REQUEST",
+  "source_pdf": {
+    "path": "benchmark/sources/Quiz 1 2024.pdf",
+    "sha256": "bd5d73310af1c87f1a072ab3bdc577d79d11a3d515e580f2df1e25062dfbc1f8",
+    "page_count": 2
+  },
+  "pages": [
+    {
+      "page_id": "sha256:bd5d73310af1c87f1a072ab3bdc577d79d11a3d515e580f2df1e25062dfbc1f8:p000001",
+      "physical_page": 1,
+      "physical_id": "p000001",
+      "render_path": "benchmark/renders/Quiz 1 2024_p1.png",
+      "render_sha256": "14f4aceed0ec6209f26db71ed7651f8e4294609fb15978b40c3cb60a05a0faf9",
+      "render_bytes": 302879,
+      "render_width_px": 1700,
+      "render_height_px": 2200,
+      "image_order": 1,
+      "raw_inventory_text_sha256": "275fe8063cbfe03f6a851f1cbdf3d90cd97838a7fa35683e867ef0d2f611021f",
+      "inventory_source": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__single_Quiz_1_2024_p1.json",
+      "inventory_cached_sha256": "b15c14f3060fa5821d101ba813ce7816ae0e2a264083c54a548de203dfcbf5ac"
+    },
+    {
+      "page_id": "sha256:bd5d73310af1c87f1a072ab3bdc577d79d11a3d515e580f2df1e25062dfbc1f8:p000002",
+      "physical_page": 2,
+      "physical_id": "p000002",
+      "render_path": "benchmark/renders/Quiz 1 2024_p2.png",
+      "render_sha256": "6397cf680c2e7ec86d0265971f03f9d02d8c483044e59317e59b6318a9369752",
+      "render_bytes": 244789,
+      "render_width_px": 1700,
+      "render_height_px": 2200,
+      "image_order": 2,
+      "raw_inventory_text_sha256": "2bd65c322e75881c3cbdd5274faa2c3c3345cf8a02ddf80f92311d32c1cd18f4",
+      "inventory_source": "benchmark/local_vlm_compare/runs/20261020_004552_gemma_single__gemma__single_Quiz_1_2024_p2.json",
+      "inventory_cached_sha256": "06ab5b877491bdc178449448cefeec4005817da8c25392c7b412feceeaefa489"
+    }
+  ],
+  "stripped_model_labels": [
+    "page",
+    "source_pdf",
+    "source_page"
+  ],
+  "prompt": {
+    "path": "docs/H1_QUIZ_PROMPT.txt",
+    "sha256": "fe078f5728bc53e1e6bf40bc2b142506a9ac2a00befac67b27cf56b86e2922dc",
+    "bytes": 12125,
+    "encoding": "UTF-8"
+  },
+  "unknowns": {
+    "account_tier": "User describes free keys; exact project billing tier unverified, conservative paid shadow retained.",
+    "quality": "No Quiz notes generated; original-question preservation and teaching quality require later direct source review.",
+    "V1_cost_parity": "V1 measured totals unknown."
+  },
+  "request": {
+    "task": "h1-quiz1-2-authoring-001",
+    "model": "gemini-3.8-flash",
+    "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    "max_tokens": 8192,
+    "reasoning_effort": "low",
+    "temperature": 0.1,
+    "guard_identity": "13ac1d1d9974ac23fcc92a7ee29870c0d9da4e22175a1d62a3a8894dfdcedc89",
+    "logical_payload_sha256": "abcea71020d1d33ee8564a5b746cb80d7a782a7ed86a9fc13b1debc515541e39",
+    "logical_payload_utf8_bytes": 743302
+  },
+  "trusted_guard_source_manifest": {
+    "document_sha256": "bd5d73310af1c87f1a072ab3bdc577d79d11a3d515e580f2df1e25062dfbc1f8",
+    "pages": [
+      {
+        "page_id": "sha256:bd5d73310af1c87f1a072ab3bdc577d79d11a3d515e580f2df1e25062dfbc1f8:p000001",
+        "physical_page": 1,
+        "render_sha256": "14f4aceed0ec6209f26db71ed7651f8e4294609fb15978b40c3cb60a05a0faf9",
+        "inventory_cached_sha256": "b15c14f3060fa5821d101ba813ce7816ae0e2a264083c54a548de203dfcbf5ac"
+      },
+      {
+        "page_id": "sha256:bd5d73310af1c87f1a072ab3bdc577d79d11a3d515e580f2df1e25062dfbc1f8:p000002",
+        "physical_page": 2,
+        "render_sha256": "6397cf680c2e7ec86d0265971f03f9d02d8c483044e59317e59b6318a9369752",
+        "inventory_cached_sha256": "06ab5b877491bdc178449448cefeec4005817da8c25392c7b412feceeaefa489"
+      }
+    ]
+  },
+  "reservation": {
+    "run_state_dir": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-run-001",
+    "input_token_bound": 12288,
+    "max_output_including_thinking": 8192,
+    "total_token_ceiling": 20480,
+    "max_cost_bearing_attempts": 1,
+    "spend_ceiling_usd": 0.05,
+    "conservative_paid_rates_per_1k": {
+      "input_per_1k": 0.00075,
+      "output_per_1k": 0.00375
+    },
+    "native_count_tokens": 5939,
+    "native_count_receipt": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-token-count-64c6.json",
+    "max_nominal_paid_cost_usd": 0.039936,
+    "input_basis": "Round up max(12288,native_count*1.25+2048) to1024. Two prior matched exact native/compatibility counts (EML4445,CMM5332); margin still conservative, not a tokenizer guarantee. Overage closes guard.",
+    "status": "Validated offline and exact native count; ZERO notes-generation attempts"
+  },
+  "provider_evidence": {
+    "rates_valid_through": "2026-12-31",
+    "model_metadata_receipt": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-model-metadata-0fad.json",
+    "prior_observations": "Same model/endpoint successfully handled EML/CMM fullimage requests with8192combinedoutput/low; no same-model or V1parity claim."
+  },
+  "primary_corrections": [
+    "Removed invented distance/propagation-speed givens and reliability row",
+    "Separated raw-inventory errors from faithful source-original reconstruction",
+    "Pinned complete client source IDs and existing manifest convention",
+    "Required structured teaching evidence, four original problems and preserved printed solution/mark allocations",
+    "Flagged suppliedBDP/throughput dimension and notation issues without overwriting source"
+  ],
+  "aggregate_budget": {
+    "validated_prior_runs": [
+      {
+        "state_path": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-run-001/state.json",
+        "sha256": "20bf7e4248f937e6843a4f3b29ce1f0cd16d8538050ce5a8532bc4051625c8c5",
+        "totals": {
+          "tokens": 10086,
+          "spend": 0.0244875
+        }
+      },
+      {
+        "state_path": "/home/iaikansh/.local/state/secondbrain-development/h1-cmm-run-001/state.json",
+        "sha256": "d6687480190ea7c918b31fe3c7d59f211d6d0943fc381a67785551313259a37a",
+        "totals": {
+          "tokens": 20480,
+          "spend": 0.039936
+        }
+      },
+      {
+        "state_path": "/home/iaikansh/.local/state/secondbrain-development/h1-cmm-recovery-run-001/state.json",
+        "sha256": "0d6a54004169b84c681cbadcb90f0a9a30af368b6ac303f6d98198f9fe8e3b6e",
+        "totals": {
+          "tokens": 10533,
+          "spend": 0.023502749999999996
+        }
+      }
+    ],
+    "prior_tokens": 41099,
+    "prior_paid_shadow_usd": "0.087926249999999996",
+    "new_reservation_tokens": 20480,
+    "new_reserved_paid_shadow_usd": "0.039936",
+    "after_reservation_tokens": 61579,
+    "after_reservation_paid_shadow_usd": "0.127862249999999996",
+    "token_ceiling": 65536,
+    "paid_shadow_ceiling_usd": ".15",
+    "required_before_send": "Revalidate all known H1 ledgers and aggregate including proposed reservation before reserving, then actual durable reservation at pre_send; include original unknown503 liability. Cache/receipts first, no blind resend."
+  },
+  "verification": {
+    "status": "READY_FOR_ONE_SEPARATE_GUARDED_QUIZ_H1_REQUEST",
+    "native_count_calls": 1,
+    "notes_generation_calls": 0,
+    "mocked_HTTP_sends": 1,
+    "mocked_cached_replay_extra_sends": 0,
+    "exact_existing_client_guard_payload_verified": true,
+    "logical_payload_sha256": "abcea71020d1d33ee8564a5b746cb80d7a782a7ed86a9fc13b1debc515541e39",
+    "live_ledger_attempts": 0,
+    "live_ledger_totals": {
+      "tokens": 0,
+      "spend": 0.0
+    },
+    "V1_parity": "Unknown; provider/prompt/image-access changed from historicalGLMbaseline"
+  }
+}

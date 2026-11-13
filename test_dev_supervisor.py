@@ -107,9 +107,9 @@ class QuotaTests(unittest.TestCase):
         self.assertTrue(q["ok"])
         self.assertFalse(q["wait_for"])
         self.assertTrue(q["can_start_new"])
-        # headroom measured to hard cutoff, not 1.0: codex worst .52 -> .40
+        # Headroom ignores the informational weekly window.
         self.assertAlmostEqual(q["providers"]["codex"]["headroom_to_cutoff"],
-                               0.92 - 0.52)
+                               0.92 - 0.36)
         self.assertAlmostEqual(q["providers"]["zai"]["headroom_to_cutoff"],
                                0.95 - 0.70)
 
@@ -134,8 +134,8 @@ class QuotaTests(unittest.TestCase):
 
     def test_both_cutoff(self):
         _, usage_dir, _ = make_env()
-        c = fresh(CODEX_FIXTURE); c["limits"][1]["percent"] = 0.99
-        z = fresh(ZAI_FIXTURE); z["limits"][1]["percent"] = 0.98
+        c = fresh(CODEX_FIXTURE); c["limits"][0]["percent"] = 0.99
+        z = fresh(ZAI_FIXTURE); z["limits"][0]["percent"] = 0.98
         write_usage(usage_dir, "codex", c)
         write_usage(usage_dir, "zai", z)
         q = ds.quota_state(usage_dir, now=NOW)
@@ -171,16 +171,21 @@ class QuotaTests(unittest.TestCase):
         self.assertTrue(q2["ok"])
         self.assertTrue(q2["can_resume"])
 
-    def test_weekly_exhausted_after_short_reset(self):
+    def test_weekly_is_informational_after_short_reset(self):
         _, usage_dir, _ = make_env()
-        c = fresh(CODEX_FIXTURE)
-        c["limits"][0]["percent"] = 0.02   # short window rolled over fine
-        c["limits"][1]["percent"] = 0.93   # weekly still exhausted
-        write_usage(usage_dir, "codex", c)
-        write_usage(usage_dir, "zai", fresh(ZAI_FIXTURE))
-        q = ds.quota_state(usage_dir, now=NOW)
-        self.assertEqual(q["wait_for"], {"codex"})
-        self.assertFalse(q["can_start_new"])
+        for weekly in (1.0, float("nan"), None):
+            with self.subTest(weekly=weekly):
+                c = fresh(CODEX_FIXTURE)
+                c["limits"][0]["percent"] = .02
+                c["limits"][1].update(percent=weekly, resetsAt="old or missing")
+                write_usage(usage_dir, "codex", c)
+                write_usage(usage_dir, "zai", fresh(ZAI_FIXTURE))
+                q = ds.quota_state(usage_dir, now=NOW)
+                self.assertFalse(q["wait_for"])
+                self.assertTrue(q["can_start_new"])
+                self.assertTrue(q["can_resume"])
+                self.assertEqual(q["providers"]["codex"]["worst_consumed"], .02)
+                self.assertTrue(q["providers"]["codex"]["windows"][1]["informational_only"])
 
     def test_extra_window_still_constrains(self):
         """Unknown-label extra windows constrain but never reject."""
@@ -248,10 +253,15 @@ class QuotaTests(unittest.TestCase):
         c["schemaVersion"] = 2
         self._bad_and_expect(c, "schemaVersion != 1 rejected")
 
-    def test_disappeared_window(self):
+    def test_optional_weekly_and_required_short_window(self):
+        _, usage_dir, _ = make_env()
         c = fresh(CODEX_FIXTURE)
-        c["limits"] = [c["limits"][0]]  # weekly vanished
-        self._bad_and_expect(c, "weekly window disappeared")
+        c["limits"] = c["limits"][:1]
+        write_usage(usage_dir, "codex", c)
+        write_usage(usage_dir, "zai", fresh(ZAI_FIXTURE))
+        self.assertTrue(ds.quota_state(usage_dir, now=NOW)["can_start_new"])
+        c["limits"] = fresh(CODEX_FIXTURE)["limits"][1:]
+        self._bad_and_expect(c, "short window missing")
 
     def test_stale_reset_not_recovery(self):
         """Past resetsAt with still-low percent: NOT accepted as recovery."""
@@ -265,6 +275,28 @@ class QuotaTests(unittest.TestCase):
         c = fresh(CODEX_FIXTURE)
         c["updatedAt"] = iso_t(NOW + datetime.timedelta(minutes=5))
         self._bad_and_expect(c, "future record rejected")
+
+
+class FreshPiTests(unittest.TestCase):
+    def test_fresh_pi_uses_actual_native_provider_model_and_cwd(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as td:
+            argv = ["pi", "--provider", "zai", "--model", "glm-5.3-flash"]
+            proc = {"name":"pi", "cwd":td, "argv":argv}
+            class Native:
+                def _herdr(self, *args):
+                    assert args == ("pane", "process-info", "--pane", "w1:p2")
+                    return SimpleNamespace(returncode=0, stdout=json.dumps({"result":
+                        {"process_info":{"foreground_processes":[proc]}}}))
+            path = os.path.join(td, "not-yet-created.jsonl")
+            ds.validate_pi_model(path, "w1:p2", td, Native())
+            self.assertFalse(os.path.exists(path))
+            argv[-1] = "another-model"
+            with self.assertRaises(RuntimeError): ds.validate_pi_model(path, "w1:p2", td, Native())
+            argv[-1] = "glm-5.3-flash"; proc["cwd"] = "/wrong"
+            with self.assertRaises(RuntimeError): ds.validate_pi_model(path, "w1:p2", td, Native())
+            proc["cwd"] = td; argv += ["--provider", "other"]
+            with self.assertRaises(RuntimeError): ds.validate_pi_model(path, "w1:p2", td, Native())
 
 
 class AdapterArgvTests(unittest.TestCase):
@@ -619,14 +651,27 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(sup.tick()["state"], "CHECKPOINTING")
         self.assertEqual(len(tr.sent), 1)
 
-    def test_weekly_still_blocks_dispatch_after_short_reset(self):
+    def test_weekly_does_not_block_dispatch_after_short_reset(self):
         sup, tr = self.sup(); init_op(sup)
+        st = sup.load()
+        st["known_window_labels"] = {"codex": ["5h window", "Weekly (7-day)"]}
+        sup.save(st)
         c = fresh(CODEX_FIXTURE)
         c["limits"][0]["percent"] = .01
-        c["limits"][1]["percent"] = .94
+        c["limits"][1]["percent"] = 1.0
         write_usage(self.usage_dir, "codex", c)
-        self.assertEqual(sup.tick()["state"], "WAITING_FOR_CODEX")
-        self.assertEqual(tr.sent, [])
+        self.assertEqual(sup.tick()["state"], "CHECKPOINTING")
+        self.assertEqual(len(tr.sent), 1)
+
+    def test_disappearing_weekly_does_not_trip_saved_window_guard(self):
+        sup, tr = self.sup(); init_op(sup)
+        st = sup.load()
+        st["known_window_labels"] = {"codex": ["5h window", "Weekly (7-day)"]}
+        sup.save(st)
+        c = fresh(CODEX_FIXTURE); c["limits"] = c["limits"][:1]
+        write_usage(self.usage_dir, "codex", c)
+        self.assertEqual(sup.tick()["state"], "CHECKPOINTING")
+        self.assertEqual(len(tr.sent), 1)
 
     def test_healthy_provider_does_not_need_reset(self):
         sup, tr = self.sup(); init_op(sup)
@@ -828,6 +873,60 @@ class NativeRecoveryTests(unittest.TestCase):
         saved = self.sup.load(); assert saved is not None
         self.assertEqual([w["status"] for w in saved["operation"]["workers"]],
                          ["active", "paused"])
+
+    def test_codex_wait_keeps_reserved_zai_worker_running_then_manual_pause_stops_it(self):
+        self.sup.tick(now=self.now)
+        path = os.path.join(self.tmp, "worker-running.jsonl")
+        job = {"id":"running", "pane":"w9:p2", "session_path":path, "status":"active"}
+        pi = {"agent":"pi", "pane_id":"w9:p2", "cwd":self.cwd,
+              "agent_status":"working", "agent_session":{"kind":"path", "value":path}}
+        self.agents.append(pi)
+        st = self.sup.load(); st["operation"]["workers"] = [job]; self.sup.save(st)
+        later = self.now + datetime.timedelta(seconds=60)
+        self.write_quota(later, codex=.93, zai=.2)
+        saved = self.sup.tick(now=later)
+        self.assertEqual(saved["state"], "WAITING_FOR_CODEX")
+        self.assertEqual(pi["agent_status"], "working")
+        self.assertEqual(saved["operation"]["workers"][0]["status"], "active")
+        ds.atomic_flag(self.sup.pause_flag)
+        self.sup.tick(now=later)
+        self.assertEqual(pi["agent_status"], "idle")
+
+    def test_active_orchestrator_can_delegate_when_codex_start_ceiling_is_reached(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        self.sup.tick(now=self.now)
+        self.write_quota(self.now, codex=.9, zai=.2)
+        path = os.path.join(self.tmp, "offload.jsonl")
+        with open(path, "w") as f:
+            f.write(json.dumps({"type":"model_change", "provider":"zai", "modelId":"glm-5.3-flash"}) + "\n")
+        prompt = os.path.join(self.tmp, "offload.md")
+        with open(prompt, "w") as f: f.write("bounded offline task")
+        self.agents.append({"agent":"pi", "pane_id":"w9:p2", "cwd":self.cwd,
+            "agent_status":"idle", "agent_session":{"kind":"path", "value":path}})
+        op = self.sup.load()["operation"]
+        args = SimpleNamespace(cmd="delegate", op_id=op["id"], session_path=path,
+                               prompt_path=prompt, pane="w9:p2", goal="offload")
+        before = len(self.messages)
+        with patch.object(ds, "HerdrTransport", return_value=self.transport):
+            self.assertEqual(ds.worker_command(args, self.state, self.usage, self.config), 0)
+        self.assertEqual(len(self.messages), before + 1)
+        self.assertEqual(self.agents[-1]["agent_status"], "working")
+        self.assertEqual(self.sup.load()["operation"]["workers"][0]["reserved"], .05)
+
+    def test_zai_cutoff_stops_reserved_worker(self):
+        self.sup.tick(now=self.now)
+        path = os.path.join(self.tmp, "worker-running.jsonl")
+        pi = {"agent":"pi", "pane_id":"w9:p2", "cwd":self.cwd,
+              "agent_status":"working", "agent_session":{"kind":"path", "value":path}}
+        self.agents.append(pi)
+        st = self.sup.load()
+        st["operation"]["workers"] = [{"id":"running", "pane":"w9:p2", "session_path":path, "status":"active"}]
+        self.sup.save(st)
+        later = self.now + datetime.timedelta(seconds=60)
+        self.write_quota(later, zai=.96)
+        self.assertEqual(self.sup.tick(now=later)["state"], "WAITING_FOR_ZAI")
+        self.assertEqual(pi["agent_status"], "idle")
 
     def test_manual_pause_stops_worker_inherited_by_pending_operation(self):
         st = self.sup.load(); assert st is not None

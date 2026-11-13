@@ -1,0 +1,134 @@
+{
+  "operation": "op-0c4615e025f3",
+  "verdict": "PARTIAL",
+  "method": "Primary full candidate compared against both original physical page renders viewed in this operation; offline arithmetic checks; no assessment inference",
+  "source_manifest": "docs/H1_QUIZ_REQUEST.json",
+  "candidate_sha256": "38c323c959751cc5464c3a63aed4892ab8e001d65d8dd2a6b8d9ea5eeb043ef4",
+  "raw_result": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-recovery-result-71df.json",
+  "transport": {
+    "HTTP": 200,
+    "finish_reason": "stop",
+    "input_tokens": 5939,
+    "output_tokens": 5824,
+    "total_tokens": 11763,
+    "paid_shadow_usd": 0.02629425,
+    "timeout_connect_read_inactivity_seconds": [
+      15,
+      300
+    ],
+    "prepared_receipt_operation": "op-71df1bfaa17a",
+    "actual_dispatch_operation": "op-0c4615e025f3"
+  },
+  "aggregate": {
+    "tokens": 73342,
+    "paid_shadow_usd": 0.1541565,
+    "prior_unknown_tokens": 40960,
+    "token_ceiling": 98304,
+    "spend_ceiling": 0.2
+  },
+  "counts": {
+    "PASS": 9,
+    "PARTIAL": 5,
+    "FAIL": 4,
+    "NOT CHECKED": 0
+  },
+  "checks": [
+    {
+      "scope": "Q1",
+      "status": "PASS",
+      "source_comparison": "5/7 layers, feature claim, no-marks-without-justification, [1], supplied False/modularity answer preserved"
+    },
+    {
+      "scope": "Q2",
+      "status": "PASS",
+      "source_comparison": "All four socket call sequences, option C and [1] preserved"
+    },
+    {
+      "scope": "Q4",
+      "status": "PASS",
+      "source_comparison": "All four scenario/Requirement/Solution rows and [2] preserved"
+    },
+    {
+      "scope": "Q3a",
+      "status": "PASS",
+      "source_comparison": "Correct100Mbps R-D and1Kb=1000bits, noACK exclusions preserved"
+    },
+    {
+      "scope": "Q3b",
+      "status": "PASS",
+      "source_comparison": "1Mb, equal10Mbps/10msec, [2+3] and stop-and-wait preserved"
+    },
+    {
+      "scope": "Q3 supplied solution",
+      "status": "PASS",
+      "source_comparison": "Repeated d_proc_S and inline marks, 240ms,2.4Mbits and dimensionally problematic source wording preserved"
+    },
+    {
+      "scope": "derived evaluation",
+      "status": "PASS",
+      "source_comparison": "Source BDP wording distinguished from derived L/T=4.17Mbps under negligible ACK assumption"
+    },
+    {
+      "scope": "generated practice1",
+      "status": "PASS",
+      "source_comparison": "Authored givens explicit; T=.19s,2e6/.19=10.5263Mbps,20e6*.19=3.8Mbits correct"
+    },
+    {
+      "scope": "problem ownership",
+      "status": "PASS",
+      "source_comparison": "Four original questions in printed Q1,Q2,Q4,Q3 order; two separately authored practice items; trusted physical pageIDs"
+    },
+    {
+      "scope": "Q3 givens",
+      "status": "FAIL",
+      "source_comparison": "Negligible/zero-length ACK serialization inferred from solution is added to original givens; move to derived assumptions"
+    },
+    {
+      "scope": "note explanation",
+      "status": "PARTIAL",
+      "source_comparison": "Observed labels include unprinted layer lists, API semantics and timing knowledge; separate source/prerequisite/derived claims"
+    },
+    {
+      "scope": "relationships",
+      "status": "PARTIAL",
+      "source_comparison": "Unqualified MUST bind-before-listen claim exceeds source conventional quiz sequence; scope or independently verify API/platform semantics"
+    },
+    {
+      "scope": "switching teaching",
+      "status": "PARTIAL",
+      "source_comparison": "Optimal/superior generalizations require scenario conditions"
+    },
+    {
+      "scope": "Q4 derived evaluation",
+      "status": "FAIL",
+      "source_comparison": "Packet switching does not itself establish fairness; queue/setup-delay claims require assumptions not supplied"
+    },
+    {
+      "scope": "figure observations",
+      "status": "PARTIAL",
+      "source_comparison": "Missing trusted page_id and evidence classification; source has plain S--R--D line segments, direction from prose not printed arrowheads"
+    },
+    {
+      "scope": "practice2 answer",
+      "status": "FAIL",
+      "source_comparison": "Zero jitter guarantee and50000 periodic nodes implying simultaneous circuit capacity exhaustion unsupported; use conditional tradeoffs"
+    },
+    {
+      "scope": "coverage",
+      "status": "PARTIAL",
+      "source_comparison": "Covered strings lack resolvable destination pointers; header/footer only claimed in coverage, need explicit metadata/footer destinations"
+    },
+    {
+      "scope": "unfinished",
+      "status": "FAIL",
+      "source_comparison": "Empty arrays obscure these unresolved source/teaching/attribution defects"
+    }
+  ],
+  "replay": {
+    "actual_existing_guard": true,
+    "HTTP_calls": 0,
+    "proof": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-recovery-replay-0c46.json"
+  },
+  "baseline": "Original coverage stronger than compressed cached GLM T2 projection; different model/provider/images/prompt, not controlled same-model parity; no full H1/H2 acceptance",
+  "next_safe_operation": "Offline derive separate H1_QUIZ_REPAIRED.json via existing Pi; correct source attribution, inferred ACK givens, conditional switching/practice claims and resolvable coverage; preserve raw/cache; primary both-page review, then H1 decision/H2 preflight. No notes endpoints."
+}

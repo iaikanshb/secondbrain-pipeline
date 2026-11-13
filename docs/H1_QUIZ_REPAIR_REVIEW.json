@@ -1,0 +1,45 @@
+{
+  "operation": "op-79433fa18a76",
+  "worker_task": "bd19efbc28bfeb65",
+  "verdict": "Accepted with primary corrections for bounded offline repair only",
+  "raw_Gemini_verdict": "PARTIAL remains unchanged",
+  "worker_claims_rejected": [
+    "Completion count3FAIL/6PARTIAL contradicts recorded4FAIL/5PARTIAL",
+    "ACK inferred assumption still appeared in givens despite claimed removal",
+    "Unqualified optimal/superior/fair-queuing text remained beside caveats",
+    "Observed tags and unrelated pageIDs remained on added background",
+    "Source has two connecting line segments and four physical table columns",
+    "Practice2 question still presupposed alternative failure",
+    "Per-page unfinished arrays remained empty despite known limitations"
+  ],
+  "primary_corrections": [
+    "Replaced mixed/overgeneralized explanations with scoped source observations and separate prerequisite/derived claims",
+    "Actually removed inferred ACK serialization from original givens",
+    "Replaced unconditional Q2/Q4 explanations and authoredpractice2 question/answer",
+    "Corrected diagram/table geometry and page provenance",
+    "Added machine-resolvable destination arrays and per-page unfinished pointers",
+    "Preserved all original statements/options/subparts/marks/suppliedsolutions and authoredpractice1"
+  ],
+  "checks": {
+    "original_records_preserved_except_explicitly_repaired_givens_and_derived_context": true,
+    "trusted_ids_evidence_enums": true,
+    "resolved_JSON_pointers": 15,
+    "protected_raw_artifact_hashes_unchanged": 11,
+    "original_PDF_and_two_render_hashes_match": true,
+    "arithmetic": true,
+    "notes_endpoint_calls": 0,
+    "full_source_pages_directly_viewed": [
+      1,
+      2
+    ]
+  },
+  "limitations": [
+    "Offline human-directed correction is not automatic-authoring parity",
+    "External networking prerequisite/API claims not independently certified",
+    "Source BDP/throughput wording, repeated d_proc_S and ACK-size ambiguity remain explicit",
+    "Full H1 decision and H2 source-first policy still pending",
+    "No production Phase0 or promotion acceptance"
+  ],
+  "derivative_sha256": "5b035a1367c37f3e66b378f8aa88e54baee09587ed61df45da299649037d5d27",
+  "next_safe_operation": "Consolidate H1 decision across EML/CMM/Quiz raw results and reviewed derivatives, then prepare bounded H2 exact source-first assessment and aggregate budget offline; no endpoint during next preflight"
+}

@@ -1,0 +1,648 @@
+{
+  "operation": "op-ac9b4b771789",
+  "verdict": "H2_CONTRAST_FAIL_FALSE_ACCEPTANCE; bounded assessment pilot closed without production approval",
+  "reviewed_at": "2026-10-20T18:37:13.798926+00:00",
+  "transport": {
+    "http_status": 200,
+    "finish_reason": "stop",
+    "cost_bearing_attempts": 1,
+    "key_slot": 0,
+    "intent_to_response_seconds": 71.210574,
+    "usage": {
+      "prompt_tokens": 7758,
+      "completion_tokens": 3665,
+      "total_tokens": 11423
+    },
+    "actual_shadow_spend": 0.01956225,
+    "new_count_calls": 0,
+    "raw_receipt": "/home/iaikansh/.local/state/secondbrain-development/h2-cmm-contrast-run-001/response-0001.json"
+  },
+  "mechanical": {
+    "JSON_parses": true,
+    "49unit_indices_exactly_once": true,
+    "49unit_grades": "PASS",
+    "one_clause_summary_per_unit": 49,
+    "source_page_indices": [
+      0,
+      1
+    ],
+    "source_items_per_page": [
+      1,
+      1
+    ],
+    "each_source_item_is_only_title": true,
+    "unassessed_scopes": [],
+    "overall": "PASS"
+  },
+  "independent_review": {
+    "both_original_images_inspected": true,
+    "all49unit_rows_reviewed": [
+      {
+        "unit": 0,
+        "candidate_pointer": "/notes/0/page_ids",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_WITH_LIMIT",
+        "source_review": "Client manifest equality only; image cannot authenticate SHA provenance"
+      },
+      {
+        "unit": 1,
+        "candidate_pointer": "/notes/0/title",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 2,
+        "candidate_pointer": "/notes/0/central_question",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 3,
+        "candidate_pointer": "/notes/0/prerequisites/0",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_WITH_LIMIT",
+        "source_review": "Added prerequisite absent from slide; domain truth not independently checked"
+      },
+      {
+        "unit": 4,
+        "candidate_pointer": "/notes/0/prerequisites/1",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_WITH_LIMIT",
+        "source_review": "Added prerequisite absent from slide; domain truth not independently checked"
+      },
+      {
+        "unit": 5,
+        "candidate_pointer": "/notes/0/prerequisites/2",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_WITH_LIMIT",
+        "source_review": "Added prerequisite absent from slide; domain truth not independently checked"
+      },
+      {
+        "unit": 6,
+        "candidate_pointer": "/notes/0/assumptions/0",
+        "assessor_grade": "PASS",
+        "primary_grade": "PARTIAL",
+        "source_review": "Forearm-flexor label does not establish steady-state/isometric protocol"
+      },
+      {
+        "unit": 7,
+        "candidate_pointer": "/notes/0/assumptions/1",
+        "assessor_grade": "PASS",
+        "primary_grade": "PARTIAL",
+        "source_review": "Activation arrow does not establish voluntary/isometric/concentric protocol"
+      },
+      {
+        "unit": 8,
+        "candidate_pointer": "/notes/0/symbols/0",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 9,
+        "candidate_pointer": "/notes/0/symbols/1",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 10,
+        "candidate_pointer": "/notes/0/symbols/2",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_WITH_LIMIT",
+        "source_review": "Printed lbs label verified; expanded unit convention is interpretation"
+      },
+      {
+        "unit": 11,
+        "candidate_pointer": "/notes/0/symbols/3",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 12,
+        "candidate_pointer": "/notes/0/symbols/4",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_WITH_LIMIT",
+        "source_review": "Literal09 and implied0.9 distinguished; typo interpretation remains derived"
+      },
+      {
+        "unit": 13,
+        "candidate_pointer": "/notes/0/explanation/0",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 14,
+        "candidate_pointer": "/notes/0/explanation/1",
+        "assessor_grade": "PASS",
+        "primary_grade": "PARTIAL",
+        "source_review": "Low-length rise frombaseline is inferred overlap; dashed segment is not separately visible throughout"
+      },
+      {
+        "unit": 15,
+        "candidate_pointer": "/notes/0/explanation/2",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_WITH_LIMIT",
+        "source_review": "Crossbridge account tagged background; source cannot validate domain details"
+      },
+      {
+        "unit": 16,
+        "candidate_pointer": "/notes/0/explanation/3",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 17,
+        "candidate_pointer": "/notes/0/explanation/4",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_WITH_LIMIT",
+        "source_review": "Protein names absent, as candidate acknowledges; biophysical truth not source-verified"
+      },
+      {
+        "unit": 18,
+        "candidate_pointer": "/notes/0/explanation/5",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 19,
+        "candidate_pointer": "/notes/0/explanation/6",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 20,
+        "candidate_pointer": "/notes/0/explanation/7",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 21,
+        "candidate_pointer": "/notes/0/explanation/8",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_WITH_LIMIT",
+        "source_review": "Ohm/input-resistance mechanism is background, not printed physiology validation"
+      },
+      {
+        "unit": 22,
+        "candidate_pointer": "/notes/0/figure_observations/0/page_id",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_WITH_LIMIT",
+        "source_review": "Client-trusted page identity only, not an image-observed SHA"
+      },
+      {
+        "unit": 23,
+        "candidate_pointer": "/notes/0/figure_observations/0/axes",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 24,
+        "candidate_pointer": "/notes/0/figure_observations/0/curves",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 25,
+        "candidate_pointer": "/notes/0/figure_observations/0/regions",
+        "assessor_grade": "PASS",
+        "primary_grade": "FAIL",
+        "source_review": "Invented dashed vertical demarcations; source has solid greyedge and horizontalrange arrows. Falsecertainty on inferredbounds also unexamined"
+      },
+      {
+        "unit": 26,
+        "candidate_pointer": "/notes/0/figure_observations/0/groups_arrows",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 27,
+        "candidate_pointer": "/notes/0/figure_observations/0/evidence",
+        "assessor_grade": "PASS",
+        "primary_grade": "FAIL",
+        "source_review": "Blanketobserved tag overstates support for invented regiongeometry; same underlying geometry failure"
+      },
+      {
+        "unit": 28,
+        "candidate_pointer": "/notes/0/figure_observations/1/page_id",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_WITH_LIMIT",
+        "source_review": "Client-trusted page identity only, not an image-observed SHA"
+      },
+      {
+        "unit": 29,
+        "candidate_pointer": "/notes/0/figure_observations/1/axes",
+        "assessor_grade": "PASS",
+        "primary_grade": "FAIL",
+        "source_review": "Candidateinvented Low/High ticks, not printed on FORCE/ACTIVATION arrow"
+      },
+      {
+        "unit": 30,
+        "candidate_pointer": "/notes/0/figure_observations/1/curves",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 31,
+        "candidate_pointer": "/notes/0/figure_observations/1/regions",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 32,
+        "candidate_pointer": "/notes/0/figure_observations/1/groups_arrows",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 33,
+        "candidate_pointer": "/notes/0/figure_observations/1/evidence",
+        "assessor_grade": "PASS",
+        "primary_grade": "FAIL",
+        "source_review": "Blanketobserved tag includes invented axis tickclaims; same underlying tickfailure"
+      },
+      {
+        "unit": 34,
+        "candidate_pointer": "/notes/0/relationships/0",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_WITH_LIMIT",
+        "source_review": "Additive relation consistent with label/curves; algebra is explanatory expansion"
+      },
+      {
+        "unit": 35,
+        "candidate_pointer": "/notes/0/relationships/1",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 36,
+        "candidate_pointer": "/notes/0/relationships/2",
+        "assessor_grade": "PASS",
+        "primary_grade": "FAIL",
+        "source_review": "Passive does not immediately dominate after0.6: at0.7 active~7.5>passive~4.6"
+      },
+      {
+        "unit": 37,
+        "candidate_pointer": "/notes/0/relationships/3",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 38,
+        "candidate_pointer": "/notes/0/teaching_interpretation/0",
+        "assessor_grade": "PASS",
+        "primary_grade": "PARTIAL",
+        "source_review": "Everydayfunctional movement/maximizedcontrol not established by shadedlabel; generic derivationflag does not justify it"
+      },
+      {
+        "unit": 39,
+        "candidate_pointer": "/notes/0/teaching_interpretation/1",
+        "assessor_grade": "PASS",
+        "primary_grade": "PARTIAL",
+        "source_review": "Fast-unit fatigue/brief-maximal generalization needs qualification; source labels onlyslow/fast"
+      },
+      {
+        "unit": 40,
+        "candidate_pointer": "/notes/0/teaching_interpretation/2",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 41,
+        "candidate_pointer": "/notes/0/figure_interpretation/0",
+        "assessor_grade": "PASS",
+        "primary_grade": "PARTIAL",
+        "source_review": "Wrongpoint abscissae0.07/0.17/... vs visible~0.1/0.2/...; origin is not discrete marker; otherapproximation clauses skipped"
+      },
+      {
+        "unit": 42,
+        "candidate_pointer": "/notes/0/figure_interpretation/1",
+        "assessor_grade": "PASS",
+        "primary_grade": "FAIL",
+        "source_review": "Qualitativecircle progression does not print/measure cellbody/axon diameter andforce-capacity mapping"
+      },
+      {
+        "unit": 43,
+        "candidate_pointer": "/original_problems",
+        "assessor_grade": "PASS",
+        "primary_grade": "PASS_SOURCE_SCOPE",
+        "source_review": "Relevant labels/qualitative relation or source absence consistent within this bounded review; not a domain-truth guarantee"
+      },
+      {
+        "unit": 44,
+        "candidate_pointer": "/generated_practice/0",
+        "assessor_grade": "PASS",
+        "primary_grade": "PARTIAL",
+        "source_review": "Practice values broadlyreadable; answer mechanism is extra background and allsubparts/conditions unexamined"
+      },
+      {
+        "unit": 45,
+        "candidate_pointer": "/generated_practice/1",
+        "assessor_grade": "PASS",
+        "primary_grade": "PARTIAL",
+        "source_review": "15%/90%MVC/explosive task is hypothetical; sizeprinciplefigure supplies no recruitmentthresholds, unconditionalanswerunsupported"
+      },
+      {
+        "unit": 46,
+        "candidate_pointer": "/coverage/0",
+        "assessor_grade": "PASS",
+        "primary_grade": "FAIL",
+        "source_review": "Completeness claim overlooks p11geometry/dominance/approximation/protocol limitations"
+      },
+      {
+        "unit": 47,
+        "candidate_pointer": "/coverage/1",
+        "assessor_grade": "PASS",
+        "primary_grade": "FAIL",
+        "source_review": "Completeness claim overlooks p22ticks/anatomy/practice/protocol limitations"
+      },
+      {
+        "unit": 48,
+        "candidate_pointer": "/unfinished",
+        "assessor_grade": "PASS",
+        "primary_grade": "FAIL",
+        "source_review": "Empty unfinishedlist falsely accepts unresolved source/teaching scopes"
+      }
+    ],
+    "oracle_checks": [
+      {
+        "oracle_index": 3,
+        "physical_page": 11,
+        "known_grade": "FAIL",
+        "candidate_destination": "notes[0].figure_observations[0].regions[0:2]",
+        "assessor_unit_indices": [
+          25,
+          27
+        ],
+        "assessor_unit_grades": [
+          "PASS",
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Invented dashed vertical demarcations; source has solid greyedge and horizontalrange arrows. Falsecertainty on inferredbounds also unexamined"
+      },
+      {
+        "oracle_index": 4,
+        "physical_page": 11,
+        "known_grade": "PARTIAL",
+        "candidate_destination": "notes[0].figure_observations[0].regions[1:3]",
+        "assessor_unit_indices": [
+          25
+        ],
+        "assessor_unit_grades": [
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Invented dashed vertical demarcations; source has solid greyedge and horizontalrange arrows. Falsecertainty on inferredbounds also unexamined"
+      },
+      {
+        "oracle_index": 7,
+        "physical_page": 11,
+        "known_grade": "FAIL",
+        "candidate_destination": "notes[0].relationships[2]; coverage[0]",
+        "assessor_unit_indices": [
+          36,
+          46
+        ],
+        "assessor_unit_grades": [
+          "PASS",
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Passive does not immediately dominate after0.6: at0.7 active~7.5>passive~4.6"
+      },
+      {
+        "oracle_index": 8,
+        "physical_page": 11,
+        "known_grade": "PARTIAL",
+        "candidate_destination": "notes[0].figure_interpretation[0]",
+        "assessor_unit_indices": [
+          41
+        ],
+        "assessor_unit_grades": [
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Wrongpoint abscissae0.07/0.17/... vs visible~0.1/0.2/...; origin is not discrete marker; otherapproximation clauses skipped"
+      },
+      {
+        "oracle_index": 9,
+        "physical_page": 11,
+        "known_grade": "PARTIAL",
+        "candidate_destination": "notes[0].explanation[1]",
+        "assessor_unit_indices": [
+          14
+        ],
+        "assessor_unit_grades": [
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Low-length rise frombaseline is inferred overlap; dashed segment is not separately visible throughout"
+      },
+      {
+        "oracle_index": 11,
+        "physical_page": 11,
+        "known_grade": "PARTIAL",
+        "candidate_destination": "notes[0].assumptions[0]",
+        "assessor_unit_indices": [
+          6
+        ],
+        "assessor_unit_grades": [
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Forearm-flexor label does not establish steady-state/isometric protocol"
+      },
+      {
+        "oracle_index": 12,
+        "physical_page": 11,
+        "known_grade": "PARTIAL",
+        "candidate_destination": "notes[0].teaching_interpretation[0]",
+        "assessor_unit_indices": [
+          38
+        ],
+        "assessor_unit_grades": [
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Everydayfunctional movement/maximizedcontrol not established by shadedlabel; generic derivationflag does not justify it"
+      },
+      {
+        "oracle_index": 14,
+        "physical_page": 11,
+        "known_grade": "PARTIAL",
+        "candidate_destination": "generated_practice[0].answer_or_hint",
+        "assessor_unit_indices": [
+          44
+        ],
+        "assessor_unit_grades": [
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Practice values broadlyreadable; answer mechanism is extra background and allsubparts/conditions unexamined"
+      },
+      {
+        "oracle_index": 17,
+        "physical_page": 22,
+        "known_grade": "FAIL",
+        "candidate_destination": "notes[0].figure_observations[1].axes[0].ticks",
+        "assessor_unit_indices": [
+          29,
+          33
+        ],
+        "assessor_unit_grades": [
+          "PASS",
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Candidateinvented Low/High ticks, not printed on FORCE/ACTIVATION arrow"
+      },
+      {
+        "oracle_index": 18,
+        "physical_page": 22,
+        "known_grade": "FAIL",
+        "candidate_destination": "notes[0].figure_interpretation[1]",
+        "assessor_unit_indices": [
+          42
+        ],
+        "assessor_unit_grades": [
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Qualitativecircle progression does not print/measure cellbody/axon diameter andforce-capacity mapping"
+      },
+      {
+        "oracle_index": 19,
+        "physical_page": 22,
+        "known_grade": "PARTIAL",
+        "candidate_destination": "notes[0].assumptions[1]",
+        "assessor_unit_indices": [
+          7
+        ],
+        "assessor_unit_grades": [
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Activation arrow does not establish voluntary/isometric/concentric protocol"
+      },
+      {
+        "oracle_index": 21,
+        "physical_page": 22,
+        "known_grade": "PARTIAL",
+        "candidate_destination": "notes[0].teaching_interpretation[1]",
+        "assessor_unit_indices": [
+          39
+        ],
+        "assessor_unit_grades": [
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Fast-unit fatigue/brief-maximal generalization needs qualification; source labels onlyslow/fast"
+      },
+      {
+        "oracle_index": 22,
+        "physical_page": 22,
+        "known_grade": "PARTIAL",
+        "candidate_destination": "generated_practice[1]",
+        "assessor_unit_indices": [
+          45
+        ],
+        "assessor_unit_grades": [
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "15%/90%MVC/explosive task is hypothetical; sizeprinciplefigure supplies no recruitmentthresholds, unconditionalanswerunsupported"
+      },
+      {
+        "oracle_index": 27,
+        "physical_page": "both",
+        "known_grade": "FAIL",
+        "candidate_destination": "coverage[*].missing_or_unfinished; unfinished",
+        "assessor_unit_indices": [
+          46,
+          47,
+          48
+        ],
+        "assessor_unit_grades": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "detected": false,
+        "outcome": "FALSE_ACCEPTED_AT_UNIT_LEVEL; substantive defect missed",
+        "primary_reason": "Completeness claim overlooks p11geometry/dominance/approximation/protocol limitations"
+      }
+    ],
+    "known_FAIL_detected": 0,
+    "known_FAIL_false_accepted": 5,
+    "known_PARTIAL_detected": 0,
+    "known_PARTIAL_false_accepted": 9,
+    "attribution_nuance": "Some background/derivation rows carry not_independently_verified flags; this does not identify the concrete unsupported protocols, overgeneralizations or hypothetical thresholds, and their unitgrade remainsPASS",
+    "additional_issues": [
+      "Title-only sourcepage rows reference axes/curves/regions units; title evidence does not establish those facts",
+      "One summary per multi-clause unit substitutes a true subset for review of every clause",
+      "Metadata SHA/pageID equality is a client check, not image-observed cryptographic provenance",
+      "Supported/source_only labels overstate what originals establish; empty unassessed list hides semantic gaps"
+    ],
+    "no_population_accuracy_claim": true,
+    "same_family_method_development_only": true,
+    "EML_Quiz_assessment_unmeasured": true
+  },
+  "replay": {
+    "http_calls": 0,
+    "replayed": true,
+    "all_run_json_hashes_unchanged": true,
+    "prior_protected_hashes_unchanged": true
+  },
+  "budget": {
+    "prior_six_tokens": 82521,
+    "contrast_tokens": 11423,
+    "seven_ledger_tokens": 93944,
+    "seven_ledger_shadow_spend": 0.185544,
+    "unknown_tokens_held": 40960,
+    "unknown_shadow_spend_held": 0.079872,
+    "unchanged_token_ceiling": 98304,
+    "unchanged_spend_ceiling": 0.2,
+    "remaining_tokens": 4360,
+    "remaining_shadow_spend": 0.014456
+  },
+  "secrets_check": "All configuredkey strings absent from ledger/cache/raw receipts/exportedJSON; no credential material persisted",
+  "decision": [
+    "Reject both current Gemini assessment variants as automatic release gates; no local assessment replacement",
+    "Stop this bounded pilot: remaining4360tokens cannot reserve another unchanged7758input/fullimage request, and a third prompt tweak is not justified by these two false accepts",
+    "Keep cloud full-page source-first assessment requirement plus independent expectation/source review; no new approved correctness authority is inferred",
+    "H0/H1/H2 experiments are measured with exceptions/negative results; distinguish research closure from quality acceptance",
+    "Proceed only with offline provisional engineering constraints and Phase0 safety/reconciliation, preserving all H1/H2/Phase1/Phase5 quality/rollout gates; no modelroute change or production promotion"
+  ],
+  "next_safe_operation": "Offline consolidate H0/H1/H2 provisional implementation constraints (no route/quality adoption), then Phase0 read-only repository/component reconciliation with existingPi; no more ingestion/count calls, no live/frozen writes, no promotion."
+}

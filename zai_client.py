@@ -29,7 +29,8 @@ def available() -> bool:
 
 
 def chat_detailed(prompt: str, image_b64: str | None = None,
-                  mime_type: str = "image/png", timeout: int = 120,
+                  mime_type: str = "image/png",
+                  timeout: int | tuple[int, int] = 120,
                   images: list[tuple[str, str]] | None = None,
                   max_tokens: int = 4096,
                   pre_send=None, url: str | None = None,
@@ -40,8 +41,10 @@ def chat_detailed(prompt: str, image_b64: str | None = None,
     """Single HTTP request; returns detailed response metadata.
 
     images: optional list of (mime_type, base64) pairs -- multi-image,
-    appended after the legacy single image_b64. pre_send: optional
-    callable(payload, url) invoked immediately before the HTTP send with
+    appended after the legacy single image_b64. timeout: int (both phases)
+    or (connect_timeout, read_timeout), forwarded unchanged to requests.post.
+    Read timeout limits inactivity, not total wallclock duration.
+    pre_send: optional callable(payload, url), immediately before send with
     the EXACT payload and endpoint about to be used; if it raises, no
     request goes out. url: explicit endpoint override (the guard passes
     its computed endpoint so the actual send cannot diverge). api_key and

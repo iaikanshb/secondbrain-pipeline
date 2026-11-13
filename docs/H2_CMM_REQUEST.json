@@ -1,0 +1,209 @@
+{
+  "schema": "h2-cmm-request/1",
+  "status": "NATIVE_COUNT_FIT_VERIFIED; DISPATCHER_HTTP_MOCK_REVIEW_PASSED; one bounded assessment pending",
+  "purpose": "Fresh source-first assessment of raw CMM candidate against two originals; same-family limitation explicit, primary source/oracle review required",
+  "same_family_assessor_limitation": "Assessor is the same model family (Gemini 3.8 Flash) as the candidate generator; no independent-correctness guarantee; assessment is advisory, not ground truth.",
+  "no_seeds": "pilot uses no seeds",
+  "source_pdf": {
+    "path": "benchmark/sources/CMM_L5.pdf",
+    "sha256": "3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d",
+    "page_count": 22,
+    "filename": "CMM_L5.pdf"
+  },
+  "pages": [
+    {
+      "page_id": "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000011",
+      "physical_page": 11,
+      "render_path": "benchmark/renders/CMM_L5_p11.png",
+      "render_sha256": "50a5f41eb5302204e25749718e1f94a32441f22d2e3bdff0ef638d353892f408",
+      "image_order": 1
+    },
+    {
+      "page_id": "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000022",
+      "physical_page": 22,
+      "render_path": "benchmark/renders/CMM_L5_p22.png",
+      "render_sha256": "1b498644985efea3b406dc4d48f2fbb21442081cdbfba105e296def8db75a6aa",
+      "image_order": 2
+    }
+  ],
+  "raw_candidate": {
+    "path": "docs/H1_CMM_CANDIDATE.json",
+    "sha256": "bd440f2bc8923908e8e377904f7260491e45a1cccdefabcf7f68bfdbd0e4d526",
+    "bytes": 19749,
+    "embedded_verbatim_compact": true
+  },
+  "excluded_from_assessor_input": [
+    "repaired derivative (H1_CMM_REPAIRED.json)",
+    "prior primary assessments",
+    "H0 inventory",
+    "expected findings / oracle hints"
+  ],
+  "prompt": {
+    "path": "docs/H2_CMM_PROMPT.txt",
+    "sha256": "61c5020c44d8e3ed2b0529a7ca13bcc0343899873069d815c3c8adaefa38832c",
+    "bytes": 19685
+  },
+  "client": {
+    "model": "gemini-3.8-flash",
+    "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    "temperature": 0.1,
+    "reasoning_effort": "low",
+    "max_tokens": 4096,
+    "via": "existing RequestGuard.gemini_request and zai_client.chat_detailed; (15,300) connect/read-inactivity timeout planned; not a total wallclock guarantee"
+  },
+  "payload_identity": {
+    "identity_inputs": {
+      "prompt_sha256": "61c5020c44d8e3ed2b0529a7ca13bcc0343899873069d815c3c8adaefa38832c",
+      "prompt_bytes": 19685,
+      "image_render_sha256s": [
+        "50a5f41eb5302204e25749718e1f94a32441f22d2e3bdff0ef638d353892f408",
+        "1b498644985efea3b406dc4d48f2fbb21442081cdbfba105e296def8db75a6aa"
+      ],
+      "model": "gemini-3.8-flash",
+      "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      "max_tokens": 4096,
+      "temperature": 0.1,
+      "reasoning_effort": "low",
+      "source_manifest": {
+        "source_pdf": {
+          "path": "benchmark/sources/CMM_L5.pdf",
+          "sha256": "3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d",
+          "page_count": 22,
+          "filename": "CMM_L5.pdf"
+        },
+        "pages": [
+          {
+            "page_id": "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000011",
+            "render_sha256": "50a5f41eb5302204e25749718e1f94a32441f22d2e3bdff0ef638d353892f408"
+          },
+          {
+            "page_id": "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000022",
+            "render_sha256": "1b498644985efea3b406dc4d48f2fbb21442081cdbfba105e296def8db75a6aa"
+          }
+        ]
+      },
+      "note": "Exact full-image identity computed offline; revalidate before count/dispatch"
+    },
+    "exact_identity_sha256": "50b5498ed7dd060e23f3c96ff79109c6e394a2cfd2674dc8540513209100c11a"
+  },
+  "token_count": {
+    "native": 7532,
+    "status_code": 200,
+    "fit": "VERIFIED_WITH_MARGIN",
+    "receipt_path": "/home/iaikansh/.local/state/secondbrain-development/h2-cmm-token-count-490e.json",
+    "receipt_sha256": "5db8ae5ef6b9eb8d712e8a2315d3de59403de161e6a878c0b8a99418ac52db9e",
+    "request_identity": "50b5498ed7dd060e23f3c96ff79109c6e394a2cfd2674dc8540513209100c11a",
+    "margin_tokens": 1883,
+    "count_plus_margin": 9415,
+    "reserved_input_bound": 20480,
+    "non_generating_calls": 1,
+    "notes_generation_calls": 0,
+    "native_compatibility_difference": "Native count may differ from compatibility framing; 20480 bound and overage latch retained"
+  },
+  "proposed_reservation": {
+    "max_input_tokens": 20480,
+    "max_output_tokens_combined": 4096,
+    "total_tokens": 24576,
+    "max_cost_bearing_attempts": 1,
+    "spend_cap_local": 0.05,
+    "rates_per_1k": {
+      "input": 0.00075,
+      "output": 0.00375
+    },
+    "rates_valid_through": "2026-12-31",
+    "max_paid_shadow_spend": 0.03072
+  },
+  "planned_runtime": {
+    "state_dir": "/home/iaikansh/.local/state/secondbrain-development/h2-cmm-run-001",
+    "created_now": false,
+    "note": "Not initialized during offline preparation. A later validated count/reservation milestone may initialize this fixed path; never create replacement runs after ambiguity."
+  },
+  "count_preconditions_before_dispatch": [
+    "pin hashes of all 5 existing H1 ledgers",
+    "obtain native exact input count via existing non-generation client with tuple timeout (15,300); ZERO endpoint calls in this offline task",
+    "if exact count + margin exceeds reserved 20480 input: do NOT dispatch and do NOT truncate raw pages; leave explicit constraint record",
+    "Require native count plus max(1024,25% of native count) <=20480, and rate evidence valid; then pin count receipt and bind20480 input cap. Otherwise stop for an explicit fit review, not silent truncation or cap increase."
+  ],
+  "aggregate_budget": {
+    "global_ceiling": {
+      "tokens": 98304,
+      "spend": 0.2
+    },
+    "includes_all_5_H1_ledgers": {
+      "tokens": 73342,
+      "spend": 0.1541565,
+      "incl_unknown": 40960
+    },
+    "projected_with_this_run": {
+      "tokens": 97918,
+      "spend": 0.1848765
+    },
+    "constraints": "no sixth H1 run; no reset of unknowns; no cap increase or recovery grant",
+    "validated_prior_runs": [
+      {
+        "path": "/home/iaikansh/.local/state/secondbrain-development/h1-eml-run-001/state.json",
+        "sha256": "20bf7e4248f937e6843a4f3b29ce1f0cd16d8538050ce5a8532bc4051625c8c5"
+      },
+      {
+        "path": "/home/iaikansh/.local/state/secondbrain-development/h1-cmm-run-001/state.json",
+        "sha256": "d6687480190ea7c918b31fe3c7d59f211d6d0943fc381a67785551313259a37a"
+      },
+      {
+        "path": "/home/iaikansh/.local/state/secondbrain-development/h1-cmm-recovery-run-001/state.json",
+        "sha256": "0d6a54004169b84c681cbadcb90f0a9a30af368b6ac303f6d98198f9fe8e3b6e"
+      },
+      {
+        "path": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-run-001/state.json",
+        "sha256": "4b56d6e006f7861da0ff53bfa7d2d21349f20ba89ae4837f6156ffb9ab259899"
+      },
+      {
+        "path": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-recovery-run-001/state.json",
+        "sha256": "ae0da7b532bf800a8ec5b8b3166dc693f66770a96ba8c2ba204c3d087405d466"
+      }
+    ]
+  },
+  "scope_limits": "claim limited to CMM pages 11/22; EML and Quiz pages unassessed; no H2 full pass and no local-replacement approval implied; independent source-first primary review expected later",
+  "record_only": "no actual reservation taken; runtime not initialized",
+  "request": {
+    "task": "h2-cmm11-22-sourcefirst-001",
+    "model": "gemini-3.8-flash",
+    "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    "temperature": 0.1,
+    "reasoning_effort": "low",
+    "max_tokens": 4096,
+    "guard_identity": "50b5498ed7dd060e23f3c96ff79109c6e394a2cfd2674dc8540513209100c11a",
+    "images_order": [
+      "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000011",
+      "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000022"
+    ],
+    "logical_payload_sha256": "c586090ab2dec13543c85f6c8bcf37ff7e075285ae3895f563a91a5db2f2c00c",
+    "logical_payload_utf8_bytes": 1013801
+  },
+  "trusted_guard_source_manifest": {
+    "source_pdf": {
+      "path": "benchmark/sources/CMM_L5.pdf",
+      "sha256": "3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d",
+      "page_count": 22,
+      "filename": "CMM_L5.pdf"
+    },
+    "pages": [
+      {
+        "page_id": "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000011",
+        "render_sha256": "50a5f41eb5302204e25749718e1f94a32441f22d2e3bdff0ef638d353892f408"
+      },
+      {
+        "page_id": "sha256:3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d:p000022",
+        "render_sha256": "1b498644985efea3b406dc4d48f2fbb21442081cdbfba105e296def8db75a6aa"
+      }
+    ]
+  },
+  "dispatch_conditions": [
+    "Revalidate this manifest/prompt/raw/PDF/render hashes and every pinned prior ledger before reserve AND actual HTTP send",
+    "Use existing guard/client with max1, full unknown liability held, no redirects; capture durable send intent and raw response/exception before settlement",
+    "No automatic retry after timeout/5xx/unknown. Verified429/key auth may rotate using existing slot logic; all-key quota cooldown >=600s honoring longer hints, persist scheduler deadline",
+    "Check existing fixed run cache/receipts before any send; successful cache replay only, never repeat after ambiguity",
+    "After response inspect finish reason/usage/schema/all source pages; primary score private oracle without exposing it to assessor",
+    "Any output length/truncation/absentpage or defect-detection gap stays incomplete; no H2 approval or local replacement implied"
+  ],
+  "dispatcher_review": "docs/H2_CMM_DISPATCH_REVIEW.json"
+}

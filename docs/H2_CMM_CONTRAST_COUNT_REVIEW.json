@@ -1,0 +1,43 @@
+{
+  "operation": "op-4cdcbbc38f86",
+  "verdict": "CONTRAST_NATIVE_COUNT_AND_INPUT_FIT_VERIFIED; DISPATCHER_REVIEW_PENDING",
+  "count_receipt_path": "/home/iaikansh/.local/state/secondbrain-development/h2-cmm-contrast-token-count-001.json",
+  "count_receipt_sha256": "a8f8a4dcf96b96558dc0e88caf04d02220f9f2a52b62fab019606a598e46f1cd",
+  "native_count_http_status": 200,
+  "native_count": 7758,
+  "margin_ceil_25percent": 1940,
+  "count_with_margin": 9698,
+  "previously_proposed_input_bound": 11264,
+  "tightened_proposed_input_bound": 10240,
+  "guard_identity": "7cf8601ae022a4a630fd81fb0ee140fc9034cce4658531a34062e182e06500dd",
+  "prompt_sha256": "894d8f86305d1db56a485b633342a08dc1c3443b8222963e6d1f6dbdc809e97e",
+  "logical_payload_sha256": "19ac9b3f6e02d58d8d5ae7dfceac4983c10f2ed5263bbd2b54acc8b198cae5d6",
+  "exact_changed_input_count_calls": 1,
+  "old_input_recount_calls": 0,
+  "generation_calls": 0,
+  "runtime_initialized": false,
+  "all_protected_prior_hashes_unchanged": true,
+  "budget": {
+    "actual_six_ledger_tokens": 82521,
+    "actual_six_ledger_shadow_spend": 0.16598175,
+    "unknown_tokens_retained": 40960,
+    "new_proposed_input": 10240,
+    "new_proposed_output": 4096,
+    "new_proposed_total": 14336,
+    "new_proposed_shadow_spend": 0.02304,
+    "max_cost_bearing_attempts": 1,
+    "projected_total_tokens": 96857,
+    "projected_total_shadow_spend": 0.18902175,
+    "unchanged_ceiling_tokens": 98304,
+    "unchanged_ceiling_spend": 0.2
+  },
+  "receipt_elapsed_seconds": 1.041198,
+  "limits": [
+    "Count proves input margin fit, not49unit output/semantic coverage or H2quality",
+    "Same-family method-development contrast, not held-out or independent-model validation",
+    "OldH2 completed falsePASS and all unknown liabilities remain; no regeneration",
+    "Native count and compatibility framing may differ; reservation margin/overage latch required",
+    "Explicit original/contrast profile reuse plus actualHTTP mocks must pass before generation"
+  ],
+  "next_safe_operation": "One Pi implementation/test task: minimally support two explicit fixed original/contrast profiles in existing dispatcher, preserve original APIs/defaults/cache/policies, validate6actual priors/own held reservation/newcount/fullimages/exactpayload and receipt ordering; run realHTTP mocks including cap/replay/unknown tests; no endpoint/count/runtimeinit."
+}

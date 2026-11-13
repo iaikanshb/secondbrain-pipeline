@@ -18,8 +18,9 @@ Real record schema (enforced, never normalized/invented):
             percent:<fraction 0..1>, resetsAt:"...+00:00"}]}
 Label classes: *week* -> weekly; *5h*/*session* -> short; any other label is
 an extra window that still constrains (never rejected for its label).
+Weekly windows are informational only, per the user's latest policy.
 Headroom is measured against the provider hard cutoff, not 1.0.
-A resetsAt in the past fails the record closed even if updatedAt is fresh
+A scheduling window reset in the past fails closed even if updatedAt is fresh
 (a rolled-over window without fresh low measurement is not recovery).
 Z.ai's fresh zero-use Session (5h) window has an empty reset until activated;
 this exact observed provider state is recognized without inventing a date.
@@ -157,7 +158,8 @@ def load_usage_record(usage_dir, provider, now=None):
     non-ready flag, stale or future updatedAt, missing limits, missing
     resetsAt, resetsAt in the past (stale window without fresh rollover),
     nonfinite/out-of-range percent, missing required window classes.
-    Extra windows (unknown labels) still constrain the worst-case percent.
+    Weekly entries are optional and informational; only scheduling windows
+    require valid utilization/reset fields. Unknown extra windows constrain.
     """
     now = now or utcnow()
     path = os.path.join(usage_dir, f"{provider}.json")
@@ -199,6 +201,15 @@ def load_usage_record(usage_dir, provider, now=None):
         label = lim.get("label")
         if not isinstance(label, str) or not label:
             return None, "limit entry without label"
+        if "week" in label.lower():
+            pct = lim.get("percent")
+            valid = (not isinstance(pct, bool) and isinstance(pct, (int, float))
+                     and math.isfinite(pct) and 0 <= pct <= 1)
+            windows.append({"label": label, "class": "weekly",
+                            "percent": float(pct) if valid else None,
+                            "resetsAt": lim.get("resetsAt"),
+                            "informational_only": True})
+            continue
         if label in labels:
             return None, "duplicate limit label"
         labels.add(label)
@@ -233,15 +244,17 @@ def load_usage_record(usage_dir, provider, now=None):
     have = {w["class"] for w in windows}
     if "short" not in have:
         return None, "required short window missing (disappeared?)"
-    if "weekly" not in have:
-        return None, "required weekly window missing (disappeared?)"
     return {"provider": provider, "windows": windows,
             "updatedAt": updated, "age_s": round(age, 1)}, None
 
 
+def scheduling_windows(windows):
+    return [w for w in windows if w["class"] != "weekly"]
+
+
 def quota_state(usage_dir, providers=PROVIDERS, now=None):
     """Per-provider policy evaluation. Headroom = hard_cutoff - worst window
-    (all windows constrain). Unknown/invalid fails closed."""
+    (weekly windows informational only). Unknown scheduling data fails closed."""
     now = now or utcnow()
     out = {"ok": True, "wait_for": set(), "cutoff": set(), "providers": {},
            "can_start_new": True, "can_resume": True, "reasons": []}
@@ -256,19 +269,21 @@ def quota_state(usage_dir, providers=PROVIDERS, now=None):
             out["can_start_new"] = False
             out["can_resume"] = False
             continue
-        worst = max(w["percent"] for w in rec["windows"])
+        scheduling = scheduling_windows(rec["windows"])
+        worst = max(w["percent"] for w in scheduling)
         headroom = pol["hard_cutoff"] - worst
         detail = {"worst_consumed": worst,
                   "headroom_to_cutoff": round(headroom, 4),
                   "updatedAt": rec["updatedAt"],
+                  "weekly_policy": "informational_only",
                   "windows": rec["windows"]}
         if worst >= pol["hard_cutoff"]:
             out["cutoff"].add(p)
             out["wait_for"].add(p)
             detail["cutoff"] = True
-        if any(w["percent"] > pol["start_ceiling"] for w in rec["windows"]):
+        if any(w["percent"] > pol["start_ceiling"] for w in scheduling):
             out["can_start_new"] = False
-        if any(w["percent"] > pol["resume_max"] for w in rec["windows"]):
+        if any(w["percent"] > pol["resume_max"] for w in scheduling):
             out["can_resume"] = False
         out["providers"][p] = detail
     out["ok"] = not out["wait_for"]
@@ -784,20 +799,19 @@ class Supervisor:
             return "malformed", err
         return "complete", rec
 
-    def _interrupt_owned(self, st, why):
+    def _interrupt_owned(self, st, why, interrupt_workers=True):
         """Steer/interrupt our own active op at most once per dispatch."""
         op = st["operation"]
-        if op.get("interrupted_for"):
-            return
+        already_interrupted = bool(op.get("interrupted_for"))
         ident = st.get("identity") or {}
-        if ident.get("pane") and op["status"] in ("dispatched", "dispatch_intent", "receipt_pending"):
+        if not already_interrupted and ident.get("pane") and op["status"] in ("dispatched", "dispatch_intent", "receipt_pending"):
             try:
                 result = self.transport.interrupt(pane=ident["pane"])
             except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
                 result = {"ok": False, "stderr": str(error)}
             if not result.get("ok"):
                 op["interrupt_error"] = result.get("stderr", "interrupt failed")
-        if isinstance(self.transport, HerdrTransport):
+        if interrupt_workers and isinstance(self.transport, HerdrTransport):
             for worker in op.get("workers", []):
                 if worker["status"] in ("intent", "active"):
                     try:
@@ -805,6 +819,9 @@ class Supervisor:
                             worker["status"] = "paused"
                     except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
                         worker["last_error"] = str(error)
+        if already_interrupted:
+            self.save(st)
+            return
         op["interrupted_for"] = why
         op["next_safe_action"] = (f"interrupted for {why}; await checkpoint "
                                   "or recovery")
@@ -901,7 +918,7 @@ class Supervisor:
             if entry:
                 job["pane"] = entry["pane_id"]
                 job["last_state"] = entry.get("agent_status")
-            if q["cutoff"] or q["wait_for"]:
+            if "zai" in q["cutoff"] or "zai" in q["wait_for"]:
                 if entry and entry.get("agent_status") == "working":
                     self.transport.interrupt_worker(job)
                     job["status"] = "paused"
@@ -1000,8 +1017,10 @@ class Supervisor:
         previous_labels = st.setdefault("known_window_labels", {})
         for provider in PROVIDERS:
             detail = q["providers"][provider]
-            labels = {w["label"] for w in detail.get("windows", [])}
-            if previous_labels.get(provider) and not set(previous_labels[provider]) <= labels:
+            labels = {w["label"] for w in scheduling_windows(detail.get("windows", []))}
+            previous = {label for label in previous_labels.get(provider, [])
+                        if "week" not in label.lower()}
+            if previous and not previous <= labels:
                 q["wait_for"].add(provider)
                 q["reasons"].append(provider + ": previously reported window disappeared")
             elif labels:
@@ -1026,7 +1045,8 @@ class Supervisor:
                 limiting.add(provider)
         st["quota_wait"] = bool(limiting)
         if active and (q["cutoff"] or q["wait_for"]):
-            self._interrupt_owned(st, "quota cutoff/unavailable: " + ",".join(sorted(limiting)))
+            self._interrupt_owned(st, "quota cutoff/unavailable: " + ",".join(sorted(limiting)),
+                                  interrupt_workers="zai" in limiting)
             op["status"] = "receipt_pending"
             return self._wait(st, limiting, "; ".join(q["reasons"]) or "cutoff")
         if not active and limiting:
@@ -1278,6 +1298,31 @@ class Supervisor:
         return st
 
 
+def validate_pi_model(path, pane, cwd, transport):
+    """Pi persists a new session only after its first prompt. Validate that
+    fresh harness from HERDR's actual foreground argv instead of inventing
+    a session file; existing sessions still require their saved model."""
+    if os.path.exists(path):
+        with open(path) as handle:
+            models = [event for line in handle if line.strip()
+                      if (event := json.loads(line)).get("type") == "model_change"]
+        ready = bool(models and models[-1].get("provider") == "zai"
+                     and models[-1].get("modelId") == "glm-5.3-flash")
+    else:
+        result = transport._herdr("pane", "process-info", "--pane", pane)
+        processes = (json.loads(result.stdout).get("result", {}).get("process_info", {})
+                     .get("foreground_processes", [])) if not result.returncode else []
+        ready = len(processes) == 1
+        if ready:
+            proc = processes[0]
+            argv = proc.get("argv", [])
+            ready = proc.get("name") == "pi" and proc.get("cwd") == cwd
+            for flag, value in (("--provider", "zai"), ("--model", "glm-5.3-flash")):
+                ready = ready and argv.count(flag) == 1 and argv[argv.index(flag)+1:][:1] == [value]
+    if not ready:
+        raise RuntimeError("worker session is not configured for Zai GLM-5.3-Flash")
+
+
 def worker_command(args, state_dir, usage_dir, config):
     """One durable Pi assignment; ambiguous delivery is never resubmitted."""
     with StateLock(state_dir):
@@ -1308,7 +1353,9 @@ def worker_command(args, state_dir, usage_dir, config):
         if any(w["session_path"] == path and w["status"] not in ("accepted", "rejected")
                for w in workers):
             raise RuntimeError("worker already owns an unreviewed task; inspect its final result first")
-        q = quota_state(usage_dir)
+        # This allocation consumes Z.ai only. The active orchestrator already
+        # owns its Codex reservation; do not require another one for delegation.
+        q = quota_state(usage_dir, providers=("zai",))
         if q["wait_for"] or not q["can_start_new"] or sup.manual_flags() != {"paused":False,"stopped":False}:
             raise RuntimeError("worker quota/manual gate is closed")
         if op["status"] != "dispatched":
@@ -1319,11 +1366,6 @@ def worker_command(args, state_dir, usage_dir, config):
         zai = q["providers"]["zai"]["worst_consumed"]
         if zai + RESERVATION * (len(active_jobs) + 1) + LAG_MARGIN > PROVIDER_POLICY["zai"]["hard_cutoff"]:
             raise RuntimeError("additional worker reservation does not fit Zai headroom")
-        with open(path) as handle:
-            events = [json.loads(line) for line in handle if line.strip()]
-        models = [e for e in events if e.get("type") == "model_change"]
-        if not models or models[-1].get("provider") != "zai" or models[-1].get("modelId") != "glm-5.3-flash":
-            raise RuntimeError("worker session is not configured for Zai GLM-5.3-Flash")
         transport = HerdrTransport(config)
         job = {"id": ident, "session_path": path, "pane": args.pane,
                "goal": args.goal, "scope": op["scope"], "base_commit": op["base_commit"],
@@ -1333,6 +1375,7 @@ def worker_command(args, state_dir, usage_dir, config):
         entry = transport.worker_session(job)
         if not entry or entry["pane_id"] != args.pane or entry.get("cwd") != config["expected_cwd"] or entry.get("agent_status") not in _OK_AGENT_STATUS:
             raise RuntimeError("worker target is missing, busy or has a different identity")
+        validate_pi_model(path, args.pane, config["expected_cwd"], transport)
         workers.append(job)
         sup.save(st)  # durable ownership/intent BEFORE submission
         text = (f"[secondbrain-worker {ident}] Read {task_path} and complete this bounded task: {args.goal}. "
@@ -1400,7 +1443,7 @@ def run_loop(state_dir, usage_dir, config, interval=DEFAULT_TICK_INTERVAL_S,
                     latest = Supervisor(state_dir, usage_dir, config).load()
                     if latest and latest["state"] in ("WAITING_FOR_CODEX", "WAITING_FOR_ZAI",
                             "WAITING_FOR_BOTH", "WAITING_FOR_TASK_RETRY", "PAUSED", "BLOCKED_ON_APPROVAL", "COMPLETE"):
-                        # No reason to probe a weekly exhaustion every two minutes.
+                        # No reason to probe a long wait every two minutes.
                         # A fresh read is still mandatory before any resumed work.
                         refresh_after = max(refresh_after, time.monotonic() + 900)
                         deadline = latest["operation"].get("not_before")
@@ -1409,7 +1452,7 @@ def run_loop(state_dir, usage_dir, config, interval=DEFAULT_TICK_INTERVAL_S,
                             refresh_after = min(refresh_after, time.monotonic() + max(
                                 30, deadline - time.time()))
                         for provider, detail in (latest.get("quota_snapshot") or {}).items():
-                            for window in detail.get("windows", []):
+                            for window in scheduling_windows(detail.get("windows", [])):
                                 if window["percent"] > PROVIDER_POLICY[provider]["start_ceiling"]:
                                     until = (parse_ts(window["resetsAt"]) - utcnow()).total_seconds()
                                     if until > 0:

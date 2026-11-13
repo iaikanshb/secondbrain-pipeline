@@ -1,0 +1,84 @@
+{
+  "schema": "h1-quiz-baseline-projection/1",
+  "independent_of_prompt": true,
+  "baseline_run": "benchmark/new_pipeline_outputs/t2_study_output.json",
+  "baseline_source_sha256": "68b5d5ef2a755c95d9ede58d249321d888bdf1671ddd521c67da4348850c76b9",
+  "matching_notes": [],
+  "matching_authored_practice": [],
+  "note_on_gap": "Baseline has NO quiz notes: its notes cover ridge/muscle topics only. Quiz content appears solely as ORIGINAL-practice entries, retained below in full with original indices.",
+  "baseline_original_practice_exact": [
+    {
+      "index": 0,
+      "object": {
+        "origin": "original",
+        "source_page": 5,
+        "statement": "Quiz (total 9 marks, 30 min, Sep 17 2024). Q.1 [1 mark]: True/false + justify: 'OSI model provides additional communication features compared to TCP/IP.' Givens: TCP/IP has 5 layers; ISO-OSI has 7 layers.",
+        "subparts": [
+          "True/false + justification"
+        ],
+        "concept_links": [
+          "TCP/IP vs ISO-OSI layer models"
+        ]
+      }
+    },
+    {
+      "index": 1,
+      "object": {
+        "origin": "original",
+        "source_page": 5,
+        "statement": "Q.2 [1 mark]: Choose the correct server/client socket call sequence (options A\u2013D) for a TCP client-server program.",
+        "subparts": [
+          "Multiple choice: correct socket call order"
+        ],
+        "concept_links": [
+          "TCP socket API call order"
+        ]
+      }
+    },
+    {
+      "index": 2,
+      "object": {
+        "origin": "original",
+        "source_page": 5,
+        "statement": "Q.4 [2 marks]: For each scenario, choose circuit switching or packet switching with justification: (a) large data, few connections; (b) large data, many connections; (c) short transfers, few connections; (d) short transfers, many connections. Requirements include performance, fairness, channel efficiency.",
+        "subparts": [
+          "(a) large data, few connections",
+          "(b) large data, many connections",
+          "(c) short transfers, few connections",
+          "(d) short transfers, many connections"
+        ],
+        "concept_links": [
+          "circuit vs packet switching"
+        ]
+      }
+    },
+    {
+      "index": 3,
+      "object": {
+        "origin": "original",
+        "source_page": 6,
+        "statement": "Q.3 (total [2+3] marks). (a) [1]: Find the average throughput for 1Kb (1000 bit) packets over S\u2014R\u2014D, with S\u2013R = 10Mbps, 1msec and R\u2013D = 100Mbps, 1msec; no errors/ACKs/processing/queueing. (b) Compute the bandwidth-delay product (BDP) when S sends a 1Mb (10\u2076 bit) packet and waits for ACK, with S\u2013R = R\u2013D = 10Mbps, 10msec.",
+        "subparts": [
+          "(a) average throughput with 1Kb packets",
+          "(b) BDP with 1Mb packet and ACK"
+        ],
+        "concept_links": [
+          "throughput",
+          "bottleneck bandwidth",
+          "bandwidth-delay product (BDP)",
+          "transmission/propagation/processing delay"
+        ]
+      }
+    }
+  ],
+  "caveat": "Historical GLM baseline from six-page cloud T1 inventory WITHOUT original images vs current Gemini run with local raw inventory + two original images + this prompt; no controlled parity claim; baseline not gold.",
+  "unknowns": [
+    "input tokens unverified",
+    "model caps root-verification pending"
+  ],
+  "source_limits": [
+    "Four compressed original-problem records; no quiz teaching notes or matching generated practice.",
+    "Historical source_page5/6 are batch ordinals, not physical provenance; trusted mapping is5->physical1,6->physical2.",
+    "BaselineQ3(a)[1] conflicts with printed2mark allocation; original objects preserved, not gold answers."
+  ]
+}

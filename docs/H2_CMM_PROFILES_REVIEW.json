@@ -1,0 +1,97 @@
+{
+  "operation": "op-b92b7b94ab38",
+  "verdict": "EXPLICIT_PROFILES_ACCEPTED_WITH_PRIMARY_CORRECTIONS; NO_CONTRAST_GENERATION",
+  "worker": {
+    "id": "5ccca6646689b076",
+    "pane": "w6:pB",
+    "saved_final": "stop 2026-10-20T18:23:35.497Z",
+    "native_final": "idle state_change_seq393",
+    "ownership": "backfill/h2_cmm_dispatch.py and test_h2_cmm_dispatch.py",
+    "result": "accepted with documented primary corrections after final state, not blind acceptance of summary"
+  },
+  "original_delivery": {
+    "tests": "21 actualHTTPmock tests independently PASS",
+    "snapshot": "/home/iaikansh/.local/state/secondbrain-development/h2-profiles-worker-5ccc-before-primary"
+  },
+  "primary_findings_and_corrections": [
+    "Require manifest schema to match selected fixed profile; reject shadow request/aggregate_budget fields in contrast rather than allowing contradictory duplicate fields to bypass normalization",
+    "Validate full contrast reservation declaration, including output/attempts/shadow amount against fixed profile, before mutation",
+    "An existing other registered run directory with missing state.json fails closed rather than silently dropping its possible liability",
+    "Original replay test now ACTUALLY creates a contrast run with held14336unknown liability; originalcached replay includes that liability95310tokens/$0.1832205 and remains0HTTP/byte-identical",
+    "Add independent contrast spend-only overflow denial and new schema/shadow/policy/missingledger tests"
+  ],
+  "tests": [
+    {
+      "command": "python -m unittest test_h2_cmm_dispatch",
+      "result": "25 PASS (original13 retained +12 contrast/profile checks)",
+      "log": "/home/iaikansh/.local/state/secondbrain-development/h2-profile-primary-b92b-final.log"
+    },
+    {
+      "command": "python -m py_compile backfill/h2_cmm_dispatch.py test_h2_cmm_dispatch.py",
+      "result": "PASS"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "actual_original_replay": {
+    "HTTP_forbidden_and_calls": 0,
+    "replayed": true,
+    "all_protected_raw_cache_ledger_hashes_unchanged": true
+  },
+  "contrast_http_mocks": {
+    "prepare_zeroHTTP": true,
+    "full_payload_sha256": "19ac9b3f6e02d58d8d5ae7dfceac4983c10f2ed5263bbd2b54acc8b198cae5d6",
+    "both_original_images_in_order": true,
+    "own_held_tokens": 14336,
+    "own_held_shadow_spend": 0.02304,
+    "pre_send_aggregate_tokens": 96857,
+    "pre_send_aggregate_shadow_spend": 0.18902175,
+    "mock_settled_own_tokens": 7858,
+    "mock_settled_aggregate_tokens": 90379,
+    "intent_before_HTTP_and_full_raw_before_settle": true,
+    "unknown_retains_full_own_reservation_and_zero_resend": true,
+    "cache_replay_zeroHTTP_byte_identical": true
+  },
+  "reused_count": {
+    "native": 7758,
+    "margin": 1940,
+    "with_margin": 9698,
+    "max_input": 10240,
+    "receipt_sha256": "a8f8a4dcf96b96558dc0e88caf04d02220f9f2a52b62fab019606a598e46f1cd"
+  },
+  "protected": {
+    "all_six_prior_ledgers_unchanged": true,
+    "all_original_source_raw_cache_receipt_hashes_unchanged": true,
+    "contrast_runtime_absent": true
+  },
+  "live_count_calls_this_milestone": 0,
+  "live_generation_calls_this_milestone": 0,
+  "budget": {
+    "actual_prior_tokens": 82521,
+    "actual_prior_shadow_spend": 0.16598175,
+    "unknown_tokens_held": 40960,
+    "new_reserved_input": 10240,
+    "new_reserved_output": 4096,
+    "new_reserved_total": 14336,
+    "max_cost_bearing_attempts": 1,
+    "new_reserved_shadow_spend": 0.02304,
+    "projected_tokens": 96857,
+    "projected_shadow_spend": 0.18902175,
+    "global_ceiling_tokens": 98304,
+    "global_ceiling_spend": 0.2
+  },
+  "limits": [
+    "Offline transport verification is not H2 semantic correctness; same-family method-development contrast only",
+    "4096combinedoutput may leave49unit/all-clause inspection incomplete; explicitNOT_CHECKED required, no automaticPASS",
+    "No H1parity/H2fullpass/production or local-assessment replacement approval",
+    "Native count and compatibility framing can differ; held margin/overage latch retained"
+  ],
+  "next_safe_operation": "Freshquota + acceptedcode/prompt/manifest/source/count/sixprior hash validation; inspect fixedcontrast runtime/receipts first, then at mostone guarded --profile contrast --dispatch with existingclient. Preserve raw/cache/receipts and liabilities, honor verifiedallkey retry_at>=600/longerhints, no blind resend afterunknown. Review all49units/wholepages/privateoracle afterusableoutcome.",
+  "accepted_file_sha256": {
+    "backfill/h2_cmm_dispatch.py": "b43af3b8aa4e680b585186733a6d490a04ba49b7ba7490c6282dd3dbe4b14aa4",
+    "test_h2_cmm_dispatch.py": "9b6f348d05568eca188b7df7303b8c9a1b0c32d12bf88d6b49792386d2172c4e",
+    "docs/H2_CMM_CONTRAST_PREFLIGHT.json": "1bc61472b338f10237b5e2e5aa36f19742396133ad3f99cc052a2dd727921291"
+  }
+}

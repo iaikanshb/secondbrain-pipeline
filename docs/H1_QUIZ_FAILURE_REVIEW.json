@@ -1,0 +1,58 @@
+{
+  "operation": "op-17421096eece",
+  "base_commit": "1607020ca2846c1ffa943f76a09adc19f7060765",
+  "verdict": "TRANSPORT UNRESOLVED; original-question H1 quality NOT CHECKED (no candidate)",
+  "request_identity": "13ac1d1d9974ac23fcc92a7ee29870c0d9da4e22175a1d62a3a8894dfdcedc89",
+  "payload_sha256": "abcea71020d1d33ee8564a5b746cb80d7a782a7ed86a9fc13b1debc515541e39",
+  "request_receipt": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-run-001/transport_receipts/0001-request.json",
+  "exception_receipt": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-run-001/transport_receipts/0001-exception.json",
+  "result_file": "/home/iaikansh/.local/state/secondbrain-development/h1-quiz-dispatch-result-1742.json",
+  "send_intent_utc": "2026-10-20T13:02:09.503825+00:00",
+  "result_persisted_utc_from_file_mtime": "2026-10-20T13:05:09.635469+00:00",
+  "HTTP_status": null,
+  "response_usage": null,
+  "notes_generation_transport_attempts": 1,
+  "notes_generation_additional_retries": 0,
+  "state": "sent_ambiguous",
+  "Quiz_full_unknown_liability": {
+    "tokens": 20480,
+    "spend": 0.039936
+  },
+  "aggregate_with_all_unknown_liabilities": {
+    "tokens": 61579,
+    "paid_shadow_usd": "0.12786225",
+    "current_token_ceiling": 65536,
+    "current_paid_shadow_ceiling_usd": 0.15
+  },
+  "reopened_guard_check": {
+    "denial": "ReconcileRequired",
+    "additional_HTTP_sends": 0,
+    "ledger_hash_unchanged": true
+  },
+  "source_review_scope": "Both original pages directly inspected and exact payload verified, but no generated notes/problems exist to assess. Critical original-question expectations remain in preflight source manifest/report.",
+  "next_safe_operation": "Offline timeout recovery-policy review. Retain original Quiz and CMM unknown liabilities/current immutable caps. No endpoint calls or reconciliation to zero. Prepare at mostone separately reviewed additional Quiz attempt with bounded longer read timeout and explicit finite aggregate grant; do not activate it silently.",
+  "proposal_NOT_ACTIVE": {
+    "additional_Quiz_cost_bearing_attempts_max": 1,
+    "read_timeout_seconds_max": 300,
+    "aggregate_tokens_max": 98304,
+    "aggregate_paid_shadow_usd_max": 0.2,
+    "projected_all_existing_liabilities_plus_one_full_reservation": {
+      "tokens": 82059,
+      "paid_shadow_usd": "0.16779825"
+    },
+    "requirements": [
+      "Explicit offline review and durable grant before another send; this proposal does not authorize dispatch",
+      "Original Quiz run remains ambiguous with full20480/$0.039936 liability; never raise its immutable maxone policy or reset it",
+      "A single fixed recovery run only, same logical task/source payload; cache/receipts first and aggregate checks before reserve/HTTP",
+      "If additional attempt also fails/unknown, stop Quiz sends under this recovery policy; no automatic further grants/cap increases"
+    ],
+    "service_backoff_not_before_epoch": 1792502109.635469,
+    "backoff_semantics": "Conservative 600s service recovery wait from locally persisted timeout result, not a verified provider quota reset. Offline preparation may proceed before it; any accepted later grant should use deterministic defer-until."
+  },
+  "limitations": [
+    "Read timeout does not prove server-side failure; provider may have generated output that this synchronous client never received",
+    "No source/teaching acceptance or fullH1 conclusion can be inferred",
+    "Original CMM unknown reservation remains held; EML/CMM accepted cached results unchanged"
+  ],
+  "active_workers": []
+}

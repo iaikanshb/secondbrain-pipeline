@@ -1,0 +1,37 @@
+{
+  "operation": "op-23b803f34ba7",
+  "verdict": "PRIMARY_CORRECTED_OFFLINE_PREFLIGHT_ACCEPTED; NO_NATIVE_COUNT_OR_EXECUTION_FIT_VERIFIED",
+  "worker_id": "8500f647e6ace71d",
+  "worker_result": "rejected as complete; partial docs reused after native/saved final confirmed",
+  "candidate_units": 49,
+  "covered_scalar_or_empty_container_paths": 198,
+  "missing_paths": [],
+  "every_unit_resolves": true,
+  "embedded_candidate_roundtrip_equal": true,
+  "payload_bytes": 1015288,
+  "payload_sha256": "19ac9b3f6e02d58d8d5ae7dfceac4983c10f2ed5263bbd2b54acc8b198cae5d6",
+  "guard_identity": "7cf8601ae022a4a630fd81fb0ee140fc9034cce4658531a34062e182e06500dd",
+  "prompt_sha256": "894d8f86305d1db56a485b633342a08dc1c3443b8222963e6d1f6dbdc809e97e",
+  "protected_prior_hashes_unchanged": true,
+  "six_ledger_sum_independently_validated": {
+    "tokens": 82521,
+    "spend": "0.16598175",
+    "unknown_tokens_held": 40960
+  },
+  "new_reservation": "PROPOSED ONLY:11264+4096=15360tokens/$0.023808; max1",
+  "projected_aggregate": {
+    "tokens": 97881,
+    "spend": 0.18978975
+  },
+  "native_count": "NOT_VERIFIED; changed-input count required later, original7532 not applicable",
+  "endpoint_calls_this_milestone": 0,
+  "runtime_initialized": false,
+  "manual_review": [
+    "Consistent single root response schema; explicit both-page indices and per-clause grades/support/verification status",
+    "All49semantic/metadata units including previously omitted figure_interpretation/prerequisites/symbols/arrows and empty states covered",
+    "No prior result/oracle/expected source defects in new instructions; full raw candidate intentionally contains its own original claims",
+    "4096 output may constrain49unit+whole-page assessment; explicit NOT_CHECKED, no silent omission or PASS guarantee",
+    "Method-development same-family contrast only; original failedH2 result and production gates retained"
+  ],
+  "next_safe_operation": "One distinct exact-input native count using existing non-generating client, persist receipt for new prompt/full images/guard identity. Fit requires count+max(1024,ceil25percent)<=11264. No generation/runtime initialization in count milestone. Then minimal original/contrast profile reuse and HTTPmock verification before separately reserved max1 contrast dispatch."
+}
