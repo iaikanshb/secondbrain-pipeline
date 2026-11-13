@@ -123,9 +123,12 @@ class BudgetExceeded(RuntimeError):
 # never raised automatically.
 DEFAULT_LIMITS = {
     "window_seconds": 3600,
-    "max_failed": 20,
+    # One logical call can produce up to len(keys)+2 HTTP attempts (the
+    # rotation retries), so the failed-attempt ceiling counts ATTEMPTS and
+    # must leave room for the rotation to find a healthy key.
+    "max_failed": 60,
     "max_held": 10,
-    "max_attempts": 200,
+    "max_attempts": 400,
 }
 
 BUDGET_POLICY_PATH = os.environ.get(

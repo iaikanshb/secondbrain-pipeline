@@ -1004,7 +1004,12 @@ class Supervisor:
                 not all(isinstance(c, str) and c.strip() for c in checks):
             return None, "receipt checks empty or malformed"
         if rec.get("session") != op.get("session"):
-            return None, "receipt from unknown session"
+            # An operation that was never dispatched has no session to bind
+            # to; its receipt is still bound by the op id, the attempt and
+            # the real evidence it carries.
+            if not (op.get("session") is None
+                    and rec.get("session") in (None, "")):
+                return None, "receipt from unknown session"
         if rec.get("outcome", "accepted") not in ("accepted", "blocked", "complete"):
             return None, "unknown checkpoint outcome"
         deadline = rec.get("defer_until")
@@ -1019,7 +1024,13 @@ class Supervisor:
         """(status, detail): complete (receipt dict) | none | malformed (str)."""
         op = st["operation"]
         rp = op.get("receipt_path")
-        if not rp or not os.path.exists(rp):
+        if not rp:
+            # A receipt may exist for the current attempt even when the
+            # operation was never dispatched (it waited out a free-lane
+            # limit): its path is derived from the operation id and attempt.
+            rp = os.path.join(self.state_dir, "receipts",
+                               f"{op['id']}-a{op['attempt']}.json")
+        if not os.path.exists(rp):
             return "none", "no receipt yet"
         rec, err = self._validate_receipt(rp, op)
         if rec is None:
@@ -1088,9 +1099,12 @@ class Supervisor:
 
     def _accept(self, st, receipt, now):
         op = st["operation"]
+        receipt_path = op.get("receipt_path") or os.path.join(
+            self.state_dir, "receipts", f"{op['id']}-a{op['attempt']}.json")
+        op["receipt_path"] = receipt_path
         op["status"] = "completed"
         op["accepted_evidence"] = receipt["evidence"]
-        op["receipt_hash"] = sha256_file(op["receipt_path"])
+        op["receipt_hash"] = sha256_file(receipt_path)
         op["completed_at"] = iso(now)
         st["last_accepted_milestone"] = op["milestone"]
         if receipt.get("note"):

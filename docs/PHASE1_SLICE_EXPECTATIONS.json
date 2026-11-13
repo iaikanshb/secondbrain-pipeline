@@ -1,0 +1,308 @@
+{
+ "acceptance": {
+  "a_false_pass_is_a_failure": "an assessment that claims PASS while a known defect above is present fails the slice (the H2 assessors were rejected for exactly this: 0/5 known FAIL and 0/9 PARTIAL detected)",
+  "every_slice_page": "must be source-first assessed against the ORIGINAL page image, with the findings compared to the expectations above",
+  "no_local_replacement": "a local VLM inventory is not an assessor",
+  "no_model_only_self_certification": "the assessor is not evidence of its own correctness; the expectation set above is the arbiter"
+ },
+ "at": "2026-10-21T16:25:00+00:00",
+ "course_expectations_note": "the tier-1 set now also covers the course pages the primary has viewed render by render (CMM L2 p26 so far). The remaining course pages still rest on the model-free token-coverage check: the visual pass over them is the next task.",
+ "expectations": [
+  {
+   "audit_grade": "PASS (V+D) in the H0 audit; the math was recomputed by the reviewer",
+   "id": "EML-L4-p21-ridge-objective",
+   "must_contain": [
+    "the ridge objective (squared error plus a lambda penalty)",
+    "the first-order condition -2X'(y - X beta_hat_R) + 2 lambda beta_hat_R = 0",
+    "the closed form of the ridge estimator, verbatim-correct"
+   ],
+   "page": "EML_Lecture4_GC.pdf p21",
+   "type": "formula"
+  },
+  {
+   "audit_grade": "PASS (D) in the H0 audit: the full derivation chain and the correlated-regressor caveats were captured",
+   "id": "EML-L4-p22-ridge-bias",
+   "must_contain": [
+    "the derivation chain: take the conditional expectation on X on both sides",
+    "Bias(beta_hat_R | X) = -lambda (X'X + lambda I)^-1 beta",
+    "the correlated-regressor caveat: the bias in each ridge estimator depends on the true values of beta1 and beta2 alongside lambda, n and r",
+    "the implication: ridge does NOT shrink the parameters independently towards zero when the regressors are correlated",
+    "the special case r = 0: ridge shrinks each variable to zero independently, irrespective of the size of the other true beta value"
+   ],
+   "page": "EML_Lecture4_GC.pdf p22",
+   "source_text_verified": "the native text layer of p22 states every point above, including the r = 0 case",
+   "type": "derivation"
+  },
+  {
+   "audit_grade": "PASS (V) in the H0 audit: all axes, curves, zones and labels were captured",
+   "id": "CMM-L5-p11-length-tension",
+   "known_noncritical_defect": "the x-range was given as '0-0.9' while the tick labels start at 0.1; the source itself carries an '09' typo at 0.9",
+   "must_contain": [
+    "the length-tension relation title",
+    "the force axis 0-18 lbs",
+    "three curves",
+    "the Control Zone",
+    "the Physiological range",
+    "the Tissue max marker",
+    "the 'Human forearm flexors' label"
+   ],
+   "page": "CMM_L5.pdf p11",
+   "type": "figure"
+  },
+  {
+   "audit_grade": "PASS (V+L) in the H0 audit: recruitment order, the circle distinction and the force axis were captured",
+   "id": "CMM-L5-p22-size-principle",
+   "must_contain": [
+    "the Motor Unit Size Principle title",
+    "the recruitment order small to large motor neurons",
+    "the recruited versus non-recruited circles",
+    "the force axis"
+   ],
+   "page": "CMM_L5.pdf p22",
+   "type": "figure"
+  },
+  {
+   "audit_grade": "H0 audit section 11: the model's claimed source_pdf/source_page are ignored throughout",
+   "id": "page-identity-discipline",
+   "must_contain": [
+    "the physical page identity comes from the client manifest, never from the model",
+    "the printed page number is a label and must not be confused with the physical page",
+    "the documented case: Gemma claimed source values '...' with page values 7 and 21 that matched PRINTED footers (BDA_L5 physical p19 and CMM_1992 physical p3) -- not invented, but not the trusted physical page either"
+   ],
+   "page": "all slice pages",
+   "type": "cross-cutting"
+  },
+  {
+   "audit_grade": "found by the slice's own source-first assessment: the first authored note wrote beta_2, was repaired and re-verified",
+   "id": "EML-L4-p27-elastic-net-penalty",
+   "must_contain": [
+    "the elastic-net penalty with an L1 and an L2 term",
+    "the second coefficient is alpha_2 (not beta_2): p(beta;alpha) = alpha_1||beta||_1 + alpha_2||beta||_2^2"
+   ],
+   "page": "EML_Lecture4_GC.pdf p27",
+   "type": "formula"
+  },
+  {
+   "audit_grade": "found by the slice's own source-first assessment: the first authored note omitted the bullet, was repaired and re-verified",
+   "id": "EML-L4-p12-regularization-basics",
+   "must_contain": [
+    "standardization",
+    "bias mechanisms of regularization (in contrast with OLS)"
+   ],
+   "page": "EML_Lecture4_GC.pdf p12",
+   "type": "content"
+  },
+  {
+   "audit_grade": "found by the slice's own source-first assessment: the objective was missing, was repaired and re-verified",
+   "id": "EML-L4-p14-lasso-objective",
+   "must_contain": [
+    "the LASSO optimization objective: a squared-error fit plus an L1 penalty on the coefficients"
+   ],
+   "page": "EML_Lecture4_GC.pdf p14",
+   "type": "formula"
+  },
+  {
+   "audit_grade": "found by the slice's own source-first assessment: the closing exchange and the conclusions were missing, were repaired and re-verified",
+   "id": "EML-L4-p41-closing-exchange",
+   "must_contain": [
+    "regularization prefers sparse solutions",
+    "after standardization LASSO retains large-signal variables and shrinks weaker ones to zero",
+    "what matters is signal strength, not the scale of a feature"
+   ],
+   "page": "EML_Lecture4_GC.pdf p41",
+   "type": "content"
+  },
+  {
+   "audit_grade": "hand-written by the primary from the ORIGINAL RENDER (the text layer of this page is only 'Figure Placeholder Slide' \u2014 the plan's image-only-behind-placeholder regression case)",
+   "id": "EML-L4-p8-contour-plots",
+   "must_contain": [
+    "the figure caption 'Fig. 1.1: Contour plots of LASSO, Ridge and Elastic Net'",
+    "the LASSO contour is a DIAMOND (the L1 ball) in the (beta_1, beta_2) plane, corners at (+/-1, 0) and (0, +/-1)",
+    "the Ridge contour is a CIRCLE (the L2 ball) of radius 1",
+    "the Elastic Net contour is a ROUNDED DIAMOND between the L1 and the L2 ball",
+    "both axes are beta_1 (horizontal) and beta_2 (vertical), each from -1.0 to 1.0 with ticks at -1.0, -0.5, 0.0, 0.5, 1.0",
+    "the three panels are labelled (a) LASSO, (b) Ridge and (c) Elastic Net"
+   ],
+   "page": "EML_Lecture4_GC.pdf p8",
+   "type": "figure"
+  },
+  {
+   "audit_grade": "hand-written by the primary from the ORIGINAL RENDER",
+   "id": "CMM-L5-p1-lecture-title",
+   "must_contain": [
+    "the section title 'L5' (Lecture 5) and nothing else",
+    "no other content: the page is a section title slide"
+   ],
+   "page": "CMM_L5.pdf p1",
+   "type": "slide"
+  },
+  {
+   "audit_grade": "hand-written by the primary from the ORIGINAL RENDER",
+   "id": "CMM-L5-p5-nervous-and-muscular-system",
+   "must_contain": [
+    "the title 'Nervous and Muscular system'",
+    "two labelled figures: 'Musculature' (an anatomical full-body muscle diagram with named muscles) and 'Nervous system' (a schematic of the brain, spinal cord and nerves)",
+    "the nervous-system schematic labels: Brain, Spinal Cord, Nerves",
+    "the legend: 'Central Nervous System (CNS)' in magenta and 'Peripheral Nervous System (PNS)' in blue",
+    "named muscles on the musculature figure, among them M. Frontalis, M. Deltoideus, M. Pectoralis major, M. Biceps brachii, M. Trapezius, M. Sternocleido-mastoideus, M. Gluteus medius, M. Gastrocnemius, M. Soleus"
+   ],
+   "page": "CMM_L5.pdf p5",
+   "type": "figure"
+  },
+  {
+   "audit_grade": "hand-written by the primary from the ORIGINAL RENDER",
+   "id": "CMM-L5-p18-total-tension",
+   "must_contain": [
+    "the title 'Total tension'",
+    "the y axis 'Muscle tension (lbs)' from 0 to 18",
+    "the top x axis 'Change in length (inches)' with ticks 0.1 to 0.9 (the source prints '09' at 0.9)",
+    "the label 'Human forearm flexors'",
+    "the three curves: 'Active + passive' (the solid upper curve with data points), 'Active' (the dashed inverted-U) and 'Passive' (the solid lower curve)",
+    "the shaded 'Control Zone'",
+    "the bottom axis labels 'Min', 'Physiological range muscle length', 'Max' and 'Tissue max'"
+   ],
+   "page": "CMM_L5.pdf p18",
+   "type": "figure"
+  },
+  {
+   "audit_grade": "hand-written by the primary from the ORIGINAL RENDER",
+   "id": "CMM-L5-p21-motor-unit",
+   "must_contain": [
+    "the title 'Motor Unit' and the caption 'Basic unit of Motor Control'",
+    "the labelled anatomy: Spinal cord, Motor neuron cell body, Nerve, Motor neuron axon, Muscle and Muscle fibers",
+    "the two examples 'Motor unit 1' and 'Motor unit 2' innervating their own fibre sets",
+    "the label 'Axon terminals at neuromuscular junctions'"
+   ],
+   "page": "CMM_L5.pdf p21",
+   "type": "figure"
+  },
+  {
+   "audit_grade": "hand-written by the primary from the ORIGINAL RENDER (p7 adds the skeletal system and the two red arrows to p5)",
+   "id": "CMM-L5-p7-three-systems",
+   "must_contain": [
+    "the title 'Nervous and Muscular system'",
+    "THREE labelled figures: 'Musculature', 'Skeletal system' and 'Nervous system'",
+    "the nervous-system labels Brain, Spinal Cord, Nerves and the legend CNS (magenta) / PNS (blue)",
+    "the two RED ARROWS between the musculature and the nervous system (the muscle and the nerve acting on each other)"
+   ],
+   "page": "CMM_L5.pdf p7",
+   "type": "figure"
+  },
+  {
+   "audit_grade": "hand-written by the primary from the ORIGINAL RENDER",
+   "id": "EML-L4-p18-standardization-summary",
+   "must_contain": [
+    "'OLS cares about X beta. Regularization also cares about beta.'",
+    "changing the units of X leaves X beta unchanged but changes the numerical magnitude of beta",
+    "without standardization, LASSO/Ridge can penalize the same substantive relationship differently simply because variables are measured in different units"
+   ],
+   "page": "EML_Lecture4_GC.pdf p18",
+   "type": "content"
+  },
+  {
+   "audit_grade": "hand-written by the primary from the ORIGINAL RENDER (the four steps of the ridge derivation)",
+   "id": "EML-L4-p21-ridge-derivation",
+   "must_contain": [
+    "the ridge objective: beta_hat_R = argmin_beta { (y - X beta)'(y - X beta) + lambda beta'beta }",
+    "the first-order condition: -2X'(y - X beta_hat_R) + 2 lambda beta_hat_R = 0",
+    "the normal equation: (X'X + lambda I) beta_hat_R = X'y",
+    "the closed form: beta_hat_R = (X'X + lambda I)^-1 X'y"
+   ],
+   "page": "EML_Lecture4_GC.pdf p21",
+   "type": "formula"
+  },
+  {
+   "audit_grade": "hand-written by the primary from the ORIGINAL RENDER",
+   "id": "EML-L4-p23-bias-variance-tradeoff",
+   "must_contain": [
+    "Var(beta_hat_OLS | X) = sigma^2 (X'X)^-1",
+    "Var(beta_hat_R | X) = sigma^2 (X'X + lambda I)^-1 X'X (X'X + lambda I)^-1",
+    "increasing lambda raises Bias^2 but lowers Variance",
+    "MSE(beta_hat) = Bias(beta_hat)^2 + Var(beta_hat) can fall even though the estimator has become biased",
+    "the reason regularization can outperform unbiased OLS in prediction"
+   ],
+   "page": "EML_Lecture4_GC.pdf p23",
+   "type": "content"
+  },
+  {
+   "audit_grade": "hand-written by the primary from the ORIGINAL RENDER (the second image-only-behind-placeholder case)",
+   "id": "EML-L4-p35-penalty-plots",
+   "must_contain": [
+    "the caption 'Fig. 1.2: Penalty Plots for LASSO, Ridge, Elastic Net and SCAD'",
+    "(a) LASSO Penalty: a V shape with a cusp at beta = 0 (penalty 0 to 5)",
+    "(b) Ridge Penalty: a parabola (penalty up to 25)",
+    "(c) Elastic Net Penalty: a smooth curve (penalty up to 15)",
+    "(d) SCAD Penalty: flat at about 3 for large |beta| with a linear segment and a cusp at 0",
+    "the axes are Penalty (vertical) and beta (horizontal, about -5 to 5)"
+   ],
+   "page": "EML_Lecture4_GC.pdf p35",
+   "type": "figure"
+  },
+  {
+   "audit_grade": "hand-written by the primary from the ORIGINAL RENDER",
+   "id": "EML-L4-p38-standardization-numerical",
+   "must_contain": [
+    "the title 'Numerical Example: Standardized vs Raw X'",
+    "the plot title 'Effect of Standardization'",
+    "the two series: 'Original X' (solid blue circles) and 'Standardized X' (dashed orange squares)",
+    "the same y values (about 2.2, 2.8, 4.5, 3.7, 5.5) on a compressed x range: the original x runs 1 to 5, the standardized x roughly -1.5 to 1.5",
+    "the axes Y (about 2.2 to 5.5) and 'X or Standardized X'"
+   ],
+   "page": "EML_Lecture4_GC.pdf p38",
+   "type": "figure"
+  },
+  {
+   "audit_grade": "hand-written by the primary from the ORIGINAL RENDER (the scale bars were the omission the source-first assessment reported)",
+   "id": "CMM-L2-p26-extracellular-recording",
+   "must_contain": [
+    "the title 'Extracellular recording'",
+    "panel A: the cell diagram with the zones 1, 2 and 3 and the traces 'Extracellular recording', 'Background noise a ~ Sigma_s, a ~ 1/sigma', 'Multiunit activity a ~ [0.5:1.5]' and 'Single-unit activity a ~ [1:5:4]'",
+    "panel B: the 'Raw signal' trace, the 'Low pass filter' arrow to the 'Local field potential' trace, and the 'High pass filter' arrow to the 'Spiking activity' trace",
+    "the scale bars: '0.2 mV' (vertical) and '0.1 second' (horizontal)",
+    "the definition of Local field potentials (LFP) as transient electrical signals generated by the summed and synchronous electrical activity of the individual cells in the tissue (Wikipedia)",
+    "the red emphasis: 'Restricted to small number of neurons in an area of brain'",
+    "the citation 'Bozer et al, 2017' and the source URL"
+   ],
+   "page": "CMM_L2.pdf p26",
+   "type": "figure"
+  }
+ ],
+ "expectations_note": "the tier-1 set now also carries the four items the slice's own source-first assessment found in the AUTHORED material; each was repaired once and re-verified, and each is now an acceptance criterion for the page",
+ "provenance": "items 1-4 come from the primary's H0 source-fidelity audit (docs/H0_GEMMA_SOURCE_FIDELITY_AUDIT.md), which was written by viewing the original renders and the native PDF text; item 5 was written by reading the native text layer of EML_Lecture4_GC.pdf p22 directly; the audit's recorded caveats are reproduced verbatim.",
+ "purpose": "the INDEPENDENT expectation set for the Phase 1 two-lecture slice: hand-specified correct symbols, source facts, interpretive requirements and problem subparts, written from the ORIGINAL SOURCE (never from the model's output). It is the acceptance criteria for the slice's full-page source-first assessment and the core of the Phase 5 regression set.",
+ "regression_set_core": {
+  "items": [
+   "ridge objective scaling and stationarity (EXERCISED by EML-L4-p21/p22)",
+   "correlated-predictor LASSO reasoning (EXERCISED by EML-L4-p22)",
+   "unit conversion (not exercised by this slice)",
+   "graph panels with different axes (not exercised by this slice)",
+   "physical versus printed page confusion (EXERCISED by page-identity-discipline)",
+   "muscle overlap versus productive force (EXERCISED by CMM-L5-p11)",
+   "image-only content behind placeholder text (not exercised by this slice)",
+   "dropped problem subparts (not exercised by this slice)",
+   "cross-course concepts that must stay distinct (not exercised by this slice)"
+  ],
+  "note": "the plan's Phase 5 regression set; the items this slice directly exercises are marked"
+ },
+ "schema": "secondbrain.phase1.slice-expectations.v1",
+ "slice": {
+  "CMM_L5.pdf": {
+   "document_sha256": "3c2abb30535bbb8c3c611dc61c78f8efe334a82c386aebb7cddd36ae5a62e36d",
+   "pages": [
+    11,
+    22
+   ]
+  },
+  "EML_Lecture4_GC.pdf": {
+   "document_sha256": "79aedbbdba1b113d6b1f38126705c23e63bbe61647b156939dffe8482f923d88",
+   "pages": [
+    21,
+    22
+   ]
+  }
+ },
+ "visual_only_pages": {
+  "count": 13,
+  "note": "all 13 visual-only pages now carry a hand-written expectation written by the primary from the ORIGINAL RENDER (the text layer of those pages is only a title or a placeholder, so a text-layer check could never judge them)"
+ }
+}

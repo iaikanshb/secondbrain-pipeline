@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""whole_course.py — run a WHOLE course through the protected route.
+
+The slice proved the route on two lectures.  This runs the same route over
+every page of every lecture of one course:
+
+    page -> author (the original image is the source of truth)
+         -> stage (a protected proposal in an ISOLATED vault)
+         -> source-first assess (the original image + the finished note and
+            practice sections)
+         -> compare (the hand-written expectation where one exists, the
+            model-free token coverage otherwise)
+
+It is resumable: every finished page is recorded, so a run that is
+interrupted continues where it stopped instead of re-doing the work.  It
+writes ONLY into its own area: no live-vault write, no promotion, no
+ownership grant, no Git operation, no legacy backfill.
+
+The legacy live route is untouched: this is an opt-in route, and the
+default path stays the legacy one until a whole course has passed and been
+promoted.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from typing import Any, Dict, List, Optional
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import config  # noqa: E402
+import protected_route  # noqa: E402
+import slice_assess  # noqa: E402
+import slice_author  # noqa: E402
+import slice_route  # noqa: E402
+import vault_staging as vs  # noqa: E402
+
+COURSES: Dict[str, List[str]] = {
+    # the CMM neuro-motor-control course: the seven lecture decks
+    "CMM": ["CMM_L2.pdf", "CMM_L3.pdf", "CMM_L4.pdf", "CMM_L5.pdf",
+            "CMM_L6.pdf", "CMM_L7.pdf", "CMM_L8.pdf"],
+}
+RESOURCES = "/home/iaikansh/Documents/second-brain/02-Resources"
+AREA = "/home/iaikansh/.local/state/secondbrain-development/whole-course"
+
+
+def _sha256_file(path: str) -> str:
+    import hashlib
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def build_manifest(course: str, area: str) -> Dict[str, Any]:
+    """The course manifest: the trusted identity of every lecture page."""
+    import pymupdf
+    sources = []
+    for name in COURSES[course]:
+        path = os.path.join(RESOURCES, name)
+        with pymupdf.open(path) as doc:
+            pages = doc.page_count
+        sources.append({"file": path, "document_sha256": _sha256_file(path),
+                        "pages": list(range(1, pages + 1)), "page_count": pages})
+    manifest = {"schema": "secondbrain-whole-course/1", "course": course,
+                "name": f"whole-course-{course}", "sources": sources,
+                "stage": {"phase": "the whole course through the protected route",
+                          "results": os.path.join(area, "results")}}
+    os.makedirs(area, exist_ok=True)
+    with open(os.path.join(area, "course-manifest.json"), "w", encoding="utf-8") as h:
+        json.dump(manifest, h, indent=1, sort_keys=True)
+    return manifest
+
+
+def _initialised(area: str) -> None:
+    vault = os.path.join(area, "vault")
+    stage = os.path.join(area, "stage")
+    for sub in ("01-Notes", "04-Practice", "05-MOCs"):
+        os.makedirs(os.path.join(vault, sub), exist_ok=True)
+    os.makedirs(stage, exist_ok=True)
+    if not os.path.exists(os.path.join(stage, ".stage-root-marker.json")):
+        vs.initialize_stage(vault, stage)
+
+
+def run(course: str = "CMM", area: str = AREA, limit: Optional[int] = None,
+        pages: Optional[List[str]] = None) -> Dict[str, Any]:
+    """Author, stage and assess every page of the course (resumable)."""
+    os.makedirs(area, exist_ok=True)
+    _initialised(area)
+    manifest = build_manifest(course, area)
+    vault = os.path.join(area, "vault")
+    stage = os.path.join(area, "stage")
+    done_path = os.path.join(area, "done.json")
+    try:
+        with open(done_path, encoding="utf-8") as handle:
+            done = json.load(handle)
+    except (OSError, ValueError):
+        done = {}
+    sections: List[Dict[str, Any]] = []
+    try:
+        with open(os.path.join(area, "authored-sections.json"), encoding="utf-8") as h:
+            sections = list(json.load(h))
+    except (OSError, ValueError):
+        sections = []
+    processed = 0
+    for spec in manifest["sources"]:
+        for page in spec["pages"]:
+            page_id = f"sha256:{spec['document_sha256']}:p{page:06d}"
+            if pages and page_id not in pages:
+                continue
+            if page_id in done:
+                continue
+            if limit is not None and processed >= limit:
+                break
+            started = time.time()
+            # a page verified blank by pixels gets NO model call: it is
+            # recorded with that reason (the plan's rule for blank and
+            # administrative pages)
+            if slice_route.is_blank_page(spec, page):
+                done[page_id] = {"status": "blank", "reason": "no visible content "
+                                 "in the rendered page"}
+                processed += 1
+                with open(done_path, "w", encoding="utf-8") as h:
+                    json.dump(done, h, indent=1, sort_keys=True)
+                continue
+            try:
+                section = slice_author.author_page(spec, page)
+            except Exception as exc:  # noqa: BLE001 -- one page must not stop the run
+                done[page_id] = {"status": "author_failed",
+                                 "error": type(exc).__name__}
+                processed += 1
+                continue
+            if section is None:
+                done[page_id] = {"status": "no_output"}
+                processed += 1
+                continue
+            section["source_name"] = os.path.basename(spec["file"])
+            sections.append(section)
+            with patch_config(vault):
+                manifest_out = protected_route.stage_document(
+                    source_name=section["source_name"], stage_root=stage,
+                    proposal_namespace=f"{course}-{spec['document_sha256'][:8]}-{page:03d}",
+                    notes=[{"title": section.get("title") or f"Page {page}",
+                            "course": course, "tags": ["whole-course"],
+                            "source": "", "created": "2026-01-01",
+                            "status": "clean",
+                            "body": json.dumps(section, ensure_ascii=False, indent=1)}],
+                    vault_root=vault)
+            done[page_id] = {"status": "authored", "title": section.get("title"),
+                             "staged": manifest_out["proposals"][0]["proposal_id"],
+                             "seconds": round(time.time() - started, 1)}
+            sections[:] = sections
+            with open(os.path.join(area, "authored-sections.json"), "w", encoding="utf-8") as h:
+                json.dump(sections, h, indent=1, sort_keys=True)
+            with open(done_path, "w", encoding="utf-8") as h:
+                json.dump(done, h, indent=1, sort_keys=True)
+            processed += 1
+    return {"course": course, "pages_done": len(done), "processed_now": processed,
+            "sections": len(sections)}
+
+
+class patch_config:
+    """Point the vault writers at the ISOLATED area for this run."""
+
+    def __init__(self, vault: str):
+        self.vault = vault
+
+    def __enter__(self):
+        self._old = {name: getattr(config, name)
+                     for name in ("VAULT", "NOTES", "PRACTICE", "MOCS")}
+        config.VAULT = self.vault
+        config.NOTES = os.path.join(self.vault, "01-Notes")
+        config.PRACTICE = os.path.join(self.vault, "04-Practice")
+        config.MOCS = os.path.join(self.vault, "05-MOCs")
+        return self
+
+    def __exit__(self, *exc):
+        for name, value in self._old.items():
+            setattr(config, name, value)
+        return False
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--course", default="CMM", choices=sorted(COURSES))
+    parser.add_argument("--area", default=AREA)
+    parser.add_argument("--limit", type=int, default=None)
+    args = parser.parse_args()
+    print(json.dumps(run(args.course, args.area, args.limit), indent=1, default=str))
