@@ -84,8 +84,8 @@ def unload() -> None:
 
 # ---- cleanup: conservative, auditable ------------------------------------
 
-def _repeat_block_start(lines: list[str], min_line_len: int) -> int | None:
-    """Index where a trailing repeated BLOCK begins, or None.
+def _repeat_block_start(lines: list[str], min_line_len: int) -> "tuple[int, list[str]] | None":
+    """(index, block) where a trailing repeated BLOCK begins, or None.
 
     A single repeated line is not evidence of a loop (tables, running
     heads and template lines legitimately repeat). Trim only when the
@@ -102,10 +102,33 @@ def _repeat_block_start(lines: list[str], min_line_len: int) -> int | None:
         if j is not None:
             block_len = i - j
             if i + block_len <= n and lines[j:i] == lines[i:i + block_len]:
-                return i  # verified: the block repeats fully after itself
+                return i, list(lines[j:i])  # verified: the block repeats fully after itself
         if key not in seen:
             seen[key] = i
     return None
+
+
+def _tail_is_pure_repetition(lines: list[str], start: int,
+                             block: list[str]) -> bool:
+    """True when EVERYTHING after ``start`` is a repetition of ``block``.
+
+    A generation degeneration repeats the same block to the very end.  A
+    page that merely CONTAINS a repeated block -- mirrored diagram labels,
+    a repeated header plus its own unique content -- still has unique
+    content after it.  Cutting that suffix would silently delete real
+    content, so the cleanup keeps everything instead.
+    """
+    if not block:
+        return False
+    tail = list(lines[start:])
+    while tail and not tail[-1].strip():
+        tail.pop()  # trailing blank lines are not content
+    if not tail or len(tail) % len(block) != 0:
+        return False
+    for offset in range(0, len(tail), len(block)):
+        if tail[offset:offset + len(block)] != block:
+            return False
+    return True
 
 
 def _strip_orphan_fence(text: str) -> tuple[str, bool]:
@@ -131,16 +154,27 @@ def cleanup(raw: str) -> tuple[str, list[str], str | None]:
     reasons: list[str] = []
     kept_raw: str | None = None
     lines = raw.split("\n")
-    i = _repeat_block_start(lines, min_line_len=15)
-    if i is not None:
-        text = "\n".join(lines[:i]).strip()
-        kept_raw = raw
-        if len(text) >= 200:
-            reasons.append("repair: loop-cut applied (verified repeated block)")
-        else:  # the cut would leave very little -- suspicious, keep it all
+    repeat = _repeat_block_start(lines, min_line_len=15)
+    if repeat is not None:
+        i, block = repeat
+        if not _tail_is_pure_repetition(lines, i, block):
+            # A repeated block with UNIQUE content after it is not a
+            # degeneration (the 8cfb2f9 mirrored-label case): keep
+            # everything and say so instead of deleting the unique suffix.
             text = raw.strip()
+            kept_raw = raw
             reasons.append(
-                "review: possible generation loop, full raw content kept")
+                "review: repeated block with a unique suffix, full raw "
+                "content kept")
+        else:
+            text = "\n".join(lines[:i]).strip()
+            kept_raw = raw
+            if len(text) >= 200:
+                reasons.append("repair: loop-cut applied (verified repeated block)")
+            else:  # the cut would leave very little -- suspicious, keep it all
+                text = raw.strip()
+                reasons.append(
+                    "review: possible generation loop, full raw content kept")
     else:
         text = raw.strip()
     text, fenced = _strip_orphan_fence(text)

@@ -42,6 +42,7 @@ import glm_ocr  # noqa: E402
 import ground_ocr  # noqa: E402
 import moc  # noqa: E402
 import practice  # noqa: E402
+import protected_route  # noqa: E402
 import textbook_index  # noqa: E402
 import vault  # noqa: E402
 import zai_client  # noqa: E402
@@ -674,6 +675,7 @@ def _process_doc(pdf_path: str) -> None:
             except OSError as e:
                 _log_err(f"cannot re-read note {p}: {e}")
         missing = coverage.check_coverage(transcript, note_bodies)
+        recovered = []
         if missing:
             print(f"  coverage: {len(missing)} page(s) uncovered, recovering...")
             recovered_flags = []
@@ -694,9 +696,19 @@ def _process_doc(pdf_path: str) -> None:
             )
             touched += recovered
             print(f"  recovered {len(recovered)} note(s)")
+            # Recovered notes are notes of THIS lecture: they belong in the
+            # map and in the cards, not only in the commit.  (The coverage
+            # check itself still uses the initially filed bodies.)
+            for p in recovered:
+                try:
+                    with open(p, encoding="utf-8") as f:
+                        note_bodies.append(f.read())
+                except OSError as e:
+                    _log_err(f"cannot re-read recovered note {p}: {e}")
 
         course = vault.note_course(written[0]) if written else ""
-        note_titles = [os.path.splitext(os.path.basename(p))[0] for p in written]
+        note_titles = [os.path.splitext(os.path.basename(p))[0]
+                       for p in written + recovered]
         moc_path = moc.build_lecture_moc(name, course, note_titles, today)
         if moc_path:
             touched.append(moc_path)
@@ -821,22 +833,130 @@ def main() -> None:
         wipe()
         return
     smoke = "--smoke" in sys.argv
+    protected_stage = _protected_stage_root(sys.argv)
 
     glm_ocr.warmup()  # pay the model load once, not on the first page
     try:
-        _run(smoke)
+        _run(smoke, protected_stage)
     finally:
         glm_ocr.unload()
 
 
-def _run(smoke: bool) -> None:
-    _reindex_sources()
+def _protected_stage_root(argv) -> "str | None":
+    """Explicit opt-in protected route: stage documents instead of writing them.
+
+    The legacy live route stays the default.  ``--protected-stage <dir>``
+    requires an ABSOLUTE, already initialized outside-vault stage root; the
+    route never auto-initializes one (that would adopt unknown artifacts).
+    """
+    if "--protected-stage" not in argv:
+        return None
+    index = argv.index("--protected-stage")
+    if index + 1 >= len(argv):
+        raise SystemExit("--protected-stage requires an absolute stage root path")
+    root = argv[index + 1]
+    if not os.path.isabs(root):
+        raise SystemExit("--protected-stage requires an absolute stage root path")
+    return root
+
+
+def _proposal_namespace(name: str) -> str:
+    """A stable, valid proposal namespace derived from the source filename."""
+    slug = re.sub(r"[^A-Za-z0-9._-]", "-", name)[:64].strip("-.")
+    return "doc-" + (slug or "source")
+
+
+def _opening_projection(candidates) -> "dict[str, str]":
+    """Opening lines projected from the PREPARED bodies (no live note read).
+
+    The accepted legacy helper reads the written note; the protected route
+    has not written anything yet, so the equivalent line is derived from the
+    prepared body itself.
+    """
+    lines: "dict[str, str]" = {}
+    for record in candidates:
+        body = record.get("body") or ""
+        picked = [line.strip() for line in body.splitlines()
+                  if line.strip() and not line.strip().startswith("#")]
+        lines[record["title"]] = picked[0][:150] if picked else ""
+    return lines
+
+
+def _process_doc_protected(pdf_path: str, stage_root: str) -> dict:
+    """Stage ONE document as protected proposals; write NOTHING to the vault.
+
+    Same transcription, classification and preparation as the legacy route,
+    but every produced document becomes a staged proposal and the run
+    manifest records the read-only ownership facts.  No live note/practice/
+    MOC write, no Git commit, no flashcards, no ``done.json`` mark and no
+    source re-index happen on this path.
+
+    The course MOC is deliberately NOT staged here: its aggregate needs the
+    complete lecture catalogue of the course, which only exists at
+    promotion time.
+    """
+    name = os.path.basename(pdf_path)
+    res = _full_transcript(pdf_path)
+    if res is None:
+        _log_err(f"{name}: unrecoverable transcript, SKIPPED")
+        return {}
+    pages, review = res
+    transcript = "\n\n".join(
+        f"--- page {i} ---\n{t}" for i, t in enumerate(pages, 1) if t.strip()
+    )
+    if len(transcript.strip()) < _MIN_PAGE_CHARS:
+        _log_err(f"{name}: transcript effectively empty, SKIPPED")
+        return {}
+
+    doc_type = classify.classify_document(transcript, filename=name)
+    today = datetime.date.today().isoformat()
+    namespace = _proposal_namespace(name)
+
+    if doc_type == "practice":
+        candidate = practice.prepare_candidate(transcript, name, review)
+        manifest = protected_route.stage_document(
+            source_name=name, stage_root=stage_root,
+            proposal_namespace=namespace, practice_candidate=candidate,
+            vault_root=config.VAULT)
+    else:
+        candidates = filing.prepare_candidates(transcript, name, review)
+        titles = [candidate["title"] for candidate in candidates]
+        course = candidates[0]["course"] if candidates else ""
+        lecture_candidate = None
+        if len(titles) >= 2:
+            lecture_candidate = moc.prepare_lecture_candidate(
+                name, course, titles, today,
+                opening_lines=_opening_projection(candidates))
+        manifest = protected_route.stage_document(
+            source_name=name, stage_root=stage_root,
+            proposal_namespace=namespace, notes=candidates,
+            lecture_moc_candidate=lecture_candidate, vault_root=config.VAULT)
+
+    proposals = manifest.get("proposals", [])
+    print(f"  staged {len(proposals)} proposal(s) for {name} "
+          f"(no live write)")
+    for proposal in proposals:
+        print(f"    {proposal['relative_path']} [{proposal['ownership']}]")
+    return manifest
+
+
+def _run(smoke: bool, protected_stage: "str | None" = None) -> None:
+    if protected_stage:
+        marker = os.path.join(protected_stage, ".stage-root-marker.json")
+        if not os.path.exists(marker):
+            raise SystemExit(
+                "protected stage root is not initialized: "
+                + protected_stage + " (initialize it explicitly first)")
+        # The protected route never touches the live vault, so the source
+        # re-index (which rewrites vault state) is skipped on this path.
+    else:
+        _reindex_sources()
     docs = _doc_order()
     if smoke:
         docs = docs[:1]
         print(f"SMOKE: limiting to {len(docs)} doc")
     print(f"{len(docs)} doc(s) to process, oldest first")
-    done = _load_done()
+    done = {} if protected_stage else _load_done()
     for i, (path, key) in enumerate(docs, 1):
         name = os.path.basename(path)
         if name in done:
@@ -844,7 +964,10 @@ def _run(smoke: bool) -> None:
             continue
         print(f"=== {i}/{len(docs)} {name} (order key {key[:10]})")
         try:
-            _process_doc(path)
+            if protected_stage:
+                _process_doc_protected(path, protected_stage)
+            else:
+                _process_doc(path)
         except Exception as e:
             _log_err(f"{name}: {type(e).__name__}: {str(e)[:300]}")
             print(f"[{name}] FAILED, continuing with next doc")

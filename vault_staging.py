@@ -2095,6 +2095,623 @@ def _publish_locked(stack: contextlib.ExitStack, v_fd: int, v_id: tuple,
     return published_manifest
 
 
+def decide_existing_promotion(vault_root: str, stage_root: str,
+                              proposal_id: str,
+                              trusted_commits: "list[str] | None" = None
+                              ) -> dict:
+    """READ-ONLY promotion DECISION for an ALREADY EXISTING target.
+
+    The staging, backup-preparation and publication primitives each own one
+    step, but nothing yet states WHO may replace a target that already
+    exists.  This function supplies that authority as a decision plus its
+    evidence -- it never writes, never promotes, never rolls back and never
+    grants ownership.
+
+    It decides from the actual records, never from titles, model metadata or
+    equal bytes:
+
+    ``publishable``       the target is pipeline-OWNED (the accepted
+                          ownership inspector, with explicitly supplied
+                          trusted commits), its current bytes still equal
+                          the base that was captured when the proposal was
+                          staged, and a verified backup preparation exists.
+    ``approval_required`` the target is PROTECTED (edited, untracked or not
+                          provably pipeline-authored) but unchanged since
+                          staging and backed up: replacing it needs an
+                          explicit human approval, never an automatic run.
+    ``refused``           the target changed since staging, vanished, is
+                          not a regular file, or has no verified backup.
+
+    The evidence is returned with the decision: the recorded base hash, the
+    fresh current hash, the ownership class and the backup state.
+    """
+    with contextlib.ExitStack() as stack:
+        v_fd, v_id, s_fd, s_id = _validate_roots(vault_root, stage_root)
+        stack.callback(os.close, v_fd)
+        stack.callback(os.close, s_fd)
+        pid = _validate_proposal_id(proposal_id)
+        _require_marker(s_fd, s_id, stage_root, v_id, vault_root)
+
+        proposals_fd = _open_dir_in(s_fd, "proposals", must=False)
+        if proposals_fd is None:
+            raise IncompleteProposalError(
+                "no staged proposal with this id; the decision never "
+                "creates one")
+        assert proposals_fd is not None
+        stack.callback(os.close, proposals_fd)
+        pid_fd = _open_dir_in(proposals_fd, pid, must=False)
+        if pid_fd is None:
+            raise IncompleteProposalError(
+                "no staged proposal with this id; the decision never "
+                "creates one")
+        assert pid_fd is not None
+        stack.callback(os.close, pid_fd)
+        manifest_bytes = _read_file_in(pid_fd, "manifest.json")
+        if manifest_bytes is None:
+            raise IncompleteProposalError(
+                "the proposal is not ready; the decision never creates one")
+        manifest = _parse_json_bytes(manifest_bytes, "proposal manifest")
+        _validate_manifest(manifest, pid)
+        intent = _load_json_in(pid_fd, "intent.json", "proposal intent")
+        _validate_intent(intent)
+        rel = manifest["relative_path"]
+        parts = _validate_relative_path(rel)
+
+        evidence = {
+            "proposal_id": pid,
+            "relative_path": rel,
+            "recorded_base": manifest["base"],
+            "target_state": manifest["target_state"],
+        }
+
+        if manifest["base"]["state"] != "present":
+            return {"decision": "refused",
+                    "reasons": ["the proposal binds an absent target; use "
+                                "publish_new for that case"],
+                    "evidence": evidence}
+
+        # a verified backup preparation must exist before anything may
+        # replace an existing target
+        preparations_fd = _open_dir_in(s_fd, "preparations", must=False)
+        backup_ready = False
+        if preparations_fd is not None:
+            stack.callback(os.close, preparations_fd)
+            prep_pid_fd = _open_dir_in(preparations_fd, pid, must=False)
+            if prep_pid_fd is not None:
+                stack.callback(os.close, prep_pid_fd)
+                prep_manifest_bytes = _read_file_in(prep_pid_fd, "manifest.json")
+                if prep_manifest_bytes is not None:
+                    prep_manifest = _parse_json_bytes(
+                        prep_manifest_bytes, "preparation manifest")
+                    backup_ready = (prep_manifest.get("base", {}).get("state")
+                                    == "present")
+        evidence["backup_ready"] = backup_ready
+        if not backup_ready:
+            return {"decision": "refused",
+                    "reasons": ["no verified backup preparation for this "
+                                "existing target"],
+                    "evidence": evidence}
+
+        # FRESH current bytes of the target, below the held vault fd
+        state, data, _ident = _snapshot_target(v_fd, parts)
+        if state != "present" or data is None:
+            return {"decision": "refused",
+                    "reasons": ["the target is no longer present"],
+                    "evidence": evidence}
+        current_sha = _sha(data)
+        evidence["current_sha256"] = current_sha
+        evidence["current_size"] = len(data)
+        if current_sha != manifest["base"]["sha256"]:
+            return {"decision": "refused",
+                    "reasons": ["the target changed since the proposal was "
+                                "staged; the whole edited file stays "
+                                "protected"],
+                    "evidence": evidence}
+
+        ownership = inspect_target_ownership(vault_root, rel,
+                                             list(trusted_commits or []))
+        evidence["ownership"] = ownership.get("class")
+        if evidence["ownership"] == "owned":
+            return {"decision": "publishable",
+                    "reasons": ["the target is pipeline-owned, unchanged "
+                                "since staging and backed up"],
+                    "evidence": evidence}
+        if evidence["ownership"] == "protected":
+            return {"decision": "approval_required",
+                    "reasons": ["the target is protected (edited, untracked "
+                                "or not provably pipeline-authored); "
+                                "replacing it needs an explicit approval"],
+                    "evidence": evidence}
+        return {"decision": "refused",
+                "reasons": ["the target ownership is unknown: "
+                            + str(evidence["ownership"])],
+                "evidence": evidence}
+
+
+_EXISTING_PUBLICATION_INTENT_SCHEMA = "phase0-existing-publication-intent/1"
+_EXISTING_PUBLICATION_MANIFEST_SCHEMA = "phase0-existing-publication-manifest/1"
+_EXISTING_ROLLBACK_SCHEMA = "phase0-existing-rollback/1"
+
+
+def _load_present_preparation(prep_pid_fd: int, pid: str, rel: str,
+                              v_id: tuple, s_id: tuple, stage_path: str,
+                              source: dict, proposal: dict) -> tuple[dict, dict]:
+    """The PREPARED records of an EXISTING-target proposal.
+
+    The absent-target loader refuses a present base; this one refuses an
+    absent base instead.  Both verify the schema, the state and every
+    binding, and the backup artifact is verified against the recorded
+    base bytes -- a missing or altered backup fails closed.
+    """
+    intent_bytes = _read_file_in(prep_pid_fd, "intent.json")
+    manifest_bytes = _read_file_in(prep_pid_fd, "manifest.json")
+    if intent_bytes is None or manifest_bytes is None:
+        raise IncompleteProposalError("preparation records missing")
+    intent = _parse_json_bytes(intent_bytes, "preparation intent")
+    manifest = _parse_json_bytes(manifest_bytes, "preparation manifest")
+    if intent.get("schema") != _PREPARATION_INTENT_SCHEMA:
+        raise IncompleteProposalError("preparation intent schema unrecognized")
+    if intent.get("state") != _PREPARATION_STATE:
+        raise IncompleteProposalError("preparation intent state is not prepared-backup")
+    if manifest.get("schema") != _PREPARATION_MANIFEST_SCHEMA:
+        raise IncompleteProposalError("preparation manifest schema unrecognized")
+    if manifest.get("state") != _PREPARATION_STATE:
+        raise IncompleteProposalError("preparation state is not prepared-backup")
+    for field in ("proposal_id", "vault_root_id", "stage_root_id",
+                  "stage_root", "relative_path", "source", "proposal",
+                  "base"):
+        if intent.get(field) != manifest.get(field):
+            raise IncompleteProposalError(
+                f"preparation intent/manifest binding mismatch: {field}")
+    if manifest.get("proposal_id") != pid:
+        raise StagingError("preparation proposal id binding mismatch")
+    if manifest.get("relative_path") != rel:
+        raise StagingError("preparation relative path binding mismatch")
+    if list(manifest.get("vault_root_id", [])) != list(v_id):
+        raise BaseConflictError("vault root replaced since preparation")
+    if list(manifest.get("stage_root_id", [])) != list(s_id):
+        raise StagingError("stage root replaced since preparation")
+    if manifest.get("stage_root") != stage_path:
+        raise StagingError("stage root renamed since preparation")
+    if manifest.get("source") != source:
+        raise IncompleteProposalError("preparation was made from different source records")
+    if manifest.get("proposal") != proposal:
+        raise IncompleteProposalError("preparation binds different proposal content")
+    base = manifest.get("base")
+    if not isinstance(base, dict) or base.get("state") != "present":
+        raise BaseConflictError(
+            "the prepared base is absent: only an existing target may be replaced")
+    _validate_base_block(base, "preparation manifest")
+    backup = manifest.get("backup")
+    if not isinstance(backup, dict) or backup.get("state") != "present":
+        raise IncompleteProposalError("preparation backup is not a present-target record")
+    if backup.get("sha256") != base.get("sha256") or \
+            backup.get("size") != base.get("size"):
+        raise IncompleteProposalError("preparation backup does not match the base")
+    _verify_preparation_backup(prep_pid_fd, base)
+    return intent, manifest
+
+
+def _atomic_replace_in(parent_fd: int, name: str, data: bytes,
+                        temp_name: str) -> "list[int]":
+    """Replace a file's content ATOMICALLY inside a held directory fd.
+
+    The new bytes are written to a fresh file in the SAME directory,
+    fsynced, and renamed over the target: the target is never missing and
+    never half-written.  Returns the new file's identity.
+    """
+    try:
+        tmp_fd = os.open(temp_name,
+                          os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW,
+                          0o600, dir_fd=parent_fd)
+    except OSError as exc:
+        raise StagingError(
+            f"cannot create the replacement file: {type(exc).__name__}") from exc
+    try:
+        with os.fdopen(tmp_fd, "wb", closefd=True) as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(temp_name, dir_fd=parent_fd)
+        raise
+    try:
+        os.rename(temp_name, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+    except OSError as exc:
+        with contextlib.suppress(OSError):
+            os.unlink(temp_name, dir_fd=parent_fd)
+        raise StagingError(
+            f"atomic replacement failed: {type(exc).__name__}") from exc
+    os.fsync(parent_fd)
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                 dir_fd=parent_fd)
+    try:
+        ident = _stable_id(os.fstat(fd))
+    finally:
+        os.close(fd)
+    return ident
+
+
+def publish_existing(vault_root: str, stage_root: str, proposal_id: str,
+                      trusted_commits: "list[str] | None" = None,
+                      approved: bool = False) -> dict:
+    """Atomically REPLACE an EXISTING target from a prepared proposal.
+
+    Preconditions, all verified BEFORE the first byte is written:
+
+      * the proposal is READY (staged) and PREPARED (a verified backup of
+        the current target);
+      * the target still holds exactly the base captured at staging (the
+        conflict re-check) -- an edited file is never silently rebound;
+      * the promotion decision is ``publishable`` (pipeline-owned), or
+        ``approval_required`` WITH an explicit ``approved`` flag.  A
+        protected target is never replaced automatically.
+
+    The replace is ATOMIC: the new bytes are written to a fresh file in
+    the target's own directory, fsynced and renamed over the target, so
+    the target is never missing and never half-written.
+
+    The journal lives outside the vault under
+    ``publications/<proposal_id>/``: an immutable intent written BEFORE
+    the rename, the private payload copy, and the published manifest with
+    the new target identity plus the identity of the replaced file (the
+    rollback source).
+
+    Crash/replay: an interrupted replace may be completed only when the
+    target really IS the published payload (identity and bytes); the
+    intent is never rewritten and a target that still holds the old bytes
+    is reported, not replaced twice.
+
+    This function never creates or repairs a staged or prepared record,
+    never rolls back, never grants ownership and is not wired into any
+    default route.
+    """
+    with contextlib.ExitStack() as stack:
+        v_fd, v_id, s_fd, s_id = _validate_roots(vault_root, stage_root)
+        stack.callback(os.close, v_fd)
+        stack.callback(os.close, s_fd)
+        pid = _validate_proposal_id(proposal_id)
+        _require_marker(s_fd, s_id, stage_root, v_id, vault_root)
+
+        proposals_fd = _open_dir_in(s_fd, "proposals", must=False)
+        if proposals_fd is None:
+            raise IncompleteProposalError(
+                "no staged proposal with this id; publication never creates one")
+        stack.callback(os.close, proposals_fd)
+        pid_fd = _open_dir_in(proposals_fd, pid, must=False)
+        if pid_fd is None:
+            raise IncompleteProposalError(
+                "no staged proposal with this id; publication never creates one")
+        stack.callback(os.close, pid_fd)
+        manifest_bytes = _read_file_in(pid_fd, "manifest.json")
+        if manifest_bytes is None:
+            raise IncompleteProposalError(
+                "the proposal is not ready; publication never creates one")
+        manifest = _parse_json_bytes(manifest_bytes, "proposal manifest")
+        _validate_manifest(manifest, pid)
+        intent = _load_json_in(pid_fd, "intent.json", "proposal intent")
+        _validate_intent(intent)
+        rel = manifest["relative_path"]
+        parts = _validate_relative_path(rel)
+        if manifest["base"]["state"] != "present":
+            raise BaseConflictError(
+                "the proposal binds an absent target; use publish_new for that case")
+
+        # bounded cooperating lock, exactly like the staging primitive
+        try:
+            lock_fd = os.open(".staging.lock",
+                              os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW
+                              | os.O_NONBLOCK, 0o600, dir_fd=s_fd)
+        except OSError as exc:
+            raise UnsafePathError(
+                f"stage lock refused: {type(exc).__name__}") from exc
+        stack.callback(os.close, lock_fd)
+        if not stat.S_ISREG(os.fstat(lock_fd).st_mode):
+            raise UnsafePathError("stage lock is not a regular file: type refused")
+        deadline = time.monotonic() + _LOCK_TIMEOUT_S
+        while True:
+            try:
+                fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise StagingError(
+                        "stage root lock busy; concurrent publication refused") from None
+                time.sleep(0.05)
+        try:
+            return _publish_existing_locked(
+                stack, v_fd, v_id, vault_root, s_fd, s_id, stage_root, pid,
+                rel, parts, pid_fd, manifest, intent, trusted_commits or [],
+                approved)
+        finally:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+
+
+def _publish_existing_locked(stack, v_fd, v_id, vault_root, s_fd, s_id,
+                             stage_path, pid, rel, parts, pid_fd, manifest,
+                             intent, trusted_commits, approved) -> dict:
+    """The locked body of publish_existing (see its docstring)."""
+    # the staged proposal bytes and the fresh source records
+    source_intent_bytes = _read_file_in(pid_fd, "intent.json")
+    source_manifest_bytes = _read_file_in(pid_fd, "manifest.json")
+    if source_intent_bytes is None or source_manifest_bytes is None:
+        raise IncompleteProposalError("staged source artifacts missing")
+    source = {"intent_sha256": _sha(source_intent_bytes),
+              "manifest_sha256": _sha(source_manifest_bytes)}
+    proposal_bytes = _read_file_in(pid_fd, "proposal.md")
+    if proposal_bytes is None:
+        raise IncompleteProposalError("staged proposal artifact missing")
+    proposal = {"sha256": _sha(proposal_bytes), "size": len(proposal_bytes)}
+    if proposal != manifest["proposal"]:
+        raise IncompleteProposalError("staged proposal changed; evidence preserved")
+
+    # the PREPARED backup of the CURRENT target
+    preparations_fd = _open_dir_in(s_fd, "preparations", must=False)
+    if preparations_fd is None:
+        raise IncompleteProposalError(
+            "no backup preparation for this target; publication never creates one")
+    stack.callback(os.close, preparations_fd)
+    prep_pid_fd = _open_dir_in(preparations_fd, pid, must=False)
+    if prep_pid_fd is None:
+        raise IncompleteProposalError(
+            "no backup preparation for this target; publication never creates one")
+    stack.callback(os.close, prep_pid_fd)
+    _load_present_preparation(prep_pid_fd, pid, rel, v_id, s_id, stage_path,
+                              source, proposal)
+    backup_bytes = _read_file_in(prep_pid_fd, "backup.md")
+    if backup_bytes is None:
+        raise IncompleteProposalError("preparation backup artifact missing")
+
+    # the CURRENT target, captured fresh under the held vault fd
+    state, before, ident = _snapshot_target(v_fd, parts)
+    if state != "present" or before is None or ident is None:
+        raise BaseConflictError("the target is no longer present")
+    before_sha = _sha(before)
+    replay = before_sha == proposal["sha256"]
+    if not replay and before_sha != manifest["base"]["sha256"]:
+        raise BaseConflictError(
+            "the target changed since the proposal was staged; the whole "
+            "edited file stays protected")
+
+    # the promotion decision: only an owned target, or an approved one.
+    # A REPLAY (the target already IS the published payload) is not a new
+    # decision: it only completes the journal of an interrupted replace.
+    if not replay:
+        ownership = inspect_target_ownership(vault_root, rel, list(trusted_commits))
+        klass = ownership.get("class")
+        if klass == "owned":
+            pass
+        elif klass == "protected" and approved:
+            pass
+        else:
+            raise BaseConflictError(
+                f"the target is {klass!r}: replacing it needs an explicit approval")
+    else:
+        klass = "replay"
+
+    # the journal records, outside the vault
+    publications_fd = _open_dir_in(s_fd, "publications", must=False)
+    if publications_fd is None:
+        try:
+            os.mkdir("publications", dir_fd=s_fd)
+            os.fsync(s_fd)
+        except OSError as exc:
+            raise StagingError(
+                f"cannot create publications dir: {type(exc).__name__}") from exc
+        publications_fd = _open_dir_in(s_fd, "publications", must=True)
+        assert publications_fd is not None
+    stack.callback(os.close, publications_fd)
+    pub_pid_fd = _open_dir_in(publications_fd, pid, must=False)
+    if pub_pid_fd is None:
+        os.mkdir(pid, dir_fd=publications_fd)
+        os.fsync(publications_fd)
+        pub_pid_fd = _open_dir_in(publications_fd, pid, must=True)
+        assert pub_pid_fd is not None
+    stack.callback(os.close, pub_pid_fd)
+
+    publication_intent = {
+        "schema": _EXISTING_PUBLICATION_INTENT_SCHEMA,
+        "proposal_id": pid,
+        "relative_path": rel,
+        "vault_root_id": list(v_id),
+        "stage_root_id": list(s_id),
+        "stage_root": stage_path,
+        "source": source,
+        "proposal": proposal,
+        "replaced": {"sha256": _sha(before), "size": len(before),
+                     "identity": list(ident)},
+        "ownership": klass,
+        "approved": bool(approved),
+        "state": "replacing",
+    }
+    existing_intent = _read_file_in(pub_pid_fd, "intent.json")
+    if existing_intent is None:
+        _atomic_write_in(pub_pid_fd, "intent.json",
+                         json.dumps(publication_intent, indent=1).encode() + b"\n")
+    else:
+        recorded = _parse_json_bytes(existing_intent, "publication intent")
+        for field in ("proposal_id", "relative_path", "source", "proposal"):
+            if recorded.get(field) != publication_intent.get(field):
+                raise IncompleteProposalError(
+                    "publication intent changed; evidence preserved")
+        # the recorded intent is immutable and authoritative: it holds the
+        # identity of the file that was replaced
+        publication_intent = recorded
+
+    # a private payload copy outside the vault: the canonical staged
+    # proposal is never linked into the vault, so a later edit of the
+    # target can never mutate the staged evidence
+    payload = _read_file_in(pub_pid_fd, "payload.md")
+    if payload is None:
+        _atomic_write_in(pub_pid_fd, "payload.md", proposal_bytes)
+        payload = proposal_bytes
+    if _sha(payload) != proposal["sha256"] or len(payload) != proposal["size"]:
+        raise IncompleteProposalError("publication payload changed; evidence preserved")
+
+    parent_fd = _open_parent_dir(v_fd, parts)
+    stack.callback(os.close, parent_fd)
+    target_name = parts[-1]
+    temp_name = f".secondbrain-replace-{pid}"
+
+    # crash replay: the target may ALREADY be the published payload
+    if replay:
+        fd = os.open(target_name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                     dir_fd=parent_fd)
+        try:
+            new_ident = list(_stable_id(os.fstat(fd)))
+        finally:
+            os.close(fd)
+    else:
+        new_ident = list(_atomic_replace_in(parent_fd, target_name, payload,
+                                            temp_name))
+
+    published = {
+        "schema": _EXISTING_PUBLICATION_MANIFEST_SCHEMA,
+        "proposal_id": pid,
+        "relative_path": rel,
+        "vault_root_id": list(v_id),
+        "stage_root_id": list(s_id),
+        "stage_root": stage_path,
+        "source": source,
+        "proposal": proposal,
+        "replaced": publication_intent["replaced"],
+        "published": {"sha256": proposal["sha256"],
+                      "size": proposal["size"],
+                      "identity": new_ident},
+        "backup": {"sha256": _sha(backup_bytes), "size": len(backup_bytes)},
+        "ownership": klass,
+        "approved": bool(approved),
+        "state": "replaced",
+    }
+    if _read_file_in(pub_pid_fd, "manifest.json") is None:
+        _atomic_write_in(pub_pid_fd, "manifest.json",
+                         json.dumps(published, indent=1).encode() + b"\n")
+
+    # the VAULT-SIDE records: the owned-output manifest and the promotion
+    # journal live inside the vault, so they are backed up with it.  They
+    # are written only by an actual (approved) promotion.
+    try:
+        import vault_journal
+        vault_journal.record_promotion(
+            vault_root, proposal_id=pid, relative_path=rel,
+            new_sha256=published["published"]["sha256"],
+            old_sha256=published["replaced"]["sha256"],
+            backup_sha256=published["backup"]["sha256"],
+            approved=bool(approved))
+    except Exception as exc:  # noqa: BLE001 -- the promotion already happened
+        raise StagingError(
+            f"the vault-side promotion journal could not be written: "
+            f"{type(exc).__name__}") from exc
+    return published
+
+
+def rollback_existing(vault_root: str, stage_root: str,
+                      proposal_id: str) -> dict:
+    """Restore the PREPARED backup of a replaced target, atomically.
+
+    The rollback source is the verified backup of the target as it was
+    before the replace -- never a copy taken now.  The restore is
+    ATOMIC (a fresh file in the target's own directory, fsynced and
+    renamed over the target) and the current target must still be the
+    published payload: a file edited after the replace is NOT overwritten
+    by a rollback.
+
+    The rollback record is written outside the vault next to the
+    publication records.
+    """
+    with contextlib.ExitStack() as stack:
+        v_fd, v_id, s_fd, s_id = _validate_roots(vault_root, stage_root)
+        stack.callback(os.close, v_fd)
+        stack.callback(os.close, s_fd)
+        pid = _validate_proposal_id(proposal_id)
+        _require_marker(s_fd, s_id, stage_root, v_id, vault_root)
+
+        publications_fd = _open_dir_in(s_fd, "publications", must=False)
+        if publications_fd is None:
+            raise IncompleteProposalError("no publication records for this target")
+        stack.callback(os.close, publications_fd)
+        pub_pid_fd = _open_dir_in(publications_fd, pid, must=False)
+        if pub_pid_fd is None:
+            raise IncompleteProposalError("no publication records for this target")
+        stack.callback(os.close, pub_pid_fd)
+        manifest_bytes = _read_file_in(pub_pid_fd, "manifest.json")
+        if manifest_bytes is None:
+            raise IncompleteProposalError(
+                "the publication is not complete; rollback never invents one")
+        published = _parse_json_bytes(manifest_bytes, "publication manifest")
+        if published.get("schema") != _EXISTING_PUBLICATION_MANIFEST_SCHEMA:
+            raise IncompleteProposalError("publication manifest schema unrecognized")
+        rel = published["relative_path"]
+        parts = _validate_relative_path(rel)
+
+        preparations_fd = _open_dir_in(s_fd, "preparations", must=False)
+        if preparations_fd is None:
+            raise IncompleteProposalError("no backup preparation for this target")
+        stack.callback(os.close, preparations_fd)
+        prep_pid_fd = _open_dir_in(preparations_fd, pid, must=False)
+        if prep_pid_fd is None:
+            raise IncompleteProposalError("no backup preparation for this target")
+        stack.callback(os.close, prep_pid_fd)
+        backup_bytes = _read_file_in(prep_pid_fd, "backup.md")
+        if backup_bytes is None:
+            raise IncompleteProposalError("preparation backup artifact missing")
+        if _sha(backup_bytes) != published["backup"]["sha256"] or \
+                len(backup_bytes) != published["backup"]["size"]:
+            raise IncompleteProposalError(
+                "the backup no longer matches the publication record; "
+                "evidence preserved")
+
+        state, current, ident = _snapshot_target(v_fd, parts)
+        if state != "present" or current is None:
+            raise BaseConflictError("the target is no longer present")
+        if _sha(current) != published["proposal"]["sha256"]:
+            raise BaseConflictError(
+                "the target was edited after the replace; a rollback never "
+                "overwrites it")
+
+        parent_fd = _open_parent_dir(v_fd, parts)
+        stack.callback(os.close, parent_fd)
+        target_name = parts[-1]
+        new_ident = list(_atomic_replace_in(
+            parent_fd, target_name, backup_bytes,
+            f".secondbrain-rollback-{pid}"))
+
+        state2, restored, _ident2 = _snapshot_target(v_fd, parts)
+        if state2 != "present" or restored is None or \
+                _sha(restored) != published["backup"]["sha256"]:
+            raise StagingError("the rollback could not be verified")
+
+        record = {
+            "schema": _EXISTING_ROLLBACK_SCHEMA,
+            "proposal_id": pid,
+            "relative_path": rel,
+            "vault_root_id": list(v_id),
+            "stage_root_id": list(s_id),
+            "restored": {"sha256": published["backup"]["sha256"],
+                         "size": published["backup"]["size"],
+                         "identity": new_ident},
+            "replaced": published["published"],
+            "state": "rolled-back",
+        }
+        if _read_file_in(pub_pid_fd, "rollback.json") is None:
+            _atomic_write_in(pub_pid_fd, "rollback.json",
+                             json.dumps(record, indent=1).encode() + b"\n")
+        # the vault-side records: a rollback that is not paired with the
+        # manifest would leave the reverted file looking user-edited
+        try:
+            import vault_journal
+            vault_journal.record_rollback(
+                vault_root, proposal_id=pid, relative_path=rel,
+                restored_sha256=published["backup"]["sha256"],
+                replaced_sha256=published["proposal"]["sha256"])
+        except Exception as exc:  # noqa: BLE001 -- the rollback already happened
+            raise StagingError(
+                f"the vault-side rollback journal could not be written: "
+                f"{type(exc).__name__}") from exc
+        return record
+
+
 def publish_new(vault_root: str, stage_root: str,
                 proposal_id: str) -> dict:
     """Publish ONE NEW target from an accepted ABSENT-target proposal.

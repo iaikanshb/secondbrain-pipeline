@@ -10,6 +10,7 @@ run by the time any caller needs this, via the `import config` below.
 """
 import json
 from collections.abc import Mapping
+import hashlib
 import os
 import re
 import math
@@ -17,6 +18,8 @@ import time
 from email.utils import parsedate_to_datetime
 
 import requests
+
+import request_ledger
 
 import config  # noqa: F401 -- side effect: loads .env into os.environ
 
@@ -76,13 +79,36 @@ def chat_detailed(prompt: str, image_b64: str | None = None,
         payload["reasoning_effort"] = reasoning_effort
     if pre_send is not None:
         pre_send(payload, url)  # raise here = nothing is sent
-    resp = requests.post(
-        url,
-        headers={"Authorization": f"Bearer {key}"},
-        json=payload,
-        timeout=timeout,
-        allow_redirects=allow_redirects,
-    )
+    # Accounting at the HTTP boundary: the attempt is recorded before the
+    # request leaves, so a failed request consumes the budget and a request
+    # whose outcome never arrives stays HELD (unknown), never free.  The
+    # guarded research path (a pre_send hook) owns its own reservation
+    # ledger and is therefore not counted twice here.
+    attempt_id = None
+    if pre_send is None:
+        # Budget gate before the request: the ordinary route fails closed
+        # when the accumulated failed/held attempts exceed the ceiling.
+        request_ledger.enforce()
+        attempt_id = request_ledger.begin_attempt(
+            provider="zai", model=model,
+            key_id=hashlib.sha256(key.encode()).hexdigest()[:16], role="chat")
+    try:
+        resp = requests.post(
+            url,
+            headers={"Authorization": f"Bearer {key}"},
+            json=payload,
+            timeout=timeout,
+            allow_redirects=allow_redirects,
+        )
+    except Exception as exc:  # noqa: BLE001 -- the outcome is unknown
+        if attempt_id is not None:
+            request_ledger.settle_attempt(attempt_id, outcome="failed",
+                                          error=f"{type(exc).__name__}")
+        raise
+    if attempt_id is not None:
+        request_ledger.settle_attempt(
+            attempt_id, outcome="ok" if resp.status_code == 200 else "failed",
+            status=resp.status_code)
     body = None
     try:
         body = resp.json()

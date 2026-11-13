@@ -92,7 +92,7 @@ NON_QUOTA_BACKOFF_S = (600, 1200, 2400)
 # free-lane wait states are included: a checkpoint written before the
 # allowance refusal must never be ignored (that would repeat finished work).
 RECEIPT_ACTIVE_STATUSES = ("dispatched", "dispatch_intent", "receipt_pending",
-                           "free_limit_wait", "continuation_pending")
+                           "free_limit_wait", "continuation_pending", "pending")
 
 # The free MiniMax primary (the saved-session orchestrator that replaced
 # Codex).  Same free route, exact ``high`` variant.
@@ -1387,6 +1387,8 @@ class Supervisor:
             if lane.get("armed") and lane.get("kind"):
                 if now.timestamp() < lane["retry_at"]:
                     op["status"] = "free_limit_wait"
+                    op.setdefault("free_limit_previous_status",
+                                  op.get("free_limit_previous_status", "pending"))
                     op["not_before"] = lane["retry_at"]
                     op["next_safe_action"] = (
                         "verified free-lane limit (" + str(lane.get("kind")) +
@@ -1406,6 +1408,18 @@ class Supervisor:
                     self.save(st)
                     return self.save(st)
                 return self._dispatch_primary_continuation(st, lane, now)
+            if op["status"] == "free_limit_wait":
+                # the armed window closed (the lane recovered): drop the
+                # stale deadline and restore the state the operation had
+                # before the wait -- a dispatched operation stays dispatched
+                # so that its checkpoint receipt is still accepted.
+                op["status"] = op.pop("free_limit_previous_status", "pending")
+                op["not_before"] = None
+                op["next_safe_action"] = "resume the authorized milestone"
+                self._transition(st, "RUNNING", "free-lane wait ended; lane recovered")
+                self.save(st)
+                active = op["status"] in ("dispatched", "dispatch_intent",
+                                          "receipt_pending")
 
         providers = scheduling_providers(self.config)
         q = quota_state(self.usage_dir, providers=providers, now=now)
@@ -1643,6 +1657,24 @@ class Supervisor:
             lane["failures"] = lane["failures"] + 1
         return lane
 
+    @staticmethod
+    def _lane_recovered(view) -> bool:
+        """True when the lane demonstrably served a request after a refusal.
+
+        ``working`` means a turn is progressing, i.e. the native client
+        absorbed the refusal inside the turn and inference succeeds again.
+        An idle session whose last turn SUCCEEDED proves the same.  An idle
+        session whose turn FAILED is the refusal itself: the armed window
+        must stay, because the turn really did end on the refusal.
+        """
+        state = view.get("state")
+        if state == "working":
+            return True
+        if state == "idle":
+            outcome = (view.get("metadata") or {}).get("outcome")
+            return outcome in ("succeeded", "interrupted")
+        return False
+
     def _primary_limit_state(self, st, now):
         """Observe the native primary session and persist the lane state."""
         lane = dict(st.get("primary_limit") or {})
@@ -1662,7 +1694,16 @@ class Supervisor:
         lane["observed"] = False
         lane["error"] = view.get("error")
         if view.get("state") not in ("retry", "error"):
-            lane["kind"] = None
+            if lane.get("armed"):
+                if self._lane_recovered(view):
+                    # the refusal was absorbed: the lane serves requests
+                    # again, so the wait is over (the evidence is kept).
+                    lane["armed"] = False
+                    lane["kind"] = None
+                    lane["retry_at"] = 0.0
+                    lane["dispatched_for_arm"] = False
+                    lane["reason"] = "lane recovered after the refusal"
+                # otherwise the refusal ended the turn: keep the window
             return lane
         import opencode_worker as oc
         error = view.get("error")
@@ -2046,7 +2087,14 @@ def run_loop(state_dir, usage_dir, config, interval=DEFAULT_TICK_INTERVAL_S,
                         dl = (latest.get("opencode_circuit") or {}).get("retry_at")
                     if isinstance(dl, (int, float)) and not isinstance(dl, bool) \
                             and math.isfinite(dl):
-                        wait = max(wait, min(900, dl - time.time()))
+                        long_wait = max(0.0, min(900, dl - time.time()))
+                        # An unfinished operation can produce its checkpoint
+                        # receipt at any moment, so the poll cadence must stay
+                        # short enough to accept it; only a fully idle lane
+                        # waits the full bounded interval.
+                        operation = latest.get("operation") or {}
+                        pending = operation.get("status") not in ("completed", "blocked")
+                        wait = max(wait, min(120 if pending else 900, long_wait))
                 if sleep_fn is time.sleep:
                     wake.wait(wait)
                 else:
@@ -2170,6 +2218,12 @@ def main(argv=None):
     p.add_argument("--uuid", required=True)
     p.add_argument("--pane", default=None)
 
+    p = sub.add_parser("free-limit-resume")
+    p.add_argument("--reason", required=True,
+                   help="why the armed free-lane deadline is suspended (recorded in the log)")
+    p.add_argument("--state-dir", dest="ignored_state_dir", default=None,
+                   help=argparse.SUPPRESS)
+
     p = sub.add_parser("primary-session")
     p.add_argument("--session", required=True,
                    help="exact saved OpenCode session id of the free MiniMax primary")
@@ -2227,6 +2281,44 @@ def main(argv=None):
         atomic_write_json(cfg_path, cfg)
         print(json.dumps({"ok": True, "codex_uuid": a.uuid}))
         return 0
+
+    if a.cmd == "free-limit-resume":
+        # Explicit, audited manual override of an ARMED free-lane deadline.
+        # It never invents a quota reset and never erases the evidence: the
+        # reason and the previous deadline are kept in the log and in the
+        # state, and the next real refusal re-arms the policy normally.
+        with StateLock(state_dir):
+            sup = Supervisor(state_dir, usage_dir, cli_config)
+            st = sup.load()
+            if st is None:
+                print(json.dumps({"ok": False, "error": "not initialized"}))
+                return 1
+            lane = st.get("primary_limit") or {}
+            if not lane.get("armed"):
+                print(json.dumps({"ok": True, "note": "no armed free-lane deadline"}))
+                return 0
+            previous = lane.get("retry_at")
+            lane["armed"] = False
+            lane["kind"] = None
+            lane["retry_at"] = 0.0
+            lane["dispatched_for_arm"] = False
+            lane["resumed_by"] = {
+                "reason": a.reason,
+                "previous_deadline": previous,
+                "at": iso(utcnow()),
+            }
+            st["primary_limit"] = lane
+            op = st["operation"]
+            op["status"] = "pending" if op.get("status") == "free_limit_wait" else op["status"]
+            op["not_before"] = None
+            op["next_safe_action"] = "continue the authorized milestone (free-lane wait suspended by an explicit instruction)"
+            sup.save(st)
+            append_log(state_dir, {"event": "free_limit_resumed",
+                                   "reason": a.reason,
+                                   "previous_deadline": previous})
+            print(json.dumps({"ok": True, "previous_deadline": previous,
+                              "reason": a.reason}))
+            return 0
 
     if a.cmd == "primary-session":
         # Persist the exact free-MiniMax primary identity used by

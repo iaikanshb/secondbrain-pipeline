@@ -332,9 +332,19 @@ Preserve existing [[wikilinks]] and citations from either side. Start with a ## 
 Output only the merged markdown body, nothing else."""
 
 
+# Status flags that a fresh write may RESOLVE.  'review-needed' is a
+# state, not a historical fact: the newest write is the result of a fresh
+# verification pass over the source, so a clean result resolves a stale
+# flag instead of keeping it forever.  Every other flag (for example
+# 'llm-expanded') stays: it records what happened to the note's content.
+_RESOLVABLE_STATUS_FLAGS = {"review-needed"}
+
+
 def _merge_status(a: str, b: str) -> str:
-    flags = {f for f in (a or "clean").split("+") if f and f != "clean"}
-    flags |= {f for f in (b or "clean").split("+") if f and f != "clean"}
+    """Merge the previous status with the status of the new write."""
+    old = {f for f in (a or "clean").split("+") if f and f != "clean"}
+    new = {f for f in (b or "clean").split("+") if f and f != "clean"}
+    flags = {f for f in old if f not in _RESOLVABLE_STATUS_FLAGS} | new
     return "+".join(sorted(flags)) if flags else "clean"
 
 

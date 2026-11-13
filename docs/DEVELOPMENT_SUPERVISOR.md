@@ -1,5 +1,25 @@
 # SecondBrain development supervision — operational record
 
+## Supervision skill re-pinned; protected route available —21 October2026
+
+The distributed skill (`~/.codex/skills/herdr-quota-supervision`) is re-pinned to the
+current accepted commit `886b829` and carries the free-MiniMax primary lane (10 exported
+files). The exporter gained `export_bundle.py currency --repo <repository>`: it refuses an
+export whose pinned commit is not the repository's accepted HEAD and prints both ids, so
+a stale bundle can no longer be installed unnoticed. The reproduction route also
+documents the exporter's own test and the portability guard (explicit `--state-dir`/
+`--config`, own systemd unit — never the shipped `secondbrain-development.service` hook).
+Independently measured: exporter verify `ok`, exporter test **162 tests OK** in its
+isolated synthetic Git context, exporter's own test 6 tests OK.
+
+The driver (`backfill/backfill.py`) now offers `--protected-stage <absolute dir>`: the
+same transcription, classification and preparation as the legacy route, but every produced
+document becomes a staged proposal with a read-only ownership snapshot per target. That
+path writes nothing to the live vault (no note/practice/MOC write, no Git, no flashcards,
+no `done.json`, no source re-index); the stage root must already be initialized and the
+**legacy live route stays the default**. 8 new offline tests; changed-file Pyright is
+clean. See `docs/PHASE0_PROTECTED_ROUTE_ACCEPTANCE.json` and the canonical plan.
+
 ## Free MiniMax primary lane —21 October2026
 
 The primary role is executed by the **existing** deterministic controller, not by a second

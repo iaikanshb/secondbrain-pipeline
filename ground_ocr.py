@@ -45,12 +45,20 @@ def _strip_fences(text: str) -> str:
     return t
 
 
-def _ocr_chat(png: bytes, model: str) -> str:
+def _ocr_chat(png: bytes, model: str, prompt: "str | None" = None) -> str:
     """Vision via /api/chat -- cloud-hosted Ollama models reject images on
-    /api/generate, so any non-local model goes through chat."""
+    /api/generate, so any non-local model goes through chat.
+
+    The caller's prompt is FORWARDED: a role may ask for something else
+    than a verbatim transcription (an arbitration question, a figure
+    description), and silently replacing it with the fixed transcription
+    prompt silently changed the meaning of the call.  Without an explicit
+    prompt the legacy transcription prompt is used.
+    """
     resp = requests.post(_OLLAMA_CHAT, json={
         "model": model,
-        "messages": [{"role": "user", "content": _VISION_PROMPT,
+        "messages": [{"role": "user",
+                      "content": prompt if prompt else _VISION_PROMPT,
                       "images": [__import__("base64").b64encode(png).decode()]}],
         "stream": False,
         "options": {"num_ctx": 16384},

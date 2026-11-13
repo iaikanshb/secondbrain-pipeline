@@ -48,7 +48,9 @@ def _vision_gemini(prompt: str, png: bytes) -> str:
 
 def _vision_ollama_cloud(prompt: str, png: bytes) -> str:
     import ground_ocr
-    return ground_ocr._ocr_chat(png, OLLAMA_CLOUD_MODEL)
+    # the caller's prompt is forwarded (Phase0 prompt-forwarding repair):
+    # this route used to send its fixed transcription prompt instead
+    return ground_ocr._ocr_chat(png, OLLAMA_CLOUD_MODEL, prompt)
 
 
 def _text_gemini(prompt: str, json_mode: bool) -> str:
@@ -56,7 +58,8 @@ def _text_gemini(prompt: str, json_mode: bool) -> str:
     payload: dict = {"contents": [{"parts": [{"text": prompt}]}]}
     if json_mode:
         payload["generationConfig"] = {"responseMimeType": "application/json"}
-    return gemini_client._text_of(gemini_client._post(payload, validate=gemini_client._require_text))
+    return gemini_client._text_of(gemini_client._post(
+        payload, validate=gemini_client._require_text, role="text"))
 
 
 def _text_zai(prompt: str, json_mode: bool) -> str:

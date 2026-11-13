@@ -167,7 +167,7 @@ class ProcessDocCharacterizationTest(unittest.TestCase):
 
     # ---------- case 1 ----------
 
-    def test_lecture_coverage_recovery_commits_recovered_but_skips_layers(self):
+    def test_lecture_coverage_recovery_commits_recovered_and_includes_it_in_map_and_cards(self):
         self._patch_boundaries(
             written_rels=[("01-Notes/a",), ("01-Notes/rec",)],
             missing=[{"page": 1}])
@@ -189,13 +189,12 @@ class ProcessDocCharacterizationTest(unittest.TestCase):
         self.assertEqual(len(recovered), 1, "recovered note must be committed")
         self.assertLess(paths.index(paths[0]), paths.index(recovered[0]))
         self.assertIn(self.vault / "05-MOCs", [Path(p).parent for p in paths])
-        # LEGACY CHARACTERIZATION: the lecture MOC titles are built from the
-        # first filing pass only -- the recovered note is absent -- and the
-        # flashcard bodies come from the same pre-recovery note bodies.
-        self.assertEqual(self.calls["moc_titles"], ["a"])
-        self.assertNotIn("rec", self.calls["moc_titles"])
-        self.assertEqual(self.calls["card_bodies"], [NOTE_BODY])
-        self.assertNotIn(RECOVERED_BODY, self.calls["card_bodies"])
+        # PHASE0 DEFECT REPAIRED (the recovered-output omission): the
+        # recovered note now reaches the lecture map and the flashcards as
+        # well.  It was committed before, but omitted from both, so the
+        # recovered material was invisible in the study output.
+        self.assertEqual(self.calls["moc_titles"], ["a", "rec"])
+        self.assertEqual(self.calls["card_bodies"], [NOTE_BODY, RECOVERED_BODY])
         # done recorded once with the aggregate count
         self.assertEqual(self.marked, [("lec.pdf",
                                         {"type": "lecture", "notes": len(paths),

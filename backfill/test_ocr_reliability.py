@@ -118,6 +118,37 @@ def test_orphan_fence_keeps_enclosed_text(monkeypatch):
     assert raw is not None
 
 
+# ---- 3b. the 8cfb2f9 mirrored-label case -----------------------------------
+# Commit 8cfb2f9 recorded repeated mirrored ACK labels on a CN slide
+# diagram: a repeated BLOCK that is legitimate content.  The cleanup used
+# to cut everything after it, silently deleting the unique content that
+# followed.  Only a pure repetition (a real generation degeneration) may
+# be cut.
+
+MIRRORED_A = "ACK mirrored label on the diagram edge of the slide"
+MIRRORED_B = "another mirrored label pair repeated by the figure layout"
+
+
+def test_mirrored_label_block_keeps_the_unique_suffix(monkeypatch):
+    unique = "A unique conclusion line that must survive the cleanup."
+    body = "\n".join([MIRRORED_A, MIRRORED_B, MIRRORED_A, MIRRORED_B,
+                      unique, ""])
+    text, reasons, raw = glm_ocr.cleanup(body)
+    assert unique in text, "the unique suffix must not be deleted"
+    assert raw is not None, "a non-destructive cleanup keeps the raw output"
+    assert any("unique suffix" in reason for reason in reasons)
+
+
+def test_pure_repetition_loop_is_still_cut(monkeypatch):
+    head = "Unique opening paragraph of the transcribed page. " * 5
+    body = "\n".join([head, MIRRORED_A, MIRRORED_B, MIRRORED_A, MIRRORED_B,
+                      ""])
+    text, reasons, raw = glm_ocr.cleanup(body)
+    assert raw is not None
+    assert any("loop-cut applied" in reason for reason in reasons)
+    assert text.count(MIRRORED_A) == 1
+
+
 # ---- 4. low-coverage output >200 chars reaches actual review flags --------
 
 def test_low_coverage_reaches_review_flags(monkeypatch):

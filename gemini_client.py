@@ -10,6 +10,7 @@ import json_repair
 import requests
 
 import config
+import request_ledger
 
 _KEY_RE = re.compile(r"key=[^&\s\"']+")
 
@@ -101,7 +102,7 @@ def _retry_delay(resp: requests.Response, attempt: int) -> float:
 
 def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
                 url_template: str = config.GEMINI_URL,
-                validate=None) -> tuple[dict | None, str | None]:
+                validate=None, role: str = "") -> tuple[dict | None, str | None]:
     """Returns (response_json, None) on success, (None, last_error) if every
     key is exhausted/failing for this model -- caller moves on to the next
     model rather than sleep-retrying a model already confirmed dead.
@@ -135,6 +136,18 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
 
     for attempt in range(max_attempts):
         url = url_template.format(model=model, key=keys[key_idx])
+        # Budget gate BEFORE the request: the ordinary route fails closed
+        # when the accumulated failed/held attempts exceed the authorized
+        # ceiling.  An attempt whose outcome is unknown stays held and
+        # keeps counting -- it is never treated as free.
+        request_ledger.enforce()
+        # Accounting happens AT the HTTP boundary: the attempt is recorded
+        # before the request leaves, so a failed (or lost) request still
+        # consumes the budget.  The ledger never sees the key or the
+        # payload -- only a key id, the model, the role and the status.
+        attempt_id = request_ledger.begin_attempt(
+            provider="gemini", model=model,
+            key_id=_key_id(keys[key_idx], model), role=role)
         try:
             resp = requests.post(url, json=payload, timeout=timeout)
         except requests.exceptions.RequestException as e:
@@ -143,6 +156,8 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             # of these have been hit live in the same session, not
             # hypothetically. Same bounded backoff as the 503 path.
             last_err = str(e)
+            request_ledger.settle_attempt(attempt_id, outcome="failed",
+                                          error=last_err)
             if attempt < max_attempts - 1:
                 time.sleep(5 * (attempt + 1))
                 continue
@@ -152,6 +167,8 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             body = resp.json()
             problem = validate(body) if validate else None
             if problem is None:
+                request_ledger.settle_attempt(attempt_id, outcome="ok",
+                                              status=resp.status_code)
                 return body, None
             # A 200 with unusable content is model behavior (recitation/
             # safety truncation, a blocked or empty generation), not a key
@@ -159,6 +176,9 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             # model, then fall through so the caller can try a different
             # model. No cooldown: the key did exactly what it was asked.
             last_err = f"{model}: 200 with unusable content ({problem})"
+            request_ledger.settle_attempt(attempt_id, outcome="failed",
+                                          status=resp.status_code,
+                                          error=last_err)
             if attempt < max_attempts - 1:
                 time.sleep(_retry_delay(resp, attempt))
                 continue
@@ -177,6 +197,9 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
                 _retry_delay(resp, attempt) if resp.status_code == 429 else 300,
             )
             last_err = resp.text
+            request_ledger.settle_attempt(attempt_id, outcome="failed",
+                                          status=resp.status_code,
+                                          error=last_err)
             if keys_tried < len(keys) - 1:
                 key_idx = next(_key_cycle)
                 keys_tried += 1
@@ -187,6 +210,9 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
 
         if resp.status_code == 503:
             last_err = resp.text
+            request_ledger.settle_attempt(attempt_id, outcome="failed",
+                                          status=resp.status_code,
+                                          error=last_err)
             if attempt < max_attempts - 1:
                 time.sleep(_retry_delay(resp, attempt))
                 continue
@@ -196,6 +222,9 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             # instead of ever giving the fallback models a chance.
             return None, last_err
 
+        request_ledger.settle_attempt(attempt_id, outcome="failed",
+                                      status=resp.status_code,
+                                      error=f"HTTP {resp.status_code}")
         raise RuntimeError(f"Gemini call failed: HTTP {resp.status_code}: {resp.text[:500]}")
 
     return None, last_err
@@ -203,12 +232,13 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
 
 def _post(payload: dict, timeout: int = 90, models: list[str] | None = None,
            url_template: str = config.GEMINI_URL,
-           validate=None) -> dict:
+           validate=None, role: str = "") -> dict:
     keys = _get_keys()
     last_err = None
     for model in (models if models is not None else _models()):
         result, err = _try_model(model, keys, payload, timeout,
-                                 url_template=url_template, validate=validate)
+                                 url_template=url_template, validate=validate,
+                                 role=role)
         if result is not None:
             return result
         last_err = err
@@ -266,7 +296,7 @@ def vision_call(prompt: str, image_bytes: bytes, mime_type: str = "image/png") -
             ]
         }]
     }
-    return _text_of(_post(payload, validate=_require_text))
+    return _text_of(_post(payload, validate=_require_text, role="vision"))
 
 
 def _balanced_block(text: str, opener: str, closer: str, start: int) -> str | None:
@@ -413,5 +443,6 @@ EMBED_URL = (
 
 def embed_call(text: str) -> list[float]:
     payload = {"content": {"parts": [{"text": text}]}}
-    response = _post(payload, timeout=30, models=[EMBED_MODEL], url_template=EMBED_URL)
+    response = _post(payload, timeout=30, models=[EMBED_MODEL], url_template=EMBED_URL,
+                     role="embed")
     return response["embedding"]["values"]

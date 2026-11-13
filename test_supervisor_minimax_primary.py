@@ -175,6 +175,96 @@ class MiniMaxPrimaryTests(unittest.TestCase):
 
     # -- durability ---------------------------------------------------
 
+    def test_an_armed_deadline_survives_a_failed_turn(self):
+        # A verified refusal that ENDED the turn keeps the absolute window:
+        # the idle session's outcome is 'failed', so the lane has not
+        # recovered and nothing may be dispatched before the deadline.
+        self.init_op()
+        self.limited()
+        self.sup.tick(NOW)
+        self.view = {"state": "idle", "cursor": 0, "retry_at": None,
+                     "error": None, "metadata": {"outcome": "failed"}}
+        result = self.sup.tick(NOW + datetime.timedelta(seconds=60))
+        self.assertTrue(result["primary_limit"]["armed"])
+        self.assertEqual(result["primary_limit"]["kind"], "free_allowance")
+        self.assertEqual(self.transport.sent, [])
+        result = self.sup.tick(NOW + datetime.timedelta(seconds=17999))
+        self.assertEqual(self.transport.sent, [])
+
+    def test_a_recovered_lane_closes_the_window(self):
+        # The native client can absorb a refusal INSIDE a turn and keep
+        # serving.  A running turn (or an idle session whose last turn
+        # succeeded) proves the lane works again, so the wait is over --
+        # the refusal evidence stays in the log and the state.
+        self.init_op()
+        self.limited()
+        self.sup.tick(NOW)
+        self.view = {"state": "working", "cursor": 0, "retry_at": None,
+                     "error": None, "metadata": {}}
+        result = self.sup.tick(NOW + datetime.timedelta(seconds=60))
+        self.assertFalse(result["primary_limit"]["armed"])
+        self.assertEqual(result["primary_limit"]["reason"],
+                         "lane recovered after the refusal")
+
+    def test_a_recovered_lane_resumes_the_ordinary_dispatch_path(self):
+        # After the window closes, the stale deadline must not keep the
+        # operation waiting: the normal dispatch path resumes.
+        self.init_op()
+        self.limited()
+        self.sup.tick(NOW)
+        self.assertEqual(self.load_state()["operation"]["status"],
+                         "free_limit_wait")
+        self.view = {"state": "working", "cursor": 0, "retry_at": None,
+                     "error": None, "metadata": {}}
+        self.sup.tick(NOW + datetime.timedelta(seconds=60))
+        state = self.load_state()
+        # the stale deadline is gone and the operation is no longer waiting
+        self.assertNotEqual(state["operation"]["status"], "free_limit_wait")
+        self.assertIsNone(state["operation"]["not_before"])
+        # and the ordinary dispatch path resumed (the fake target is idle)
+        self.assertEqual(state["operation"]["status"], "dispatched")
+        self.assertEqual(len(self.transport.sent), 1)
+
+    def test_a_receipt_of_a_waited_operation_is_still_accepted(self):
+        # A dispatch that was interrupted by a free-lane wait keeps its
+        # checkpoint receipt: the receipt is picked up when the lane
+        # recovers instead of being dispatched a second time.
+        self.init_op()
+        self.limited()
+        self.sup.tick(NOW)
+        self.assertEqual(self.load_state()["operation"]["status"],
+                         "free_limit_wait")
+        # the operation had already been dispatched before the wait
+        state = self.load_state()
+        state["operation"]["status"] = "free_limit_wait"
+        state["operation"]["free_limit_previous_status"] = "dispatched"
+        state["operation"]["attempt"] = 1
+        state["operation"]["session"] = "s-test"
+        os.makedirs(os.path.join(self.state, "receipts"), exist_ok=True)
+        path = os.path.join(self.state, "receipts",
+                            f"{state['operation']['id']}-a1.json")
+        state["operation"]["receipt_path"] = path
+        self.sup.save(state)
+        evidence_file = os.path.join(self.state, "evidence.md")
+        with open(evidence_file, "w", encoding="utf-8") as handle:
+            handle.write("evidence\n")
+        receipt = {
+            "op_id": state["operation"]["id"], "attempt": 1,
+            "session": "s-test",
+            "evidence": {"file_hashes": {evidence_file: ds.sha256_file(evidence_file)},
+                         "commit": None,
+                         "checks": ["actual verification"]},
+        }
+        os.makedirs(os.path.join(self.state, "receipts"), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(receipt, handle)
+        self.view = {"state": "working", "cursor": 0, "retry_at": None,
+                     "error": None, "metadata": {}}
+        result = self.sup.tick(NOW + datetime.timedelta(seconds=60))
+        self.assertEqual(result["operation"]["status"], "completed")
+        self.assertEqual(len(self.transport.sent), 0,
+                         "a finished operation must not be dispatched again")
+
     def test_restart_preserves_the_absolute_deadline_and_the_task(self):
         self.init_op()
         op_id = self.load_state()["operation"]["id"]
