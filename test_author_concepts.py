@@ -54,6 +54,12 @@ def _area() -> str:
                      "note_basename": "TCP Congestion Control",
                      "type": "concept", "textbook_ref": "Kurose 3.7",
                      "assigned_slide_ids": [pid, pid2],
+                     "prerequisites": ["tcp-basics"]},
+                    {"concept_id": "tcp-basics",
+                     "canonical_title": "TCP Basics",
+                     "note_basename": "TCP Basics",
+                     "type": "concept", "textbook_ref": "",
+                     "assigned_slide_ids": [pid2],
                      "prerequisites": []}]}
     with open(os.path.join(area, "syllabus-manifest.json"), "w") as h:
         json.dump(syllabus, h)
@@ -78,7 +84,18 @@ class AuthorConceptsTests(unittest.TestCase):
 
     def test_assemble_shape(self):
         records = [c["payload"] for c in mtp.candidate_proposals(self.area)]
-        note = ac.assemble(self.syllabus["concepts"][0], BODY, records)
+        note = ac.assemble(self.syllabus["concepts"][0], BODY, records,
+                           self.syllabus)
+        # one connection surface: spine edges as clickable note links
+        # carrying the reason the edge exists (no separate "Spine" line
+        # and "Related notes" footer)
+        self.assertIn("> [!info] Connections", note)
+        self.assertIn("**Builds on** [[TCP Basics]]", note)
+        # "Leads to" appears on the DEPENDED-ON note (tcp-basics)
+        base_note = ac.assemble(
+            self.syllabus["concepts"][1], BODY, records, self.syllabus)
+        self.assertIn("**Leads to** [[TCP Congestion Control]]", base_note)
+        self.assertNotIn("[!info] Spine", note)
         self.assertNotIn("---\ntitle:", note)  # no frontmatter in the body
         self.assertIn("[!info] Coverage -- 2 pages:", note)
         self.assertIn("CN_L15_TCP_Performance.pdf p.3", note)
@@ -92,9 +109,9 @@ class AuthorConceptsTests(unittest.TestCase):
         def caller(prompt):
             calls.append(1)
             return BODY
-        out = ac.run(self.area, caller=caller, stage=False)
-        self.assertEqual(out["written"], 1)
-        self.assertEqual(len(calls), 1)
+        out = ac.run(self.area, caller=caller, stage=False)  # syllabus auto-loaded
+        self.assertEqual(out["written"], 2)  # two concepts in the fixture
+        self.assertEqual(len(calls), 2)
         ledger = json.load(open(os.path.join(
             self.area, "prose-authored.json")))
         entry = ledger["CN-concept-tcp-congestion-000"]
@@ -102,13 +119,13 @@ class AuthorConceptsTests(unittest.TestCase):
         self.assertEqual(entry["relative_path"],
                          "01-Notes/TCP Congestion Control.md")
         again = ac.run(self.area, caller=caller, stage=False)
-        self.assertEqual(len(calls), 1)  # resume: zero calls
-        self.assertEqual(again["authored_total"], 1)
+        self.assertEqual(len(calls), 2)  # resume: zero calls
+        self.assertEqual(again["authored_total"], 2)
 
     def test_short_body_marked_failed_not_authored(self):
         out = ac.run(self.area, caller=lambda p: "too short", stage=False)
         self.assertEqual(out["written"], 0)
-        self.assertEqual(out["failed"], 1)
+        self.assertEqual(out["failed"], 2)
 
     def test_extra_frontmatter_lines(self):
         records = [c["payload"] for c in mtp.candidate_proposals(self.area)]

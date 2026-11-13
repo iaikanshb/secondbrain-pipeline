@@ -450,11 +450,16 @@ def repair_stage(area: str, mods: dict[str, Any],
         for pid, slot in sorted(per_note.items()):
             prose_pid = pid if pid.endswith("-prose") else f"{pid}-prose"
             # the policy cap is TOTAL repairs per original (2), not per
-            # run: repeated driver passes minted -r3..-r5 and churned
-            # identities forever (the 2026-11-04 oscillation)
+            # run: repeated driver passes minted -r3..-r29 and churned
+            # identities forever (the 2026-11-04 oscillation).  Repair
+            # proposals are named <BASE>-rN (no "-prose"), so the count
+            # must match THAT form -- matching <base>-prose-rN silently
+            # never matched and the cap never fired (2026-11-11).
+            base_id = (prose_pid[:-len("-prose")]
+                       if prose_pid.endswith("-prose") else prose_pid)
             existing = [d for d in os.listdir(
                 os.path.join(area, "stage", "proposals"))
-                if re.fullmatch(re.escape(prose_pid) + r"-r\d+", d)]
+                if re.fullmatch(re.escape(base_id) + r"-r\d+", d)]
             if len(existing) >= DEFAULT_REPAIR_ROUNDS:
                 round_record["failed"].append(
                     {"proposal_id": prose_pid,
@@ -650,7 +655,7 @@ def _publish_winners_inner(fresh_vault: str, area: str,
         vs.initialize_stage(fresh_vault, pub_stage)
     already = _published_bodies(area)
     results = []
-    for index, rel in enumerate(sorted(winners)):
+    for rel in sorted(winners):
         pid = winners[rel]
         entry: dict[str, Any] = {"target": rel, "source_pid": pid}
         try:
@@ -661,7 +666,11 @@ def _publish_winners_inner(fresh_vault: str, area: str,
                 entry["result"] = "skipped_unchanged"
                 results.append(entry)
                 continue
-            new_pid = f"{course}-v2pub-{index:03d}-000"
+            # stable per TARGET, not per position in this call: the index
+            # form collided when a later run published a subset, and the
+            # replay then refused with "relative path binding mismatch"
+            new_pid = (f"{course}-v2pub-"
+                       f"{hashlib.sha256(rel.encode()).hexdigest()[:10]}-000")
             vs.stage_proposal(fresh_vault, pub_stage, rel, data, new_pid)
             vs.prepare_promotion(fresh_vault, pub_stage, new_pid)
             if os.path.exists(os.path.join(fresh_vault, rel)):

@@ -535,6 +535,11 @@ def stage6_inject(vault: str, only: list[str] | None = None) -> dict[str, Any]:
         good = [l for l in decision["links"]
                 if (l.get("audit") or {}).get("verdict") == "help"]
         path = os.path.join(vault, "01-Notes", base + ".md")
+        if not os.path.exists(path):
+            # the note was superseded (a concept note replaced the
+            # per-slide ones); its decisions are simply obsolete
+            skipped_stale += 1
+            continue
         text = open(path, encoding="utf-8").read()
         fm = _FRONTMATTER.match(text)
         body = text[fm.end():] if fm else text
@@ -733,7 +738,10 @@ def write_concept_mocs(vault: str) -> dict[str, Any]:
     ckeys = canonical_keys(vault)
     concepts = _load_json(_reg_path(vault, "concepts.json"), {})
     by_key: dict[str, list[dict[str, str]]] = {}
+    notes_dir = os.path.join(vault, "01-Notes")
     for base in sorted(ckeys):
+        if not os.path.exists(os.path.join(notes_dir, base + ".md")):
+            continue  # the note was superseded/deleted; skip, never crash
         info = note_info(vault, base + ".md")
         for canonical in sorted(ckeys[base]):
             by_key.setdefault(canonical, []).append(

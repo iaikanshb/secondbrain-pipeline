@@ -85,6 +85,72 @@ def supersede_old_notes(fresh_vault: str, course: str,
     return removed
 
 
+COVERAGE_PAIR = re.compile(r"([^:\n>]+?\.pdf) p\.(\d+)")
+
+
+def supersede_covered_notes(fresh_vault: str, course: str, area: str,
+                            published: set[str]) -> list[str]:
+    """Delete the per-slide notes whose pages are ALL taught by a concept
+    note that actually published.
+
+    Blanket supersession after a partially successful publish would delete
+    the notes of the concepts that were excluded for unverified pages
+    (recoverable only from git).  Coverage is decided from the vault's own
+    Coverage seal: every `deck p.N` the note claims must belong to a
+    published concept, otherwise the note stays.
+    """
+    syllabus = json.load(open(os.path.join(area, "syllabus-manifest.json"),
+                              encoding="utf-8"))
+    manifest = json.load(open(os.path.join(area, "course-manifest.json"),
+                              encoding="utf-8"))
+    deck_of = {s["document_sha256"]: os.path.basename(str(s["file"]))
+               for s in manifest.get("sources") or []}
+    by_title = {c.get("note_basename") or c["canonical_title"]:
+                c["concept_id"] for c in syllabus.get("concepts") or []}
+    covered: set[tuple[str, int]] = set()
+    for concept in syllabus.get("concepts") or []:
+        title = concept.get("note_basename") or concept["canonical_title"]
+        if title not in published:
+            continue
+        for page_id in concept.get("assigned_slide_ids") or []:
+            match = re.match(r"sha256:([0-9a-f]{64}):p(\d+)", page_id)
+            if match and match.group(1) in deck_of:
+                covered.add((deck_of[match.group(1)], int(match.group(2))))
+    if not covered:
+        return []
+    notes_dir = os.path.join(fresh_vault, "01-Notes")
+    removed: list[str] = []
+    for name in sorted(os.listdir(notes_dir)):
+        if not name.endswith(".md"):
+            continue
+        path = os.path.join(notes_dir, name)
+        try:
+            text = open(path, encoding="utf-8").read()
+        except OSError:
+            continue
+        head = text[:400]
+        if "concept_id:" in text[:800]:
+            continue  # a concept note is not superseded by another
+        match = FRONTMATTER_COURSE.search(head)
+        if match is None or match.group(1) != course:
+            continue
+        pairs = {(deck.strip(), int(number))
+                 for deck, number in COVERAGE_PAIR.findall(text)}
+        if not pairs or not pairs <= covered:
+            continue
+        os.remove(path)
+        removed.append(name)
+    if removed:
+        journal = os.path.join(area, "superseded.json")
+        record = {"superseded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                                 time.gmtime()),
+                  "course": course, "notes": removed,
+                  "rule": "every page taught by a published concept"}
+        with open(journal, "w", encoding="utf-8") as handle:
+            json.dump(record, handle, indent=1)
+    return removed
+
+
 def run_course(course: str = "CN", area: str | None = None,
                seed_from: str | None = None, supersede: bool = True,
                publish: bool = True, repair_rounds: int = 2,
@@ -203,10 +269,13 @@ def run_course(course: str = "CN", area: str | None = None,
     if publish:
         started = time.time()
         results = callers["publish"](fresh_vault, area, winners)
+        # "<enrichment>"/"enriched" is a stage marker publish records in
+        # the same list, not a refusal (counting it as one made every
+        # course exit 1 and blocked supersession -- CMM, 2026-11-11)
+        ok_kinds = ("published", "skipped_unchanged", "enriched")
         published = [r for r in results if r.get("result") == "published"]
         refused = [r for r in results
-                   if r.get("result") not in ("published",
-                                              "skipped_unchanged")]
+                   if r.get("result") not in ok_kinds]
         summary["publish"] = {"published": len(published),
                               "refused": len(refused), "results": results,
                               "seconds": round(time.time() - started, 1)}
@@ -223,7 +292,16 @@ def run_course(course: str = "CN", area: str | None = None,
                          + (pub.get("skipped_unchanged") or 0) > 0)
     if supersede and fresh_vault and publish_succeeded:
         keep = {os.path.basename(rel)[:-3] for rel in winners}
-        removed = supersede_old_notes(fresh_vault, course, keep, area)
+        # A note excluded for unverified pages has no replacement in the
+        # vault, so only supersede the per-slide notes whose pages are ALL
+        # taught by a concept note that published (blanket supersession
+        # would drop that coverage; recoverable only from vault git).
+        if summary.get("excluded_incomplete"):
+            summary["supersede_rule"] = "covered-only"
+            removed = supersede_covered_notes(fresh_vault, course, area,
+                                              keep)
+        else:
+            removed = supersede_old_notes(fresh_vault, course, keep, area)
         summary["superseded"] = len(removed)
         if removed:
             # publish wrote the MOCs BEFORE the deletes: regenerate the
@@ -231,10 +309,36 @@ def run_course(course: str = "CN", area: str | None = None,
             # are model-free)
             import concept_linking
             import link_enrichment
-            os.makedirs(os.path.join(fresh_vault, "linking"), exist_ok=True)
+            os.makedirs(os.path.join(fresh_vault, "linking"),
+                        exist_ok=True)
             summary["stages"]["mocs_rebuilt"] = {
                 "concepts": concept_linking.write_concept_mocs(fresh_vault),
                 "decks": link_enrichment.synthesize_mocs(fresh_vault)}
+    # MOC metadata + the course hub: the MOC layer carries properties so a
+    # `course:` filter navigates it (the user's primary navigation), and
+    # the hub replaces the study plan as the course entry point
+    if fresh_vault:
+        try:
+            import subprocess
+            summary["stages"]["mocs"] = json.loads(subprocess.run(
+                [sys.executable, os.path.join(HERE, "moc_metadata.py"),
+                 fresh_vault, area], capture_output=True, text=True,
+                check=True).stdout or "{}")
+        except Exception as exc:  # noqa: BLE001 -- metadata is additive
+            summary["stages"]["mocs"] = {"error": str(exc)[:140]}
+
+    # figures: a separate reasoning call per concept selects the
+    # load-bearing diagrams, then integrate_figures places each one at the
+    # passage that explains it (one surface, no appendix callouts)
+    if fresh_vault:
+        try:
+            import direct_assess
+            import integrate_figures
+            summary["stages"]["figures"] = {
+                "curation": direct_assess.curate_figures(area)}
+            integrate_figures.main([area, fresh_vault, "--workers", "4"])
+        except Exception as exc:  # noqa: BLE001 -- figures are additive
+            summary["stages"]["figures"] = {"error": str(exc)[:140]}
     try:
         plan = study_plan.generate(area, fresh_vault)
     except ValueError as exc:  # a bad syllabus must not lose the run record

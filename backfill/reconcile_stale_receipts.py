@@ -61,6 +61,13 @@ def main(argv: list[str] | None = None) -> int:
             stale.append(name)  # unreadable evidence cannot match either
             continue
         ident = identities.get(page)
+        # non-proof receipts (ambiguous/deferred/blocked attempts, no
+        # verdict text) hold their page's attempts hostage without
+        # carrying evidence -- archive regardless of identity match
+        if record.get("status") in ("blocked_unknown", "deferred") \
+                or not record.get("text"):
+            stale.append(name)
+            continue
         if ident is None:
             stale.append(name)  # page no longer in scope at all
             continue

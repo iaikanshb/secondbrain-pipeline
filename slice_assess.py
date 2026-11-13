@@ -179,6 +179,23 @@ def _file_sha(path: str) -> str:
     return digest.hexdigest()
 
 
+def _resolve_source(path: str) -> str:
+    """The manifest's absolute path, or the same file in the current vault.
+
+    Course manifests were written when the sources lived in the pre-V2
+    archive; when that tree moved, every cached manifest kept the dead
+    absolute path and the assessment lane failed closed on it (BDA,
+    2026-11-11).  The fallback stays content-addressed -- the caller still
+    compares the digest -- so a different file can never be substituted.
+    """
+    if os.path.exists(path):
+        return path
+    vault = os.environ.get("SECONDBRAIN_VAULT") or os.path.expanduser(
+        "~/Documents/second-brain-v2")
+    candidate = os.path.join(vault, "02-Resources", os.path.basename(path))
+    return candidate if os.path.exists(candidate) else path
+
+
 def source_page_image(spec: dict[str, Any], page: int) -> bytes:
     """The TRUSTED page image for one physical page.
 
@@ -192,6 +209,7 @@ def source_page_image(spec: dict[str, Any], page: int) -> bytes:
     path = spec.get("file")
     if not path or not spec.get("document_sha256"):
         raise ValueError("source spec lacks file/document_sha256")
+    path = _resolve_source(path)
     if _file_sha(path) != spec["document_sha256"]:
         raise ValueError(
             f"source PDF bytes do not match the trusted digest: {path}")

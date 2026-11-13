@@ -940,3 +940,109 @@ def native_chat_detailed(*, model: str, api_key: str, prompt: str,
             raw = ""
         result["diagnostics"] = _native_diagnostics(raw, api_key)
     return result
+
+
+# --- native Vertex lane (the ordinary route's failure ceiling self-
+# perpetuates: every refusal refills the rolling hour, so it can never
+# drain while callers keep trying -- 2026-11-08).  The native transport
+# speaks Vertex directly; it has no ledger accounting of its own, so this
+# helper keeps an honest local spend record and a soft ceiling.
+
+_NATIVE_SPEND_FILE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "logs",
+    "vertex-native-spend.jsonl")
+_NATIVE_SPEND_CAP_USD = float(
+    os.environ.get("VERTEX_NATIVE_SPEND_CAP_USD", "140"))
+
+
+def _native_spend(path: str | None = None) -> float:
+    """Cumulative native-lane Vertex spend (local record)."""
+    target = path or _NATIVE_SPEND_FILE
+    total = 0.0
+    try:
+        with open(target, encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    total += float(json.loads(line).get("cost_usd") or 0.0)
+                except ValueError:
+                    continue
+    except OSError:
+        pass
+    return total
+
+
+def native_text_call(prompt: str, *, model: str = "gemini-3.8-flash",
+                      api_key: str = "vertex:adc", max_tokens: int = 8192,
+                      timeout: int = 300,
+                      retry_truncated: bool = True) -> str:
+    """One native Vertex text call (no retry ladder, no fallback).
+
+    A 200 whose candidate stopped at the output ceiling is retried ONCE
+    with double the budget (capped at 65536): a whole-course structuring
+    ask legitimately outgrows the default, and the truncated body is
+    unusable JSON anyway.
+    """
+    result = native_chat_detailed(
+        model=model, api_key=api_key, prompt=prompt, max_tokens=max_tokens,
+        images=None, pre_send=lambda payload, endpoint: None,
+        timeout=timeout)
+    if (retry_truncated and result.get("status") == "truncated"
+            and max_tokens < 65536):
+        # a whole-course structuring ask can outgrow the default budget;
+        # the truncated body is unusable JSON, so retry once with more room
+        return native_text_call(
+            prompt, model=model, api_key=api_key,
+            max_tokens=min(65536, max_tokens * 2), timeout=timeout,
+            retry_truncated=False)
+    if result.get("status_code") != 200 or not result.get("text"):
+        raise RuntimeError(
+            f"native vertex failed: HTTP {result.get('status_code')} "
+            f"{str(result.get('status'))[:80]}")
+    usage = result.get("usage") or {}
+    try:
+        import request_ledger as _rl
+        cost = _rl.compute_vertex_cost(
+            int(usage.get("prompt_tokens") or 0),
+            int(usage.get("candidates_token_count")
+                or usage.get("completion_tokens") or 0))
+    except Exception:  # noqa: BLE001 -- accounting must not break the call
+        cost = 0.0
+    try:
+        os.makedirs(os.path.dirname(_NATIVE_SPEND_FILE), exist_ok=True)
+        with open(_NATIVE_SPEND_FILE, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({
+                "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "cost_usd": cost, "model": model,
+                "prompt_tokens": usage.get("prompt_tokens"),
+                "completion_tokens": usage.get("completion_tokens"),
+            }) + "\n")
+    except OSError:
+        pass
+    if _native_spend() > _NATIVE_SPEND_CAP_USD:
+        raise RuntimeError(
+            f"native vertex spend cap reached (${_native_spend():.2f} > "
+            f"${_NATIVE_SPEND_CAP_USD:.2f})")
+    return result["text"]
+
+
+def native_json_call(prompt: str, **kwargs) -> Any:
+    """Native Vertex text call, parsed as JSON (the repo's salvage ladder:
+    strict -> fenced block -> json_repair)."""
+    import json_repair
+    text = native_text_call(prompt, **kwargs)
+    try:
+        return json.loads(text)
+    except ValueError:
+        pass
+    block = _extract_json_block(text)
+    try:
+        return json.loads(block)
+    except ValueError:
+        pass
+    try:
+        return json_repair.loads(block if isinstance(block, str) else text)
+    except Exception:  # noqa: BLE001
+        raise RuntimeError("native json call: unparseable response")

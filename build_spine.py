@@ -229,8 +229,28 @@ def run(area: str, refresh: bool = False,
     prompt, records = build_prompt(area)
     # a whole-course structuring prompt is tens of thousands of tokens:
     # the default 90s read timeout times out before the model answers
-    raw = (caller or (lambda p: gemini_client.json_call(p, timeout=600)))(prompt)
-    concepts, pruned = _validate(raw, records, area)
+    # native Vertex lane (the ordinary route's failure ceiling
+    # self-perpetuates); a whole-course structuring prompt needs minutes
+    call = caller or (lambda p: gemini_client.native_json_call(
+        p, max_tokens=24576, timeout=900))
+    # The model occasionally mis-types a page id.  _validate refusing it is
+    # right, but a whole-course answer is too expensive to throw away over
+    # one bad id: re-ask ONCE with the validator's complaint attached.
+    last_error: ValueError | None = None
+    for _attempt in range(2):
+        ask = prompt if last_error is None else (
+            prompt + "\n\nYOUR PREVIOUS ANSWER WAS REJECTED: "
+            + str(last_error)[:300]
+            + "\nReturn the same structure, copying page ids exactly as "
+              "they appear above.")
+        raw = call(ask)
+        try:
+            concepts, pruned = _validate(raw, records, area)
+            break
+        except ValueError as exc:
+            last_error, concepts, pruned = exc, [], []
+    else:
+        raise last_error or ValueError("spine: no answer")
     for concept in concepts:
         concept["note_basename"] = vault.sanitize_title(
             concept["canonical_title"])
@@ -263,3 +283,53 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+EDGE_REASONS_PROMPT = """You are annotating the prerequisite edges of a course's concept spine. For EACH edge below (a prerequisite -> a unit that builds on it), write ONE short line (<=110 chars) stating WHAT the prerequisite supplies that the dependent unit then uses -- the reason the link exists.
+
+Edges:
+{edges}
+
+Return JSON only: {{"reasons": [{{"from": "<prereq id>", "to": "<dependent id>", "reason": "<what flows along the edge>"}}]}}"""
+
+
+def add_edge_reasons(area: str, caller=None) -> dict:
+    """One lightweight call per course: a human reason for every spine edge.
+
+    Stored in the syllabus manifest as edge_reasons["<from>|<to>"], so the
+    notes and the study plan can say WHY two concepts are linked instead of
+    listing bare links (user requirement, 2026-11-11).  Idempotent."""
+    import gemini_client
+    area = os.path.expanduser(area)
+    path = os.path.join(area, "syllabus-manifest.json")
+    syllabus = json.load(open(path, encoding="utf-8"))
+    existing = syllabus.get("edge_reasons") or {}
+    titles = {c["concept_id"]: c["canonical_title"]
+              for c in syllabus.get("concepts") or []}
+    edges = [(p, c["concept_id"]) for c in syllabus.get("concepts") or []
+             for p in c.get("prerequisites") or []]
+    todo = [(a, b) for a, b in edges if f"{a}|{b}" not in existing]
+    if not todo:
+        return {"edges": len(edges), "added": 0}
+    lines = [f"- {a} ({titles.get(a, a)}) -> {b} ({titles.get(b, b)})"
+             for a, b in todo]
+    prompt = EDGE_REASONS_PROMPT.format(edges="\n".join(lines))
+    raw = (caller or (lambda p: gemini_client.native_json_call(
+        p, max_tokens=4096, timeout=240)))(prompt)
+    reasons = raw.get("reasons") if isinstance(raw, dict) else None
+    if not isinstance(reasons, list):
+        raise ValueError(f"{area}: edge-reason call returned no reasons list")
+    known = {f"{a}|{b}" for a, b in todo}
+    added = 0
+    for item in reasons:
+        if not isinstance(item, dict):
+            continue
+        key = f"{item.get('from')}|{item.get('to')}"
+        reason = " ".join(str(item.get("reason") or "").split())[:130]
+        if key in known and reason:
+            existing[key] = reason
+            added += 1
+    syllabus["edge_reasons"] = existing
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(syllabus, handle, indent=1, sort_keys=True)
+    return {"edges": len(edges), "added": added}

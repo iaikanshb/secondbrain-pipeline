@@ -31,6 +31,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import config
+import connections
 import gemini_client
 import merge_topic_proposals as mtp
 import vault
@@ -118,8 +119,12 @@ def concept_prompt(area: str, concept: dict[str, Any],
 
 
 def assemble(concept: dict[str, Any], body: str,
-             records: list[dict[str, Any]]) -> str:
-    """Frontmatter + Coverage Seal + model body + deterministic Sources."""
+             records: list[dict[str, Any]],
+             syllabus: dict[str, Any] | None = None) -> str:
+    """Frontmatter + Coverage Seal + model body + deterministic Sources,
+    plus the connection callout: prerequisite/leads-to wikilinks resolved
+    from the syllabus, each carrying the reason the edge exists, so the
+    spine renders as graph edges and reads as prose."""
     decks: dict[str, list[int]] = {}
     for page_id in concept["assigned_slide_ids"]:
         for record in records:
@@ -140,8 +145,13 @@ def assemble(concept: dict[str, Any], body: str,
                for n in sorted(numbers)]
     if concept.get("textbook_ref"):
         sources.append(f"- Textbook: {concept['textbook_ref']}")
+    # one connection surface: prerequisites, children, and (when the
+    # link pass judged one) genuine side-links -- each with its reason
+    connected = connections.render_callout(syllabus or {}, concept) \
+        if syllabus else ""
     return (f"> [!info] Coverage -- {len(concept['assigned_slide_ids'])} "
             f"pages: {seal}\n\n"
+            + (connected + "\n" if connected else "")
             + body.strip()
             + "\n\n## Sources\n" + "\n".join(sources) + "\n")
 
@@ -193,14 +203,14 @@ def run(area: str, limit: int = 10 ** 6,
         concept = dict(concept, _course=course)
         prompt = concept_prompt(area, concept, records)
         try:
-            body = (caller or gemini_client.text_call)(prompt)
+            body = (caller or gemini_client.native_text_call)(prompt)
         except RuntimeError as exc:
             print(f"author_failed {cid}: {str(exc)[:120]}", flush=True)
             continue
         if not body or len(body.strip()) < 80:
             done[base_id] = {"status": "author_failed"}
             continue
-        note = assemble(concept, body.strip(), records)
+        note = assemble(concept, body.strip(), records, syllabus)
         rel = os.path.join("01-Notes", concept["note_basename"] + ".md")
         proposal_id = base_id
         if stage:
@@ -329,7 +339,7 @@ def repair_one(area: str, proposal_id: str, omissions: list[str]) -> str:
                  "> [!example]- drill callout, compactly (one line per "
                  "step is fine) -- that callout may be long; the rest of "
                  "the note stays dense and conceptual.")
-    prose = gemini_client.text_call(prompt)
+    prose = gemini_client.native_text_call(prompt)
     prose = (prose or "").strip()
     if len(prose) < 80:
         return ""
@@ -338,7 +348,7 @@ def repair_one(area: str, proposal_id: str, omissions: list[str]) -> str:
             area, "stage", "proposals", f"{base}-r{index}")):
         index += 1
     new_id = f"{base}-r{index}"
-    note = assemble(concept, prose, records)
+    note = assemble(concept, prose, records, syllabus)
     old = {name: getattr(config, name)
            for name in ("VAULT", "NOTES", "PRACTICE", "MOCS")}
     area_vault = os.path.join(area, "vault")

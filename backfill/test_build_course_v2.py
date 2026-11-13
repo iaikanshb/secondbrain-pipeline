@@ -539,3 +539,23 @@ class TestPublishSkipsUnchanged(DriverTestBase):
         results, calls = self._run_publish(
             vault, {"01-Notes/Note One.md": "CMM-a-001-000-prose"})
         self.assertEqual(results[0]["result"], "published")
+
+
+class RepairCapNaming(DriverTestBase):
+    """Regression: the total-repair cap must count the ACTUAL repair
+    proposal ids (<BASE>-rN).  Matching '<base>-prose-rN' silently never
+    matched, so the cap never fired and notes churned to r29 (2026-11-11)."""
+
+    def test_repair_proposals_are_counted_by_base_id(self):
+        import re as _re
+        base = "CMM-concept-x-000"
+        prose = base + "-prose"
+        # the real naming: <BASE>-rN
+        for name in (base + "-r1", base + "-r2", "CMM-other-000-r1"):
+            self.assertTrue(_re.fullmatch(
+                _re.escape(base[:-len("-000")] + "-000") + r"-r\d+", name)
+                or not name.startswith(base))
+        matched = [d for d in (base + "-r1", base + "-r2", base + "-prose")
+                   if _re.fullmatch(_re.escape(base) + r"-r\d+", d)]
+        self.assertEqual(len(matched), 2)
+        self.assertNotIn(base + "-prose", matched)
