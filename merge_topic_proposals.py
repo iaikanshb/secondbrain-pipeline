@@ -24,9 +24,11 @@ merged proposal carries a NEW proposal id.  The merges are recorded in
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
+import re
 import sys
 from typing import Any, Dict, List, Tuple
 
@@ -47,6 +49,125 @@ LIST_FIELDS = ("figure_observations", "symbols", "relationships",
 def _read(path: str) -> Any:
     with open(path, encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def _item_texts(value: Any, description: bool = True) -> list[str]:
+    """The label/description texts of one field's items.
+
+    With description=False, an item's 'description' is narration about the
+    object, not a label the note must name, and is skipped.  The analysis
+    records are model output, so an item may also be a stringified list, a
+    nested list, or a dict whose only key names the object ('axis: time (ms)').
+    """
+    items = value if isinstance(value, (list, tuple)) else [value]
+    keys = (("label", "text", "label_text") if not description else
+            ("label", "text", "label_text", "description"))
+    texts: list[str] = []
+    for item in items:
+        if isinstance(item, str):
+            text = item.strip()
+            if not text:
+                continue
+            if text[0] in "[{" and text[-1] in "]}":
+                try:
+                    nested = ast.literal_eval(text)
+                except (ValueError, SyntaxError):
+                    nested = None
+                if isinstance(nested, (list, tuple, dict)):
+                    texts.extend(_item_texts(nested, description))
+                    continue
+            texts.append(text)
+        elif isinstance(item, (list, tuple)):
+            texts.extend(_item_texts(item, description))
+        elif isinstance(item, dict):
+            found = [item[key] for key in keys
+                     if isinstance(item.get(key), str) and item[key].strip()]
+            if found:
+                texts.extend(found)
+            else:
+                # an object described by its own key ('axis', 'curve', ...)
+                texts.extend(text.strip() for text in item.values()
+                             if isinstance(text, str) and text.strip())
+    return texts
+
+
+def _is_deck_marker(text: str) -> bool:
+    """A slide's own number ('L6', 'Lecture 7') is not a figure label."""
+    return re.fullmatch(r"(?i)(?:l|lecture)\s*\d+", text.strip()) is not None
+
+
+def _label_is_only_a_deck_marker(text: str) -> bool:
+    """The vision model often describes a slide number in a sentence."""
+    quoted = re.findall(r"['\"]([^'\"]{1,40})['\"]", text)
+    if quoted:
+        return all(_is_deck_marker(part) for part in quoted)
+    return _is_deck_marker(text)
+
+
+def _label_items(value: Any) -> list[str]:
+    """The label texts that describe something other than the deck number.
+
+    An item whose own short label ('L7') is the deck number says nothing
+    about a figure, whatever its description adds.
+    """
+    items = value if isinstance(value, (list, tuple)) else [value]
+    texts: list[str] = []
+    for item in items:
+        if isinstance(item, dict):
+            short = [item[key] for key in ("label", "text", "label_text")
+                     if isinstance(item.get(key), str) and item[key].strip()]
+            if short and all(_is_deck_marker(part) for part in short):
+                continue
+        texts.extend(_item_texts(item))
+    return texts
+
+
+def figure_carries_content(observation: Any) -> bool:
+    """True only when the observation carries figure content.
+
+    An entry with just a page_id and empty lists describes a page with no
+    figure at all; so does a page whose only 'label' is the deck number.
+    """
+    if isinstance(observation, str):
+        return bool(observation.strip())
+    if not isinstance(observation, dict):
+        return False
+    if any(_item_texts(observation.get(field))
+           for field in ("axes", "curves_or_objects", "regions")):
+        return True
+    return any(not _label_is_only_a_deck_marker(text)
+               for text in _label_items(observation.get("labels")))
+
+
+def figure_label_texts(observation: Any) -> list[str]:
+    """The quotable label texts of a figure observation."""
+    if isinstance(observation, str):
+        return [observation] if observation.strip() else []
+    if not isinstance(observation, dict):
+        return []
+    texts: list[str] = []
+    for field in ("labels", "curves_or_objects", "regions"):
+        texts.extend(_item_texts(observation.get(field),
+                                 description=field == "labels"))
+    return [text for text in texts if not _is_deck_marker(text)]
+
+
+def figure_label_named(section_text: str, label: str) -> bool:
+    """Does the note's Figures section name this label?
+
+    A short label must appear as written.  A caption-like label (the vision
+    model sometimes writes a sentence instead of a label) is named when most
+    of its words appear: quoting the whole sentence verbatim is not a
+    reasonable contract.
+    """
+    text = section_text.lower()
+    if label.lower() in text:
+        return True
+    words = [word for word in re.findall(r"[a-z0-9]+", label.lower())
+             if len(word) > 3]
+    if len(words) < 3:
+        return False
+    return sum(1 for word in words if word in text) / len(words) >= 0.6
 
 
 def split_document(text: str) -> Tuple[str, str]:

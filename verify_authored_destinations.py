@@ -30,7 +30,8 @@ def _items(payload: Dict[str, Any]) -> int:
     artefacts: the note teaches them in the Explanation, and only a figure
     needs a destination of its own.
     """
-    return len(payload.get("figure_observations") or [])
+    return len([figure for figure in payload.get("figure_observations")
+                or [] if mtp.figure_carries_content(figure)])
 
 
 def run(area: str = AREA) -> Dict[str, Any]:

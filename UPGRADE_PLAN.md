@@ -1064,3 +1064,87 @@ the preview and the audit again, then a **separate** approval of the new promoti
 aliases, dates and provenance keys are preserved where a re-authored topic overlaps an existing note, and no note is
 created for a blank, title-page or decorative-only page. **No push, no merge, no install, no default-route change**;
 the legacy live route stays the default.
+
+### CMM course: the authored notes, the source-first assessment and the five model-free gates —22 October2026
+
+**Measured.** The 121 concept targets are authored as prose (0 authoring failures) and the **whole scope is assessed against the prose notes**: 171 pages, 158 SUPPORTED with 0 omissions, 13 not supported.  A first repair round (43 notes re-authored from their analysis records with the missing items named, each staged as a NEW proposal) did not clear the findings, and the skip rule that made a retry a no-op was found and fixed; the repair prompt now carries the page's figure inventory so the re-author quotes the labels verbatim.  **The second round is blocked on the provider**: the free Gemini keys are in their cooldown until 2026-10-22T12:30:00.058833 and the ordinary route stays fail-closed (no cap is raised, no request attempted).
+
+**Measured (model-free).** Five gates run over the authored notes with no provider budget: the structural Author contract (0 failing), the provenance - the document and every page cited (0), the source destinations - every figure accounted for (1), the figures - described with their labels (24) and the curated legacy metadata preserved on overlap (0 of 28 targets losing anything).  The gates found what the semantic assessment had not yet reached - a note claiming it carries no figure while its record carries one - and every finding now flows into the same repair path.
+
+**Still not done.** Nothing of the authored notes is published; the live vault was only read; the default route is unchanged.  The promotion of the 135 candidates (135 unique target paths, 0 competing, 0 audit problems) remains a **separate, explicitly approved** action, and the legacy live route stays the default.
+
+### CMM course: the repair prompt was starved; the figure gate counted empty records —22 October2026
+
+**Why the repair round "regressed the set" (measured, root cause).** `repair_prose_notes._literal_text()` — the
+function that is supposed to put the page's OWN titles and bullets into the re-authoring prompt — called
+`slice_route._native_text`, which does not exist (the helper is `slice_author._native_text`). A broad
+`except Exception` swallowed the `AttributeError`, so **every repair prompt carried an empty "the page's own
+text, verbatim" section** (measured: `_literal_text` returned `''` for all 43 repaired pages). The repair path
+therefore could not restore the titles and bullets the assessment names as missing, which is exactly what the
+repair was for; the staged repair notes are evidence of a starved prompt, not of a bad model. Fixed (one call,
+the helper's real module) with a regression test (`test_repair_literal_text.py`, 3 tests): the literal text now
+reaches the prompt (`0aafdbceb0a6-p0005` -> "Degree Of Freedom / Synergy / Mechanics / Efficiency").
+
+**The figure gate's 24 findings were mostly its own defects (measured).** Three false-positive classes, all
+visible in the records: (1) an observation with only a `page_id` and empty lists was counted as a figure, so a
+note that correctly says "this page carries no figure" was failed; (2) labels are stored in several shapes —
+plain strings, `{"label": ...}`, `{"text": ...}`, `{"label_text": ...}`, a sentence in `{"description": ...}`, a
+stringified list — and anything that was not a plain string was stringified and compared verbatim; (3) a slide's
+own number ("L6", "Lecture 7") was treated as a figure label. The shared predicate now lives in
+`merge_topic_proposals.figure_carries_content` / `figure_label_texts` / `figure_label_named` (a caption is named
+by most of its words; a short label must be written as it is), both gates use it, and
+`test_authored_figure_gate.py` pins the shapes (13 tests). **Measured: figures 24 -> 8.** A fourth class was found
+while checking the first three: a merged note covers several pages, so it writes "this page carries no figure" for
+the pages that have none while describing the others; the denial now only counts when the whole Figures section is
+the denial (parenthetical asides explain it and do not count as claims), which clears `merge-e71b450c` and keeps
+`ad15a52e-018` (its denial plus the aside "the visual elements observed consist of the slide labels ..."). The
+remaining 8 are genuine — notes that say "this page carries no figure" while the record carries a real diagram
+(`3e1a854b-003`, `-010`, `-021`, `ad15a52e-009`, `ad15a52e-018`, `merge-ee92c5be`, `merge-f3f5b229`, plus
+`3e1a854b-002`, whose record carries only the page's identifying code). The one destination finding
+(`merge-1300104f`: two source artefacts accounted for on one line) is a real formatting defect, left to the repair
+path.
+
+**The coding lane moved off MiniMax.** The free `minimax-m3.1-flash:free` route was retired on 22 October
+(404: "The free launch period ... has ended"), so the OpenCode primary could no longer pass its native identity
+check and the supervisor ended in `FAILED_REQUIRES_INTERVENTION` (three bounded restorations, 15:14-15:43Z).
+Its state, receipts and evidence are preserved; the daemon is durably **stopped** (`STOPPED`, 17:42Z) rather
+than retried. Worker assignments now run **Pi with `zai/glm-5.3-flash`** (`worker_backend: "pi"`; Z.ai weekly
+usage measured at 3% and a live one-line call verified) — the repo's existing Pi worker lane, no new script and
+no paid fallback. The MiniMax id is removed from the Pi `enabledModels`. The deps were reinstalled
+(`setup.sh`; the `.venv` was missing after the reboot) and the gates were run with it.
+
+**Still not done.** Nothing is published; the live vault was only read; the promotion stays unapproved and the
+legacy live route stays the default. The free Gemini keys are cooling until **2026-10-23T07:00:00Z** (12:30 IST),
+so no semantic re-assessment or repair can run before then. The candidate set is unchanged: 171 pages,
+**118 SUPPORTED / 53 not** on the pre-repair notes, 135 candidates for 135 unique target paths, 0 competing,
+0 audit problems. **Next action:** when the cooldown clears, re-run the repair on the 53 unsupported pages with
+the now-working literal-text prompt, re-assess only the affected pages, then refresh the coverage and hand the
+diff over for a separate approval.
+
+### CMM course: the assessment record hid its reasons and counted pages no note carries — 22 October 2026
+
+**The four defects, all measured, all offline (no provider call).** (1) *The record kept the verdict and threw
+away the reason.* `assess_prose_notes` stored only `verdict` and `omissions`, so the assessor's `claims` — each
+with its SUPPORTED / CONTRADICTED / UNSUPPORTED / NOT_ON_PAGE judgement and the evidence on the page — were
+discarded. The three CONTRADICTED pages therefore reached the repair with **nothing named** (four repair targets
+in all had an empty item list, so the repair prompt asked for "these items missing" and listed none). The record
+now keeps every claim that is not SUPPORTED as a readable line plus the assessor's `notes`, and the repair names
+them. (2) *A truncated response was recorded as a verdict it never got.* `3e1a854b076d-p0003`'s 423-character reply
+became `{"verdict": null}`; because the page was then "assessed", it was never retried — the silent skip the repo
+forbids. An unreadable response is now left OUT of the record and reported (`unassessed`), so the next run assesses
+it again, and `run()` reads the newest attempt (`.rN.json`) instead of the base filename. (3) *The record counted
+pages no note carries.* Six pages (`3e1a854b076d-p0011` to `-p0016`) kept verdicts from the earlier
+analysis-record phase, four of them SUPPORTED, and were counted as coverage of the 121 prose notes. They are now
+dropped and reported as `out_of_scope`. **Measured coverage of the note set: 165 pages, 114 SUPPORTED, 50 not, 1
+unassessed** — the "171 / 118" in the review docs was inflated by those four pages and is corrected there.
+(4) *A merged note was re-authored once per page.* Repair now groups its targets by NOTE: measured 63 page-level
+targets collapse to **35 notes** (one merged note has 4 pages and would have been written 4 times, each attempt
+mapping the same original to a different replacement). The "skip a page that is SUPPORTED now" rule compared the
+record's value (`{"verdict": ...}`) to the string `"SUPPORTED"` and so never skipped; it now reads the verdict and
+applies only to assessment findings, because a deterministic gate finding stands whatever the assessor says.
+`test_assess_prose_notes.py` pins all four (12 tests); the 28 offline tests for the touched modules pass.
+
+**Still not done.** Nothing is published; the promotion stays unapproved and the live vault was only read. The
+free Gemini keys are cooling until **2026-10-23T07:00:00Z**. **Next action:** the repair run is now composed of
+36 notes with every target naming its own items; when the cooldown clears, run it, re-assess the affected pages
+(the record only re-reads what changed), refresh the coverage, and hand the diff over for approval.

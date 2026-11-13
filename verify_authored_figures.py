@@ -29,6 +29,22 @@ def _section(body: str, title: str) -> str:
     return ""
 
 
+def _denies_every_figure(section: str) -> bool:
+    """Does the whole Figures section say 'no figure' and nothing else?
+
+    A merged note covers several pages and some of them carry no figure, so
+    it legitimately writes 'this page carries no figure' for those pages
+    while describing the figures of the others.  A denial is only a
+    contradiction with the record when the section makes no other claim;
+    parenthetical asides explain the denial and do not count as claims.
+    """
+    without_asides = re.sub(r"\([^)]*\)", " ", section)
+    claims = [claim for claim in re.split(r"(?<=[.!?;])\s+|\n\s*[-*]\s+",
+                                          without_asides) if claim.strip()]
+    return bool(claims) and all("no figure" in claim.lower()
+                                for claim in claims)
+
+
 def run(area: str = AREA) -> Dict[str, Any]:
     root = os.path.join(area, "stage", "proposals")
     notes: List[Dict[str, Any]] = []
@@ -43,7 +59,8 @@ def run(area: str = AREA) -> Dict[str, Any]:
             payload = json.loads(record_body.strip())
         except (OSError, ValueError, IndexError):
             continue
-        figures = payload.get("figure_observations") or []
+        figures = [figure for figure in payload.get("figure_observations")
+                   or [] if mtp.figure_carries_content(figure)]
         _fm2, body = mtp.split_document(
             open(os.path.join(root, name, "proposal.md"),
                  encoding="utf-8").read())
@@ -52,23 +69,17 @@ def run(area: str = AREA) -> Dict[str, Any]:
         problems: List[str] = []
         if not section.strip():
             problems.append("the note has no Figures section")
-        elif figures and "no figure" in text:
+        elif figures and _denies_every_figure(section):
             problems.append("the note claims it carries no figure, but the "
                             "record carries %d" % len(figures))
         else:
             missing = []
             for figure in figures:
-                if isinstance(figure, str):
-                    labels = [figure]
-                else:
-                    raw = figure.get("labels") or []
-                    labels = []
-                    for label in raw:
-                        if isinstance(label, dict):
-                            label = label.get("text") or label.get("label") or ""
-                        labels.append(str(label))
-                labels = [label for label in labels if len(label) > 2]
-                if labels and not any(label.lower() in text for label in labels):
+                labels = [label for label in mtp.figure_label_texts(figure)
+                          if len(label) > 2]
+                if labels and not any(
+                        mtp.figure_label_named(text, label)
+                        for label in labels):
                     missing.append(labels[:4])
             if missing:
                 problems.append("no label of the figure is named: %s" % missing)

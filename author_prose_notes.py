@@ -27,7 +27,7 @@ import merge_topic_proposals as mtp
 AREA = mtp.AREA
 STAGE = os.path.join(AREA, "stage")
 VAULT = os.path.join(AREA, "vault")
-MODEL = os.environ.get("PROSE_MODEL", "gemini-flash-lite-latest")
+MODEL = os.environ.get("PROSE_MODEL", "gemini-flash-latest")
 
 PROSE_PROMPT = """You are AUTHORING one teaching note from a verified analysis of a
 lecture page.  The analysis below is the source of truth: it was read off the
@@ -162,8 +162,7 @@ def run(area: str = AREA, limit: int = 4, only: Optional[List[str]] = None,
                     title=payload.get("title"),
                     course="CMM",
                     tags=["whole-course"],
-                    source=[payload["source_name"]] if payload.get("source_name")
-                    else [],
+                    source=payload.get("source_name") or "",
                     created="2026-01-01",
                     status="clean",
                     body=prose,

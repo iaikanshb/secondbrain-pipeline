@@ -57,7 +57,15 @@ DEFAULT_USAGE_DIR = os.path.expanduser("~/.local/state/omarchy/agents/usage")
 PROVIDERS = ("codex", "zai")
 MAX_RECORD_AGE_S = 180.0
 RESET_PAST_GRACE_S = 0.0
-CHECKPOINT_DEADLINE_S = 600
+# Bounded lease on a dispatched operation.  It was 600s, which was shorter
+# than the work the lane now does (a 171-page source-first assessment plus
+# a repair round): the supervisor interrupted the owned turn at 10m30s on
+# 22 October (twice), the turn never reached its checkpoint, and the
+# operation escalated through three recovery reviews to
+# FAILED_REQUIRES_INTERVENTION with the work itself finished and on disk.
+# 40 minutes still bounds a stalled turn, and a long job can also defer
+# explicitly with --defer-until.
+CHECKPOINT_DEADLINE_S = 2400
 DEFAULT_TICK_INTERVAL_S = 30.0
 
 PROVIDER_POLICY = {

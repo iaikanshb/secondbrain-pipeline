@@ -42,7 +42,7 @@ SLICE_ROOT = os.path.expanduser(
 RESEARCH_ROOT = os.path.expanduser("~/.local/state/secondbrain-development")
 
 # the model the accepted dispatcher pins for the guarded Gemini path
-SLICE_MODEL = "gemini-3.8-flash"
+SLICE_MODEL = "gemini-flash-latest"
 
 # the area whose authored/practice sections the assessment reads (set per run)
 ACTIVE_ROOT = SLICE_ROOT

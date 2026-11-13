@@ -32,7 +32,7 @@ import config  # noqa: E402
 import slice_author  # noqa: E402
 import slice_assess  # noqa: E402
 
-PLAN_MODEL = "gemini-flash-lite-latest"
+PLAN_MODEL = "gemini-flash-latest"
 
 PLAN_PROMPT = """You are building the COURSE PLAN for a two-lecture slice from the
 source-item ledger below. The ledger is the CLIENT'S record of what each
@@ -121,7 +121,9 @@ def original_questions(spec: Dict[str, Any], page: int) -> List[str]:
     with pymupdf.open(spec["file"]) as doc:
         if not 1 <= page <= doc.page_count:
             return []
-        text = doc[page - 1].get_text()
+        text = doc[page - 1].get_text("text")
+        if not isinstance(text, str):
+            text = ""
     questions: List[str] = []
     for line in text.splitlines():
         stripped = line.strip()
@@ -176,7 +178,7 @@ def is_blank_page(spec: Dict[str, Any], page: int,
     with pymupdf.open(spec["file"]) as doc:
         if not 1 <= page <= doc.page_count:
             return True
-        text = doc[page - 1].get_text()
+        text = doc[page - 1].get_text("text")
         text = text if isinstance(text, str) else ""
         pixmap = doc[page - 1].get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
     if len(text.strip()) >= 3:

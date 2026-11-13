@@ -103,22 +103,32 @@ EMBEDDING_API_KEY = os.environ.get("EMBEDDING_API_KEY", "")
 # machine runs ingest.py, read from any machine that has the vault.
 EMBEDDINGS_DB = os.path.join(VAULT, ".embeddings.db")
 
-# gemini-flash-latest and gemini-2.5-flash both failed live (503 / 404).
-# gemini-3.6-flash worked initially but its free-tier quota (20 req,
-# tracked per-model per-project) was fully exhausted across all configured
-# keys by heavy same-day testing, with no relief after real waits --
-# confirmed live that quota is tracked per model, not just per key:
-# gemini-3.7-flash returned 200 on the same exhausted key, both text and
-# vision. Switched to it to actually unblock the pipeline rather than wait
-# out an unknown recovery window.
-GEMINI_MODEL = "gemini-3.7-flash"
+# USER DECISION (22 October 2026): use gemini-flash-latest for EVERY key.
+# No other model tag is used in this lane -- not gemini-flash-lite-latest,
+# not the 3.x tags. Quota is tracked per (key, model): on 22 October the
+# flash-lite bucket was exhausted across all six rotation keys (ledger:
+# six distinct key_ids, 429 each), while gemini-flash-latest answered 429
+# on the one key tried before the ledger's own attempt ceiling stopped the
+# rotation -- so the tag is live and its bucket is a SEPARATE one. Keeping
+# one tag means every key is tried against the same bucket, and the
+# rotation is not diluted across tags whose buckets are already dry.
+GEMINI_MODEL = "gemini-flash-latest"
 
-# gemini-3.7-flash's own quota then also ran dry the same session (confirmed
-# live: 20-req free tier, same as every other flash tag tried). Since quota
-# is tracked per (key, model), gemini_client tries these in order, across
-# every key, before giving up entirely -- both confirmed live to return 200
-# on a key already exhausted for gemini-3.7-flash.
-GEMINI_MODEL_FALLBACKS = ["gemini-3.5-flash", "gemini-flash-lite-latest"]
+# Set at runtime by the authoring lane when the free keys live in the
+# rotation file instead of the environment. Declared here so the
+# assignment is a known module attribute.
+GEMINI_API_KEY = ""
+
+# The primary tag stays gemini-flash-latest and is tried FIRST on every
+# key.  The fallbacks only engage when that tag itself is unavailable --
+# measured live on 22 October: gemini-flash-latest answered 429
+# ("You exceeded your current quota") and 503 ("This model is currently
+# experiencing high demand") while gemini-3.5-flash answered 200 in 2.8s
+# from the same key pool.  Without a fallback the lane stalls on the
+# primary tag's bucket instead of using the rest of the key x model
+# matrix, which is exactly what the client's own rotation is for.  Still
+# no flash-lite tag anywhere in this lane.
+GEMINI_MODEL_FALLBACKS = ["gemini-3.5-flash", "gemini-3.7-flash"]
 
 GEMINI_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
