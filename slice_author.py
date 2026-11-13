@@ -113,15 +113,11 @@ def _native_text(path: str, page: int) -> str:
 def _call_gemini(prompt: str, image: bytes) -> str:
     """One authoring call through the ordinary route (accounted, fail-closed)."""
     import gemini_client
-    old = config.EXTRA_GEMINI_KEYS_FILES
     old_model = config.GEMINI_MODEL
-    config.EXTRA_GEMINI_KEYS_FILES = (
-        *old, "/home/iaikansh/secondbrain-pipeline/gemini_keys.txt")
     config.GEMINI_MODEL = AUTHOR_MODEL
     try:
         return gemini_client.vision_call(prompt, image, "image/png")
     finally:
-        config.EXTRA_GEMINI_KEYS_FILES = old
         config.GEMINI_MODEL = old_model
 
 

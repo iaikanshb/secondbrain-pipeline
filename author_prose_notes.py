@@ -128,10 +128,7 @@ def _call(prompt: str, image: bytes | None = None) -> str:
     call mirrors the accepted native route.
     """
     import gemini_client
-    old = config.EXTRA_GEMINI_KEYS_FILES
     old_model = config.GEMINI_MODEL
-    config.EXTRA_GEMINI_KEYS_FILES = (
-        *old, "/home/iaikansh/secondbrain-pipeline/gemini_keys.txt")
     config.GEMINI_MODEL = MODEL
     if not getattr(config, "GEMINI_API_KEY", ""):
         # the free keys live in the extra key file: load them through the
@@ -144,7 +141,6 @@ def _call(prompt: str, image: bytes | None = None) -> str:
             return gemini_client.vision_call(prompt, image, "image/png")
         return gemini_client.text_call(prompt)
     finally:
-        config.EXTRA_GEMINI_KEYS_FILES = old
         config.GEMINI_MODEL = old_model
 
 

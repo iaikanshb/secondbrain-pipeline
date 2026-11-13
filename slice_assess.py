@@ -510,14 +510,7 @@ def load_keys() -> list[str]:
     The rotation-key file lives outside this checkout; it is read, never
     copied, and the keys are never printed, logged or stored.
     """
-    old = config.EXTRA_GEMINI_KEYS_FILES
-    try:
-        config.EXTRA_GEMINI_KEYS_FILES = (
-            *old, "/home/iaikansh/secondbrain-pipeline/gemini_keys.txt")
-        keys = config.load_gemini_keys()
-    finally:
-        config.EXTRA_GEMINI_KEYS_FILES = old
-    return keys
+    return config.load_gemini_keys()
 
 
 def _native_request(guard: RequestGuard, prompt: str, image: bytes,
