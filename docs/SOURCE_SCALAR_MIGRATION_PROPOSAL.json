@@ -1,0 +1,984 @@
+{
+ "schema": "source-scalar-migration-survey/1",
+ "policy": {
+  "rule": "A comma-bearing source scalar may be machine-split ONLY when every segment of exactly one deterministic interpretation matches a known archive filename and no other interpretation (whole-as-single-file) is valid. Filenames containing literal commas resolve as single files when the raw value matches one archive filename verbatim. Anything else stays raw and is listed for manual review. No split is ever written without a per-note audit record.",
+  "applies_to": "legacy notes created by V1 filing (comma-joined scalars) and any filename-comma collisions"
+ },
+ "summary": {
+  "surveyed_notes_dir": "01-Notes",
+  "archive_size": 68,
+  "comma_bearing_scalars": 68,
+  "classification_counts": {
+   "single_file_comma_in_name": 3,
+   "machine_splittable": 63,
+   "ambiguous": 0,
+   "no_valid_interpretation": 2
+  }
+ },
+ "notes": [
+  {
+   "note": "01-Notes/Adaptive LASSO Formulation and Transformation.md",
+   "raw": "EML_Lectures5-7.pdf, EML_Lectures8-9.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures5-7.pdf",
+      "EML_Lectures8-9.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Advanced Regularizers.md",
+   "raw": "EML_Lectures5-7.pdf, EML_Lectures8-9.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures5-7.pdf",
+      "EML_Lectures8-9.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Asymptotic Distribution of Bridge Estimators.md",
+   "raw": "EML_Lectures8-9.pdf, Econometrics with Machine Learning.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures8-9.pdf",
+      "Econometrics with Machine Learning.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/BDA Course Logistics.md",
+   "raw": "BDA_L6.pdf, BDA_Lecture1.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "BDA_L6.pdf",
+      "BDA_Lecture1.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Bias-Variance Trade-Off in Shrinkage Estimation.md",
+   "raw": "EML_Lecture4_GC.pdf, EML_Lectures2-3_GC.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lecture4_GC.pdf",
+      "EML_Lectures2-3_GC.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Biodiversity Hotspots.md",
+   "raw": "EVS_L0.pdf, EVS_L1.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EVS_L0.pdf",
+      "EVS_L1.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Brain Organization and Cortical Functions.md",
+   "raw": "CMM_L6.pdf, CMM_L7.pdf, L1 (CMM).pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L6.pdf",
+      "CMM_L7.pdf",
+      "L1 (CMM).pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/CMM Course Logistics.md",
+   "raw": "CMM_L7.pdf, L0 (CMM).pdf, L1 (CMM).pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L7.pdf",
+      "L0 (CMM).pdf",
+      "L1 (CMM).pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/CMM Course Roadmap.md",
+   "raw": "CMM_L2.pdf, CMM_L3.pdf, CMM_L4.pdf, CMM_L5.pdf, CMM_L6.pdf, CMM_L7.pdf, CMM_L8.pdf,",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L2.pdf",
+      "CMM_L3.pdf",
+      "CMM_L4.pdf",
+      "CMM_L5.pdf",
+      "CMM_L6.pdf",
+      "CMM_L7.pdf",
+      "CMM_L8.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/CN Chapter 1 Introduction.md",
+   "raw": "L1.pdf, L2.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "L1.pdf",
+      "L2.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/CN Chapter 2 Application Layer Overview.md",
+   "raw": "CN_L6.pdf, CN_L7.pdf, L3.pdf, L4_CN.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CN_L6.pdf",
+      "CN_L7.pdf",
+      "L3.pdf",
+      "L4_CN.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/CN Textbook and Slide Sources.md",
+   "raw": "L0.pdf, L1.pdf, L2.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "L0.pdf",
+      "L1.pdf",
+      "L2.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Cerebellum and Basal Ganglia in Motor Control.md",
+   "raw": "CMM_L6.pdf, CMM_L7.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L6.pdf",
+      "CMM_L7.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Cognitive Science, Neuroscience, and Psychophysics.md",
+   "raw": "CMM_L2.pdf, CMM_L3.pdf, L1 (CMM).pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L2.pdf",
+      "CMM_L3.pdf",
+      "L1 (CMM).pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Cross-Fit Partialing-Out (Double Machine Learning).md",
+   "raw": "EML_Lectures5-7.pdf, Econometrics with Machine Learning.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures5-7.pdf",
+      "Econometrics with Machine Learning.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/EML Course Roadmap.md",
+   "raw": "EML_Lecture1_GC.pdf, EML_Lecture4_GC.pdf, EML_Lectures10-11.pdf, EML_Lectures2-3_GC.pdf,",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lecture1_GC.pdf",
+      "EML_Lecture4_GC.pdf",
+      "EML_Lectures10-11.pdf",
+      "EML_Lectures2-3_GC.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/EVS References and Suggested Viewing.md",
+   "raw": "EVS_L0.pdf, EVS_L1.pdf, EVS_L2.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EVS_L0.pdf",
+      "EVS_L1.pdf",
+      "EVS_L2.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Econometric Applications of Partial Penalization Distributed Lags and Panel Data.md",
+   "raw": "EML_Lectures10-11.pdf, Econometrics with Machine Learning.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures10-11.pdf",
+      "Econometrics with Machine Learning.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Elastic Net and the Grouping Effect.md",
+   "raw": "EML_Lecture4_GC.pdf, EML_Lectures5-7.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lecture4_GC.pdf",
+      "EML_Lectures5-7.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Filtering Data Streams and Bloom Filters.md",
+   "raw": "BDA_L6.pdf, BDA_L7.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "BDA_L6.pdf",
+      "BDA_L7.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Gait Cycle and Passive Dynamic Walking.md",
+   "raw": "CMM_L3.pdf, CMM_L8.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L3.pdf",
+      "CMM_L8.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Generalized Estimation Framework and Immunization Condition.md",
+   "raw": "EML_Lectures8-9.pdf, Econometrics with Machine Learning.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures8-9.pdf",
+      "Econometrics with Machine Learning.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Go-Back-N Protocol.md",
+   "raw": "CN_L12- RDT-loss, GBN.pdf",
+   "class": "single_file_comma_in_name",
+   "candidates": [
+    {
+     "kind": "single",
+     "labels": [
+      "CN_L12- RDT-loss, GBN.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Group LASSO Penalty and Group-Wise Selection.md",
+   "raw": "EML_Lectures5-7.pdf, EML_Lectures8-9.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures5-7.pdf",
+      "EML_Lectures8-9.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/IUCN Red List Categories and Criteria.md",
+   "raw": "EVS_L0.pdf, EVS_L1.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EVS_L0.pdf",
+      "EVS_L1.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Inference on Unpenalized Parameters in Shrinkage Estimation.md",
+   "raw": "EML_Lectures10-11.pdf, Econometrics with Machine Learning.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures10-11.pdf",
+      "Econometrics with Machine Learning.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Internet Applications and Their Transport Protocols.md",
+   "raw": "L3.pdf, L4_CN.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "L3.pdf",
+      "L4_CN.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Intracellular and Extracellular Recording.md",
+   "raw": "CMM_L2.pdf, CMM_L3.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L2.pdf",
+      "CMM_L3.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Invasive and Non-Invasive Methods of Studying the Brain.md",
+   "raw": "CMM_L2.pdf, CMM_L3.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L2.pdf",
+      "CMM_L3.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/LASSO Estimator KKT Conditions and Bias Mechanism.md",
+   "raw": "EML_Lecture4_GC.pdf, EML_Lectures5-7.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lecture4_GC.pdf",
+      "EML_Lectures5-7.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Least Angle Regression (LARS).md",
+   "raw": "EML_Lectures5-7.pdf, EML_Lectures8-9.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures5-7.pdf",
+      "EML_Lectures8-9.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Levels of Human Motor Control.md",
+   "raw": "CMM_L2.pdf, L1 (CMM).pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L2.pdf",
+      "L1 (CMM).pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Movement Enhances and Informs Perception.md",
+   "raw": "CMM_L4.pdf, CMM_goodalemilner_1992.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L4.pdf",
+      "CMM_goodalemilner_1992.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Muscle Length-Tension Relation.md",
+   "raw": "CMM_L5.pdf, CMM_L6.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L5.pdf",
+      "CMM_L6.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Neurons and Neural Networks.md",
+   "raw": "CMM_L2.pdf, L1 (CMM).pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L2.pdf",
+      "L1 (CMM).pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Oracle Properties of Shrinkage Estimators.md",
+   "raw": "EML_Lectures2-3_GC.pdf, EML_Lectures8-9.pdf, Econometrics with Machine Learning.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures2-3_GC.pdf",
+      "EML_Lectures8-9.pdf",
+      "Econometrics with Machine Learning.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Parietal Cortex Apraxia and Neglect.md",
+   "raw": "CMM_L7.pdf, CMM_L8.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L7.pdf",
+      "CMM_L8.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Partially Penalized Estimators and Asymptotic Normality.md",
+   "raw": "EML_Lectures8-9.pdf, Econometrics with Machine Learning.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures8-9.pdf",
+      "Econometrics with Machine Learning.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Performance of Stop-and-Wait and the Case for Pipelining.md",
+   "raw": "CN_L12- RDT-loss, GBN.pdf",
+   "class": "single_file_comma_in_name",
+   "candidates": [
+    {
+     "kind": "single",
+     "labels": [
+      "CN_L12- RDT-loss, GBN.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Premotor and Supplementary Motor Areas.md",
+   "raw": "CMM_L7.pdf, CMM_L8.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L7.pdf",
+      "CMM_L8.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Primary Motor Cortex and Population Coding.md",
+   "raw": "CMM_L6.pdf, CMM_L7.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L6.pdf",
+      "CMM_L7.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Proprioception.md",
+   "raw": "CMM_L6.pdf, CMM_L7.pdf, CMM_L8.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L6.pdf",
+      "CMM_L7.pdf",
+      "CMM_L8.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/RDD Resilient Distributed Dataset.md",
+   "raw": "BDA_L4.pdf, Lec3-mapreduce.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "BDA_L4.pdf",
+      "Lec3-mapreduce.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/RDT 3.0 - Reliable Transfer over a Lossy Channel.md",
+   "raw": "CN_L12- RDT-loss, GBN.pdf",
+   "class": "single_file_comma_in_name",
+   "candidates": [
+    {
+     "kind": "single",
+     "labels": [
+      "CN_L12- RDT-loss, GBN.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Ridge Regression.md",
+   "raw": "EML_Lecture1_GC.pdf, EML_Lecture4_GC.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lecture1_GC.pdf",
+      "EML_Lecture4_GC.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/SCAD Penalty Formulation and Thresholding Rule.md",
+   "raw": "EML_Lectures5-7.pdf, EML_SCAD.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures5-7.pdf",
+      "EML_SCAD.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Shrinkage Estimators for Instrumental Variables.md",
+   "raw": "EML_Lectures8-9.pdf, Econometrics with Machine Learning.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures8-9.pdf",
+      "Econometrics with Machine Learning.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Shrinkage and Penalized Estimators.md",
+   "raw": "EML_Lecture4_GC.pdf, EML_Lectures2-3_GC.pdf, EML_Lectures5-7.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lecture4_GC.pdf",
+      "EML_Lectures2-3_GC.pdf",
+      "EML_Lectures5-7.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Sliding Window Stream Processing and DGIM Method.md",
+   "raw": "BDA_L6.pdf, BDA_L7.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "BDA_L6.pdf",
+      "BDA_L7.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Socket Programming with UDP and TCP.md",
+   "raw": "CN TUTORIAL 2 25 August 2026.pdf, Computer Networking A Top-Down Approach,",
+   "class": "no_valid_interpretation",
+   "candidates": []
+  },
+  {
+   "note": "01-Notes/Spark Lineage and Fault Tolerance.md",
+   "raw": "BDA_L4.pdf, Lec3-mapreduce.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "BDA_L4.pdf",
+      "Lec3-mapreduce.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Sparsity Conditions for LASSO Inference Methods.md",
+   "raw": "EML_Lectures5-7.pdf, Econometrics with Machine Learning.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures5-7.pdf",
+      "Econometrics with Machine Learning.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Spinal Reflexes and Reciprocal Inhibition.md",
+   "raw": "CMM_L6.pdf, CMM_L7.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L6.pdf",
+      "CMM_L7.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Spinal and Cranial Nerves.md",
+   "raw": "CMM_L6.pdf, L1 (CMM).pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L6.pdf",
+      "L1 (CMM).pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Structural Break Detection via Shrinkage Estimators.md",
+   "raw": "EML_Lectures10-11.pdf, Econometrics with Machine Learning.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures10-11.pdf",
+      "Econometrics with Machine Learning.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Synergies in Motor Control.md",
+   "raw": "CMM_L3.pdf, CMM_L4.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L3.pdf",
+      "CMM_L4.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/TCP and UDP Transport Services.md",
+   "raw": "L3.pdf, L4_CN.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "L3.pdf",
+      "L4_CN.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/The 3 Rs of Animal Research.md",
+   "raw": "CMM_L2.pdf, CMM_L3.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L2.pdf",
+      "CMM_L3.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/The Internet as an Engineered Masterpiece.md",
+   "raw": "L1.pdf, L2.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "L1.pdf",
+      "L2.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/The Motor Pathway.md",
+   "raw": "CMM_L3.pdf, CMM_L8.pdf, L1 (CMM).pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L3.pdf",
+      "CMM_L8.pdf",
+      "L1 (CMM).pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Three Problems of Motor Control.md",
+   "raw": "CMM_L3.pdf, CMM_L4.pdf, CMM_L5.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L3.pdf",
+      "CMM_L4.pdf",
+      "CMM_L5.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Transmission Delay and Transmission Rate.md",
+   "raw": "L2.pdf, transmission_rate_physics_text_focused.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "L2.pdf",
+      "transmission_rate_physics_text_focused.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Variable Transformation and Selection Consistency in Shrinkage Estimation.md",
+   "raw": "EML_Lectures10-11.pdf, Econometrics with Machine Learning.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lectures10-11.pdf",
+      "Econometrics with Machine Learning.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Video Streaming and Content Distribution Networks.md",
+   "raw": "Computer Networking A Top-Down Approach, 8th Edition by James F. Kurose, Keith",
+   "class": "no_valid_interpretation",
+   "candidates": []
+  },
+  {
+   "note": "01-Notes/When OLS Fails Sparse Regression.md",
+   "raw": "EML_Lecture4_GC.pdf, EML_Lectures2-3_GC.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "EML_Lecture4_GC.pdf",
+      "EML_Lectures2-3_GC.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Why Study Motor Cognition.md",
+   "raw": "L0 (CMM).pdf, L1 (CMM).pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "L0 (CMM).pdf",
+      "L1 (CMM).pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/Wireshark Packet Analyzer.md",
+   "raw": "CN Section A Tutorial 1.pdf, L2.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CN Section A Tutorial 1.pdf",
+      "L2.pdf"
+     ]
+    }
+   ]
+  },
+  {
+   "note": "01-Notes/fMRI and EEG.md",
+   "raw": "CMM_L2.pdf, CMM_L3.pdf",
+   "class": "machine_splittable",
+   "candidates": [
+    {
+     "kind": "split",
+     "labels": [
+      "CMM_L2.pdf",
+      "CMM_L3.pdf"
+     ]
+    }
+   ]
+  }
+ ],
+ "generated": "2026-10-24T11:20:50+00:00",
+ "generated_by": "op-939c32de958c (read-only vault survey; no vault writes, no provider calls)",
+ "execution_plan": {
+  "status": "PROPOSED - migration not executed",
+  "steps": [
+   "1. For each machine_splittable note: rewrite the scalar source line to a YAML list (one exact filename per item) preserving all other bytes; write a per-note audit record (before/after sha256) to a migration log.",
+   "2. Backup: vault is a git repo - record the pre-migration commit and require a clean porcelain before starting; rollback = git checkout of affected paths.",
+   "3. The 2 manual-review notes stay raw and untouched; they reference the comma-bearing Kurose textbook title, which is a policy question (textbook-source semantics), not a file-matching one.",
+   "4. Re-run the L4+L3 slice after migration to confirm the SourceAmbiguityError class is cleared."
+  ],
+  "authorization": "Vault writes require the standing promotion/backups discipline: proposal accepted first, then a bounded execution op with verified rollback"
+ }
+}

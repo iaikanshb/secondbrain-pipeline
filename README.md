@@ -6,37 +6,25 @@ topic notes, per-lecture study maps, practice/question extraction, and Anki
 flashcards — with a verification ladder that keeps every note honest about
 what the OCR actually captured.
 
-## Status (2026-10-20)
+## Status (2026-10-24)
 
-- **V1 pipeline (this code): operating.** OCR verification ladder
-  (R0 pixel filters → R1 local GLM-OCR → coverage check → R3 cloud
-  escalation → Gemini arbitration), filing, notes, MOCs, flashcards.
-- **V2 upgrade (`UPGRADE_PLAN.md` v0.2.11): NOT implemented.** Deterministic
-  source preservation + contextual multimodal analysis → teaching plan →
-  authored notes → guided maps → source-first assessment → per-course
-  rebuild. Benchmark prototypes exist under `benchmark/` (untracked
-  evidence); they are prototypes, not production code.
-- **Research gates open:** H0 source-fidelity report delivered, primary review
-  requires an auditable per-item supplement, H1 hybrid authoring and H2
-  source-first assessment have not run. Model-claimed PDF/page identity is
-  untrusted; provenance must come from client manifests.
-- **Legacy merge pending:** the draft `docs/archive/MERGE_PLAN.md`
-  (`backfill` → `master`) is gated on Phase 0, which is unproved.
-- **Development supervision:** a standard-library quota monitor reuses the
-  Omarchy usage records and saved HERDR conversations. Controls, verified
-  recovery scenarios and limitations: [operational record](docs/DEVELOPMENT_SUPERVISOR.md).
+- V1 remains the legacy route; its backfill service stays disabled/inactive.
+- V2 is partially implemented: source inventory, protected staging/publication helpers and a 171-page CMM course draft exist. The 23 October audit reopened safety and assessment acceptance; the upgrade is not production ready.
+- H0 is complete with exceptions. H1 automatic teaching parity was not established; both bounded H2 assessor tests missed known defects. Preserve these negative results.
+- Phase 0 fixes landed: journal replay is idempotent and protected metadata updates serialize (`4622d9b`), failed exercise extraction stays loud and retryable (`fc63d4c`), coverage recovery that still leaves pages uncovered blocks commit (`1a53bfa`), and the protected route now stages lecture-embedded exercises (`4d924dc`) instead of silently dropping them. Phase 0 safety acceptance remains open; current concept-note candidates remain unaccepted, and original drafts still lack embedded source figures. The user has authorized later autonomous promotion after verified improvement and the existing gates pass. Status detail stays in the [canonical plan](UPGRADE_PLAN.md) — do not duplicate it here.
+- The 85% Codex handoff executed at 88% (23 Oct 20:45 UTC): the saved Pi GLM-5.3 high-thinking session is now primary under the same single supervisor service (`secondbrain-development.service`, active/enabled), with bounded Pi workers continuing. See [current audit](docs/ORCHESTRATOR_RETURN_AUDIT.md) and [canonical plan](UPGRADE_PLAN.md) for evidence and the next authorized work. No merge or push is authorized by an archived plan.
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
-| `UPGRADE_PLAN.md` | **Authoritative living V2 plan (v0.2.11).** Update this file for milestones — never create FINAL/REVISED variants. |
+| `UPGRADE_PLAN.md` | **Authoritative living V2 plan.** Update this file for milestones — never create FINAL/REVISED variants. |
 | `AGENTS.md` | Coding-agent rules for this repo. |
-| `dev_supervisor.py` | Deterministic development supervision; `status`, `quota`, `start`, `pause`, `stop`. |
+| `dev_supervisor.py` | Deterministic development supervision; subcommands: `init`, `status`, `pause`, `resume`, `start`, `stop`, `tick`, `run`, `quota`, `checkpoint`, `enqueue`, `codex-uuid`, `free-limit-resume`, `primary-session`, `delegate`, `worker-review`. |
 | `ARCHITECTURE.md` | Existing V1 behavior and design rationale (legacy, not the V2 target). |
 | `docs/archive/` | Historical docs: superseded merge plan, old handoff, continuity-kit originals. Labeled; not active instructions. |
 | `benchmark/` | Untracked benchmark evidence (renders, raw model outputs, manifests, reports). **Preserve; gitignored.** |
-| `backfill/` | One-shot backfill driver + machine-local run state (gitignored state files). |
+| `backfill/` | One-shot backfill driver + machine-local run state (gitignored state files); tracked fixture-only test suites: `test_backfill_protected_route.py`, `test_backfill_write_durability.py`, `test_backfill_recovered_output.py`. |
 
 ## Environment
 
@@ -52,7 +40,4 @@ what the OCR actually captured.
 
 1. Read `AGENTS.md`, then `UPGRADE_PLAN.md` (dashboard, evidence ledger,
    next-action queue at the bottom of the file).
-2. Next queued task: the **offline H0 per-item evidence supplement** —
-   item-level comparison of cached Gemma outputs
-   (`benchmark/local_vlm_compare/runs/`) against preserved renders
-   (`benchmark/renders/`) and original PDFs. No new inference.
+2. Follow the current next-action queue and runtime handoff; review already assigned workers before launching anything else. H0 must not be repeated merely because an older handoff requests it.

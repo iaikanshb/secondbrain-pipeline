@@ -17,7 +17,8 @@ Real record schema (enforced, never normalized/invented):
    limits:[{label:"5h window"|"Session (5h)"|"Weekly (7-day)"|"Weekly",
             percent:<fraction 0..1>, resetsAt:"...+00:00"}]}
 Label classes: *week* -> weekly; *5h*/*session* -> short; any other label is
-an extra window that still constrains (never rejected for its label).
+an extra window that still constrains. The user-confirmed Codex Go profile
+accepts exactly the collector's `720h window` as its monthly allowance.
 Weekly windows are informational only, per the user's latest policy.
 Headroom is measured against the provider hard cutoff, not 1.0.
 A scheduling window reset in the past fails closed even if updatedAt is fresh
@@ -57,15 +58,9 @@ DEFAULT_USAGE_DIR = os.path.expanduser("~/.local/state/omarchy/agents/usage")
 PROVIDERS = ("codex", "zai")
 MAX_RECORD_AGE_S = 180.0
 RESET_PAST_GRACE_S = 0.0
-# Bounded lease on a dispatched operation.  It was 600s, which was shorter
-# than the work the lane now does (a 171-page source-first assessment plus
-# a repair round): the supervisor interrupted the owned turn at 10m30s on
-# 22 October (twice), the turn never reached its checkpoint, and the
-# operation escalated through three recovery reviews to
-# FAILED_REQUIRES_INTERVENTION with the work itself finished and on disk.
-# 40 minutes still bounds a stalled turn, and a long job can also defer
-# explicitly with --defer-until.
-CHECKPOINT_DEADLINE_S = 2400
+# Keep each orchestration turn bounded to ten minutes. Longer worker jobs
+# persist their identity and continue across explicit review checkpoints.
+CHECKPOINT_DEADLINE_S = 600
 DEFAULT_TICK_INTERVAL_S = 30.0
 
 PROVIDER_POLICY = {
@@ -102,11 +97,15 @@ NON_QUOTA_BACKOFF_S = (600, 1200, 2400)
 RECEIPT_ACTIVE_STATUSES = ("dispatched", "dispatch_intent", "receipt_pending",
                            "free_limit_wait", "continuation_pending", "pending")
 
-# The free MiniMax primary (the saved-session orchestrator that replaced
-# Codex).  Same free route, exact ``high`` variant.
+# The optional free MiniMax primary remains supported for explicitly
+# configured installations.
 PRIMARY_AGENT_ID = "sb-orchestrator"
 PRIMARY_MODEL_REF = "opencode/minimax-m3.1-flash-free#high"
 PRIMARY_MAX_STEPS = 128
+PI_PRIMARY_AGENT_ID = "sb-orchestrator-pi"
+PI_PRIMARY_MODEL_ID = "glm-5.3"
+PI_PRIMARY_THINKING = "high"
+CODEX_HANDOFF_PROFILE = "go_monthly"
 
 
 def scheduling_providers(config):
@@ -118,6 +117,8 @@ def scheduling_providers(config):
     """
     if config.get("primary_backend") == "opencode":
         return ()
+    if config.get("primary_backend") == "pi":
+        return ("zai",)
     return ("codex",) if config.get("worker_backend") == "opencode" else PROVIDERS
 
 
@@ -192,7 +193,7 @@ def atomic_flag(path):
 
 # ---------------------------------------------------------------- quota
 
-def load_usage_record(usage_dir, provider, now=None):
+def load_usage_record(usage_dir, provider, now=None, codex_profile=None):
     """Validated usage record from the REAL collector schema, or (None, why).
 
     Fails closed on: schemaVersion != 1, id/provider mismatch, missing or
@@ -283,17 +284,36 @@ def load_usage_record(usage_dir, provider, now=None):
             window["reset_state"] = "inactive_zero_use"
         windows.append(window)
     have = {w["class"] for w in windows}
-    if "short" not in have:
+    if provider == "codex" and codex_profile == "go_monthly":
+        scheduling = [w for w in windows if w["class"] != "weekly"]
+        if (len(scheduling) != 1 or
+                scheduling[0]["label"] != "720h window"):
+            return None, ("Codex Go monthly profile requires exactly one "
+                          "720h window")
+        scheduling[0]["class"] = "monthly"
+    elif "short" not in have:
         return None, "required short window missing (disappeared?)"
     return {"provider": provider, "windows": windows,
-            "updatedAt": updated, "age_s": round(age, 1)}, None
+            "updatedAt": updated, "age_s": round(age, 1),
+            "tierLabel": raw.get("tierLabel")}, None
 
 
 def scheduling_windows(windows):
     return [w for w in windows if w["class"] != "weekly"]
 
 
-def quota_state(usage_dir, providers=PROVIDERS, now=None):
+def reservations_fit(provider, used, count):
+    """Whether an observed fraction covers N operations plus reporting lag."""
+    if (provider not in PROVIDER_POLICY or isinstance(used, bool) or
+            not isinstance(used, (int, float)) or not math.isfinite(used) or
+            isinstance(count, bool) or not isinstance(count, int) or count < 1):
+        return False
+    return (used + RESERVATION * count + LAG_MARGIN <=
+            PROVIDER_POLICY[provider]["hard_cutoff"] + 1e-12)
+
+
+def quota_state(usage_dir, providers=PROVIDERS, now=None,
+                codex_profile=None):
     """Per-provider policy evaluation. Headroom = hard_cutoff - worst window
     (weekly windows informational only). Unknown scheduling data fails closed."""
     now = now or utcnow()
@@ -301,7 +321,8 @@ def quota_state(usage_dir, providers=PROVIDERS, now=None):
            "can_start_new": True, "can_resume": True, "reasons": []}
     for p in providers:
         pol = PROVIDER_POLICY[p]
-        rec, err = load_usage_record(usage_dir, p, now=now)
+        rec, err = load_usage_record(usage_dir, p, now=now,
+                                     codex_profile=codex_profile)
         if rec is None:
             out["ok"] = False
             out["wait_for"].add(p)
@@ -453,6 +474,49 @@ class HerdrTransport:
             raise RuntimeError("OpenCode primary pane occupant differs from the saved session")
         return entries[0]
 
+    def _pi_primary_entry(self):
+        """Find the exact saved non-Flash Pi primary and verify its argv."""
+        cfg = self.config
+        sid = cfg.get("primary_session_path")
+        if not isinstance(sid, str) or not os.path.isabs(sid):
+            return None
+        entries = [a for a in self.list_agents()
+                   if a.get("agent") == "pi"
+                   and isinstance(a.get("agent_session"), dict)
+                   and a["agent_session"].get("kind") == "path"
+                   and a["agent_session"].get("source") == "herdr:pi"
+                   and a["agent_session"].get("value") == sid]
+        if len(entries) > 1:
+            raise RuntimeError("duplicate Pi primary session identity")
+        if not entries:
+            return None
+        entry = entries[0]
+        pane = entry.get("pane_id")
+        if entry.get("cwd") != cfg.get("expected_cwd") or not isinstance(pane, str):
+            raise RuntimeError("Pi primary cwd or pane identity changed")
+        r = self._herdr("pane", "process-info", "--pane", pane)
+        if r.returncode:
+            raise RuntimeError("cannot verify Pi primary process")
+        processes = json.loads(r.stdout)["result"]["process_info"]["foreground_processes"]
+        pi_processes = [p for p in processes if p.get("name") == "pi"]
+        matches = []
+        for proc in pi_processes:
+            argv = proc.get("argv") or []
+            if not isinstance(argv, list) or proc.get("cwd") != cfg.get("expected_cwd"):
+                continue
+            expected = (("--session", sid), ("--provider", "zai"),
+                        ("--model", cfg.get("primary_model", PI_PRIMARY_MODEL_ID)),
+                        ("--thinking", cfg.get("primary_thinking", PI_PRIMARY_THINKING)))
+            if all(argv.count(flag) == 1 and
+                   argv[argv.index(flag) + 1:][:1] == [value]
+                   for flag, value in expected):
+                matches.append(proc)
+        if len(pi_processes) != 1 or len(matches) != 1:
+            raise RuntimeError("Pi primary pane occupant differs from saved non-Flash session")
+        validate_pi_model(sid, pane, cfg["expected_cwd"], self,
+                          model_id=cfg.get("primary_model", PI_PRIMARY_MODEL_ID))
+        return entry
+
     def _validate_opencode_primary(self, session=None, pane=None, cwd=None):
         cfg = self.config
         sid = cfg.get("primary_session")
@@ -505,10 +569,38 @@ class HerdrTransport:
                 "state_change_seq": entry.get("state_change_seq", 0),
                 "agent_session": sid, "native": meta}
 
+    def _validate_pi_primary(self, session=None, pane=None, cwd=None):
+        cfg = self.config
+        sid = cfg.get("primary_session_path")
+        expected_path = os.path.join(cfg.get("state_dir", DEFAULT_STATE_DIR),
+                                     "pi-primary", "orchestrator.jsonl")
+        if not isinstance(sid, str) or os.path.realpath(sid) != os.path.realpath(expected_path):
+            return {"ok": False, "reason": "Pi primary session path is not the pinned state path"}
+        try:
+            entry = self._pi_primary_entry()
+        except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as e:
+            return {"ok": False, "reason": f"Pi primary identity failed: {e}"}
+        if entry is None:
+            return {"ok": False, "reason": "saved Pi primary agent_session missing"}
+        status = str(entry.get("agent_status", "unknown")).lower()
+        if status not in _OK_AGENT_STATUS:
+            return {"ok": False,
+                    "reason": f"agent_status {status!r} not dispatchable"}
+        if cwd and entry.get("cwd") != cwd:
+            return {"ok": False, "reason": "Pi primary cwd mismatch"}
+        if session is not None and session != cfg.get("session"):
+            return {"ok": False, "reason": "HERDR session identity mismatch"}
+        return {"ok": True, "session": cfg.get("session"),
+                "pane": entry["pane_id"], "agent_status": status,
+                "state_change_seq": entry.get("state_change_seq", 0),
+                "agent_session": sid}
+
     def observe(self):
         """Find the saved thread, even when HERDR changed its pane ID."""
         if self.config.get("primary_backend") == "opencode":
             return self._opencode_primary_entry()
+        if self.config.get("primary_backend") == "pi":
+            return self._pi_primary_entry()
         agents = self.list_agents()
         matches = [a for a in agents if a.get("agent") == "codex" and
                    isinstance(a.get("agent_session"), dict) and
@@ -529,6 +621,8 @@ class HerdrTransport:
         cfg = self.config
         if cfg.get("primary_backend") == "opencode":
             return self._validate_opencode_primary(session=session, pane=pane, cwd=cwd)
+        if cfg.get("primary_backend") == "pi":
+            return self._validate_pi_primary(session=session, pane=pane, cwd=cwd)
         if not cfg.get("session") or not cfg.get("pane"):
             return {"ok": False, "reason": "session/pane not configured"}
         expected_uuid = cfg.get("codex_uuid")
@@ -563,7 +657,7 @@ class HerdrTransport:
         identity = self.validate_target(session=session, cwd=cfg.get("expected_cwd"))
         if not identity["ok"]:
             raise RuntimeError(identity["reason"])
-        r = self._herdr("agent", "prompt", cfg["pane"], text, timeout=30)
+        r = self._herdr("agent", "prompt", identity["pane"], text, timeout=30)
         if r.returncode != 0:
             raise RuntimeError(f"herdr prompt failed rc={r.returncode}: "
                                f"{r.stderr.strip()[:200]}")
@@ -738,6 +832,88 @@ class HerdrTransport:
         return {"ok": r.returncode == 0, "rc": r.returncode,
                 "stderr": r.stderr.strip()[:200]}
 
+    def restore_primary_pi(self):
+        """Start or resume only the pinned Z.ai GLM-5.3 non-Flash session."""
+        cfg = self.config
+        sid = cfg.get("primary_session_path")
+        expected = os.path.join(cfg.get("state_dir", DEFAULT_STATE_DIR),
+                                "pi-primary", "orchestrator.jsonl")
+        if not isinstance(sid, str) or os.path.realpath(sid) != os.path.realpath(expected):
+            return {"ok": False, "reason": "Pi primary session path is not pinned"}
+        if not cfg.get("restore_enabled"):
+            return {"ok": False, "reason": "restore disabled"}
+        try:
+            if self._pi_primary_entry():
+                return {"ok": True}
+        except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as e:
+            return {"ok": False, "reason": f"Pi primary identity unavailable: {e}"}
+
+        pane = cfg.get("primary_pane")
+        if not pane:
+            label = "sb-secondbrain-pi-primary"
+            r = self._herdr("workspace", "list")
+            if r.returncode:
+                return {"ok": False, "reason": "cannot inspect Pi primary workspaces"}
+            workspaces = json.loads(r.stdout)["result"]["workspaces"]
+            matches = [w for w in workspaces if w.get("label") == label]
+            if len(matches) > 1:
+                return {"ok": False, "reason": "duplicate Pi primary workspace label"}
+            if matches:
+                wsid = matches[0].get("workspace_id")
+                r = self._herdr("pane", "list")
+                if r.returncode:
+                    return {"ok": False, "reason": "cannot inspect Pi primary panes"}
+                panes = json.loads(r.stdout)["result"]["panes"]
+                candidates = [p for p in panes if p.get("workspace_id") == wsid
+                              and not p.get("agent")
+                              and p.get("cwd") == cfg.get("expected_cwd")]
+                if len(candidates) != 1:
+                    return {"ok": False, "reason": "Pi primary workspace is occupied or ambiguous"}
+                pane = candidates[0].get("pane_id")
+            else:
+                r = self._herdr("workspace", "create", "--cwd",
+                                cfg["expected_cwd"], "--label", label,
+                                "--no-focus")
+                if r.returncode:
+                    return {"ok": False, "reason": "Pi primary workspace creation uncertain"}
+                root = json.loads(r.stdout)["result"].get("root_pane") or {}
+                pane = root.get("pane_id")
+                wsid = root.get("workspace_id")
+            if not pane:
+                return {"ok": False, "reason": "Pi primary pane identity missing"}
+            cfg["primary_pane"] = pane
+            if wsid:
+                cfg["primary_workspace_id"] = wsid
+            self.config = cfg
+            atomic_write_json(os.path.join(cfg.get("state_dir", DEFAULT_STATE_DIR),
+                                           "config.json"), cfg)
+
+        r = self._herdr("pane", "process-info", "--pane", pane)
+        if r.returncode:
+            return {"ok": False, "reason": "cannot inspect Pi primary recovery pane"}
+        info = json.loads(r.stdout)["result"]["process_info"]
+        shell = info.get("shell_pid")
+        if (not shell or info.get("foreground_process_group_id") != shell
+                or not any(p.get("pid") == shell and p.get("name") in
+                           ("bash", "zsh", "fish", "sh")
+                           for p in info.get("foreground_processes", []))):
+            return {"ok": False, "reason": "Pi primary pane is not at its shell prompt"}
+        if os.path.exists(sid) and not os.path.isfile(sid):
+            return {"ok": False, "reason": "Pi primary saved session path is not a file"}
+        os.makedirs(os.path.dirname(sid), exist_ok=True)
+        r = self._herdr("agent", "start", PI_PRIMARY_AGENT_ID, "--kind", "pi",
+                        "--pane", pane, "--", "--session", sid,
+                        "--provider", "zai", "--model",
+                        cfg.get("primary_model", PI_PRIMARY_MODEL_ID),
+                        "--thinking", cfg.get("primary_thinking", PI_PRIMARY_THINKING),
+                        timeout=40)
+        if not r.returncode:
+            self._herdr("pane", "report-agent-session", pane, "--source",
+                        "herdr:pi", "--agent", "pi", "--agent-session-id", sid,
+                        "--session-start-source", "resume")
+        return {"ok": r.returncode == 0, "rc": r.returncode,
+                "stderr": r.stderr.strip()[:200]}
+
     def restore(self):
         """One bounded recovery attempt. Called only with verified quota headroom."""
         if not self.config.get("restore_enabled"):
@@ -749,6 +925,8 @@ class HerdrTransport:
             except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired):
                 pass
             return self.restore_primary_opencode()
+        if self.config.get("primary_backend") == "pi":
+            return self.restore_primary_pi()
         try:
             agents = self.list_agents()
         except (OSError, RuntimeError, subprocess.TimeoutExpired):
@@ -1084,6 +1262,94 @@ class Supervisor:
         st["operation"]["next_safe_action"] = "await fresh usable allowance: " + reason
         return self.save(st)
 
+    def _maybe_handoff_to_pi(self, st, q, now):
+        """Switch the primary only at a verified safe boundary and Go ceiling."""
+        if (self.config.get("primary_backend") != "codex" or
+                not self.config.get("pi_primary_handoff") or
+                self.config.get("codex_usage_profile") != CODEX_HANDOFF_PROFILE):
+            return False
+        detail = q.get("providers", {}).get("codex", {})
+        used = detail.get("worst_consumed")
+        threshold = PROVIDER_POLICY["codex"]["start_ceiling"]
+        if (isinstance(used, bool) or not isinstance(used, (int, float)) or
+                not math.isfinite(used)):
+            return False
+
+        handoff = st.setdefault("primary_handoff", {})
+        if used < threshold:
+            if handoff.get("status") == "pending":
+                handoff.update({"status": "cancelled", "cancelled_at": iso(now),
+                                "wait_reason": "fresh monthly usage fell below the handoff ceiling"})
+            return False
+        handoff.setdefault("requested_at", iso(now))
+        handoff["codex_percent"] = used
+        handoff["threshold"] = threshold
+        handoff["codex_window"] = next(
+            (w.get("label") for w in detail.get("windows", [])
+             if w.get("class") == "monthly"), "720h window")
+        handoff["target"] = {"provider": "zai", "model": PI_PRIMARY_MODEL_ID}
+        handoff["status"] = "pending"
+
+        op = st["operation"]
+        active = op["status"] in ("dispatched", "dispatch_intent", "receipt_pending")
+        ident = self.transport.validate_target(cwd=self.config.get("expected_cwd"))
+        if not ident.get("ok"):
+            handoff["wait_reason"] = ident.get("reason", "Codex identity is not idle")
+            op["next_safe_action"] = (
+                "Codex handoff pending; wait for the owned turn to reach an idle checkpoint")
+            self.save(st)
+            return False
+        if active:
+            since = op.get("dispatched_at") or op.get("dispatch_intent_at")
+            if not since or (now - parse_ts(since)).total_seconds() < CHECKPOINT_DEADLINE_S:
+                handoff["wait_reason"] = "waiting for the bounded Codex operation lease"
+                self.save(st)
+                return False
+            # The old turn is verified idle and its bounded lease expired. Keep
+            # its receipt path for inspection; the new primary will issue only
+            # a distinct recovery review if no receipt exists.
+            op["status"] = "receipt_pending"
+            op["recovery_after_primary_handoff"] = True
+            op["next_safe_action"] = (
+                "Pi primary reviews the prior Codex attempt and receipt before any recovery")
+
+        handoff.update({
+            "activated_at": iso(now),
+            "from": {"provider": "codex", "session": ident.get("session"),
+                     "pane": ident.get("pane")},
+            "to": {"provider": "zai", "model": PI_PRIMARY_MODEL_ID},
+            "status": "active",
+        })
+        self.config.update({
+            "primary_backend": "pi",
+            "primary_session_path": os.path.join(
+                self.state_dir, "pi-primary", "orchestrator.jsonl"),
+            "primary_agent": PI_PRIMARY_AGENT_ID,
+            "primary_model": PI_PRIMARY_MODEL_ID,
+            "primary_thinking": PI_PRIMARY_THINKING,
+            "primary_handoff_threshold": PROVIDER_POLICY["codex"]["start_ceiling"],
+        })
+        if op.get("provider") != "zai":
+            op.setdefault("provider_before_handoff", op.get("provider", "codex"))
+        op["provider"] = "zai"
+        st["identity"] = {}
+        st["quota_hysteresis"] = [
+            p for p in st.get("quota_hysteresis", []) if p != "codex"]
+        st["limiting_providers"] = []
+        st["quota_wait"] = False
+        self.save_config(self.config)
+        self._transition(st, "RECOVERING",
+                         "Codex Go monthly safe ceiling reached; primary handed to Z.ai GLM-5.3")
+        op["next_safe_action"] = (
+            "restore and validate the saved Pi GLM-5.3 primary; preserve and inspect any prior receipt")
+        self.save(st)
+        append_log(self.state_dir, {
+            "event": "primary_handoff", "from": "codex",
+            "to": "pi", "model": PI_PRIMARY_MODEL_ID,
+            "codex_percent": used,
+        })
+        return True
+
     def _git_guard(self, op):
         if not isinstance(self.transport, HerdrTransport):
             return None
@@ -1159,8 +1425,17 @@ class Supervisor:
                 job["last_error"] = str(error)
                 # Unknown in-flight work retains its reservation.
                 observations[job["id"]] = {"agent_status": "unknown"}
-        working = sum(entry is not None and entry.get("agent_status") not in _OK_AGENT_STATUS
-                      for entry in observations.values())
+        working = sum(
+            (observations[job["id"]] is None and job.get("status") in
+             ("intent", "active", "resume_intent")) or
+            (observations[job["id"]] is not None and
+             observations[job["id"]].get("agent_status") not in _OK_AGENT_STATUS)
+            for job in st["operation"].get("workers", [])
+            if job["id"] in observations)
+        primary_slots = int(
+            self.config.get("primary_backend") == "pi" and
+            st["operation"].get("status") in
+            ("dispatch_intent", "dispatched", "receipt_pending"))
         for job in st["operation"].get("workers", []):
             if job["status"] in ("accepted", "rejected"):
                 continue
@@ -1201,7 +1476,8 @@ class Supervisor:
                 if job.get("zai_resume_gate") and used > PROVIDER_POLICY["zai"]["resume_max"]:
                     job["next_safe_action"] = "await Zai resume hysteresis"
                     continue
-                if used + RESERVATION * (working + resumed + 1) + LAG_MARGIN > PROVIDER_POLICY["zai"]["hard_cutoff"]:
+                if not reservations_fit("zai", used,
+                                        working + resumed + primary_slots + 1):
                     job["next_safe_action"] = "await headroom for this worker's own reservation"
                     continue
                 if sha256_file(job["prompt_path"]) != job.get("prompt_sha256"):
@@ -1444,14 +1720,23 @@ class Supervisor:
                                           "receipt_pending")
 
         providers = scheduling_providers(self.config)
-        q = quota_state(self.usage_dir, providers=providers, now=now)
+        codex_profile = self.config.get("codex_usage_profile")
+        q = quota_state(self.usage_dir, providers=providers, now=now,
+                        codex_profile=codex_profile)
         previous_labels = st.setdefault("known_window_labels", {})
         for provider in providers:
             detail = q["providers"][provider]
             labels = {w["label"] for w in scheduling_windows(detail.get("windows", []))}
             previous = {label for label in previous_labels.get(provider, [])
                         if "week" not in label.lower()}
-            if previous and not previous <= labels:
+            go_monthly_transition = (
+                provider == "codex" and codex_profile == "go_monthly" and
+                labels == {"720h window"} and
+                detail.get("windows") and any(
+                    w.get("label") == "720h window" and
+                    w.get("class") == "monthly"
+                    for w in detail["windows"]))
+            if previous and not previous <= labels and not go_monthly_transition:
                 q["wait_for"].add(provider)
                 q["reasons"].append(provider + ": previously reported window disappeared")
             elif labels:
@@ -1464,7 +1749,22 @@ class Supervisor:
         self._watch_workers(st, q, now)
         if st["state"] == "FAILED_REQUIRES_INTERVENTION":
             return self.save(st)
+        if self._maybe_handoff_to_pi(st, q, now):
+            return st
         limiting = set(q["wait_for"])
+        if (not active and self.config.get("primary_backend") == "pi" and
+                "zai" in q["providers"] and
+                "worst_consumed" in q["providers"]["zai"]):
+            reserved_workers = sum(
+                job.get("backend", "pi") == "pi" and
+                job.get("status") not in ("accepted", "rejected")
+                for job in op.get("workers", []))
+            if not reservations_fit(
+                    "zai", q["providers"]["zai"]["worst_consumed"],
+                    reserved_workers + 1):
+                limiting.add("zai")
+                q["reasons"].append(
+                    "zai: aggregate primary/worker reservation exceeds safe headroom")
         for provider in providers:
             detail = q["providers"][provider]
             if detail.get("worst_consumed", 1) > PROVIDER_POLICY[provider]["start_ceiling"]:
@@ -1580,8 +1880,8 @@ class Supervisor:
             # tracking. Its idle flag can remain stale during a live review;
             # retain the bounded lease instead of sending another review early.
             idle_grace = (CHECKPOINT_DEADLINE_S
-                          if str(op.get("active_prompt_id", "")).startswith("unreported-")
-                          else 30)
+                          if (str(op.get("active_prompt_id", "")).startswith("unreported-")
+                              or self.config.get("pi_primary_handoff")) else 30)
             if op["status"] == "dispatched" and since and (now - parse_ts(since)).total_seconds() < idle_grace:
                 return self.save(st)
             op["status"] = "receipt_pending"
@@ -1897,7 +2197,8 @@ class Supervisor:
         return st
 
 
-def validate_pi_model(path, pane, cwd, transport):
+def validate_pi_model(path, pane, cwd, transport,
+                     model_id="glm-5.3-flash"):
     """Pi persists a new session only after its first prompt. Validate that
     fresh harness from HERDR's actual foreground argv instead of inventing
     a session file; existing sessions still require their saved model."""
@@ -1906,7 +2207,7 @@ def validate_pi_model(path, pane, cwd, transport):
             models = [event for line in handle if line.strip()
                       if (event := json.loads(line)).get("type") == "model_change"]
         ready = bool(models and models[-1].get("provider") == "zai"
-                     and models[-1].get("modelId") == "glm-5.3-flash")
+                     and models[-1].get("modelId") == model_id)
     else:
         result = transport._herdr("pane", "process-info", "--pane", pane)
         processes = (json.loads(result.stdout).get("result", {}).get("process_info", {})
@@ -1916,10 +2217,10 @@ def validate_pi_model(path, pane, cwd, transport):
             proc = processes[0]
             argv = proc.get("argv", [])
             ready = proc.get("name") == "pi" and proc.get("cwd") == cwd
-            for flag, value in (("--provider", "zai"), ("--model", "glm-5.3-flash")):
+            for flag, value in (("--provider", "zai"), ("--model", model_id)):
                 ready = ready and argv.count(flag) == 1 and argv[argv.index(flag)+1:][:1] == [value]
     if not ready:
-        raise RuntimeError("worker session is not configured for Zai GLM-5.3-Flash")
+        raise RuntimeError(f"Pi session is not configured for Z.ai {model_id}")
 
 
 def worker_command(args, state_dir, usage_dir, config):
@@ -1979,7 +2280,11 @@ def worker_command(args, state_dir, usage_dir, config):
             if q["wait_for"] or not q["can_start_new"]:
                 raise RuntimeError("worker quota gate is closed")
             used = q["providers"]["zai"]["worst_consumed"]
-            if used + RESERVATION * (len(active_jobs) + 1) + LAG_MARGIN > PROVIDER_POLICY["zai"]["hard_cutoff"]:
+            primary_slots = int(
+                config.get("primary_backend") == "pi" and
+                op["status"] in ("dispatch_intent", "dispatched", "receipt_pending"))
+            if not reservations_fit("zai", used,
+                                    len(active_jobs) + primary_slots + 1):
                 raise RuntimeError("additional worker reservation does not fit Zai headroom")
         transport = HerdrTransport(config)
         job = {"id": ident, "session_path": path, "pane": args.pane,
@@ -2379,7 +2684,9 @@ def main(argv=None):
 
     if a.cmd == "quota":
         now = parse_ts(a.now) if a.now else None
-        print(json.dumps(quota_state(usage_dir, providers=scheduling_providers(cli_config), now=now), indent=1,
+        print(json.dumps(quota_state(
+            usage_dir, providers=scheduling_providers(cli_config), now=now,
+            codex_profile=cli_config.get("codex_usage_profile")), indent=1,
                          default=lambda value: sorted(value) if isinstance(value, set) else str(value)))
         return 0
 
@@ -2496,7 +2803,13 @@ def main(argv=None):
             "worker_backend": cli_config.get("worker_backend", "pi"),
             "worker_cooldown": st.get("opencode_circuit", {}),
             "primary_backend": cli_config.get("primary_backend", "codex"),
-            "primary_session": cli_config.get("primary_session"),
+            "primary_model": cli_config.get("primary_model", "codex"),
+            "primary_thinking": cli_config.get("primary_thinking"),
+            "primary_session": (cli_config.get("primary_session_path") or
+                                cli_config.get("primary_session")),
+            "codex_usage_profile": cli_config.get("codex_usage_profile"),
+            "codex_handoff_threshold": PROVIDER_POLICY["codex"]["start_ceiling"],
+            "primary_handoff": st.get("primary_handoff", {}),
             "primary_limit": st.get("primary_limit", {}),
             "disabled_worker_providers": cli_config.get("disabled_worker_providers", {}),
             "last_accepted_milestone": st.get("last_accepted_milestone"),

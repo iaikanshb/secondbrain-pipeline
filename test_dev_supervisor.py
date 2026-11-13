@@ -99,6 +99,185 @@ class QuotaTests(unittest.TestCase):
         write_usage(usage_dir, "zai", record)
         self.assertIsNone(ds.load_usage_record(usage_dir, "zai", now=NOW)[0])
 
+
+class CodexGoMonthlyTests(unittest.TestCase):
+    def setUp(self):
+        self.state_dir, self.usage_dir, self.tmp = make_env()
+
+    def codex_go(self, used=.03):
+        record = fresh(CODEX_FIXTURE)
+        record["tierLabel"] = "free"  # actual collector's plan label is inconsistent
+        record["limits"] = [{"label": "720h window", "percent": used,
+                             "resetsAt": iso_t(NOW + datetime.timedelta(days=29))}]
+        write_usage(self.usage_dir, "codex", record)
+
+    def test_explicit_go_profile_accepts_exact_monthly_window(self):
+        self.codex_go(.03)
+        rec, error = ds.load_usage_record(
+            self.usage_dir, "codex", now=NOW, codex_profile="go_monthly")
+        self.assertIsNone(error)
+        assert rec is not None
+        self.assertEqual(rec["windows"][0]["class"], "monthly")
+        self.assertEqual(rec["tierLabel"], "free")
+
+    def test_go_profile_requires_the_exact_monthly_meter(self):
+        write_usage(self.usage_dir, "codex", fresh(CODEX_FIXTURE))
+        _, error = ds.load_usage_record(
+            self.usage_dir, "codex", now=NOW, codex_profile="go_monthly")
+        self.assertEqual(error, "Codex Go monthly profile requires exactly one 720h window")
+        self.codex_go()
+        with open(os.path.join(self.usage_dir, "codex.json")) as handle:
+            data = json.load(handle)
+        data["limits"].append({"label": "Other cap", "percent": .01,
+                               "resetsAt": iso_t(NOW + datetime.timedelta(days=2))})
+        write_usage(self.usage_dir, "codex", data)
+        _, error = ds.load_usage_record(
+            self.usage_dir, "codex", now=NOW, codex_profile="go_monthly")
+        self.assertEqual(error, "Codex Go monthly profile requires exactly one 720h window")
+
+    def test_monthly_meter_does_not_open_codex_without_explicit_profile(self):
+        self.codex_go()
+        _, error = ds.load_usage_record(self.usage_dir, "codex", now=NOW)
+        self.assertEqual(error, "required short window missing (disappeared?)")
+
+    def test_monthly_cutoff_and_reserve_are_applied(self):
+        self.codex_go(.03)
+        write_usage(self.usage_dir, "zai", fresh(ZAI_FIXTURE))
+        q = ds.quota_state(self.usage_dir, now=NOW,
+                           codex_profile="go_monthly")
+        self.assertTrue(q["ok"])
+        self.assertAlmostEqual(q["providers"]["codex"]["headroom_to_cutoff"], .89)
+        self.codex_go(.86)
+        q = ds.quota_state(self.usage_dir, now=NOW,
+                           codex_profile="go_monthly")
+        self.assertFalse(q["can_start_new"])
+        self.assertFalse(q["can_resume"])
+        self.codex_go(.92)
+        q = ds.quota_state(self.usage_dir, now=NOW,
+                           codex_profile="go_monthly")
+        self.assertIn("codex", q["cutoff"])
+
+    def test_previous_short_window_migrates_only_to_valid_go_monthly(self):
+        self.codex_go(.03)
+        write_usage(self.usage_dir, "zai", fresh(ZAI_FIXTURE))
+        transport = ds.FakeTransport()
+        sup = ds.Supervisor(self.state_dir, self.usage_dir,
+                            config={"session": "s-test", "pane": "p-test",
+                                    "codex_uuid": "uuid-ok",
+                                    "expected_cwd": "/work/x",
+                                    "codex_usage_profile": "go_monthly"},
+                            transport=transport)
+        init_op(sup)
+        st = sup.load()
+        st["known_window_labels"] = {
+            "codex": ["5h window"], "zai": ["Session (5h)"]}
+        sup.save(st)
+        result = sup.tick(now=NOW)
+        self.assertEqual(result["state"], "CHECKPOINTING")
+        self.assertEqual(len(transport.sent), 1)
+        self.assertEqual(result["known_window_labels"]["codex"], ["720h window"])
+
+
+class PrimaryHandoffTests(unittest.TestCase):
+    def setUp(self):
+        self.state_dir, self.usage_dir, self.tmp = make_env()
+        cfg = {"session": "s-test", "pane": "p-test",
+               "codex_uuid": "uuid-ok", "expected_cwd": "/work/x",
+               "state_dir": self.state_dir, "primary_backend": "codex",
+               "codex_usage_profile": "go_monthly",
+               "pi_primary_handoff": True}
+        self.transport = ds.FakeTransport()
+        self.sup = ds.Supervisor(self.state_dir, self.usage_dir, cfg,
+                                 transport=self.transport)
+        init_op(self.sup)
+
+    def set_usage(self, codex_used, zai_used=.01, now=NOW):
+        codex = fresh(CODEX_FIXTURE)
+        codex["tierLabel"] = "free"  # collector label conflicts with user-confirmed Go tier
+        codex["limits"] = [{"label": "720h window", "percent": codex_used,
+                            "resetsAt": iso_t(now + datetime.timedelta(days=29))}]
+        codex["updatedAt"] = iso_t(now - datetime.timedelta(seconds=30))
+        write_usage(self.usage_dir, "codex", codex)
+        zai = fresh(ZAI_FIXTURE)
+        zai["limits"][0]["percent"] = zai_used
+        zai["limits"][0]["resetsAt"] = iso_t(now + datetime.timedelta(hours=4))
+        zai["updatedAt"] = iso_t(now - datetime.timedelta(seconds=30))
+        write_usage(self.usage_dir, "zai", zai)
+
+    def test_handoff_occurs_at_safe_ceiling_then_only_zai_gates_primary(self):
+        self.set_usage(.85)
+        first = self.sup.tick(now=NOW)
+        self.assertEqual(self.sup.config["primary_backend"], "pi")
+        self.assertEqual(self.sup.config["primary_model"], "glm-5.3")
+        self.assertEqual(first["primary_handoff"]["status"], "active")
+        self.assertEqual(first["operation"]["status"], "pending")
+        self.assertEqual(self.transport.sent, [])
+        self.assertEqual(ds.scheduling_providers(self.sup.config), ("zai",))
+
+        second = self.sup.tick(now=NOW + datetime.timedelta(seconds=1))
+        self.assertEqual(second["operation"]["status"], "dispatched")
+        self.assertEqual(second["operation"]["reservation"], {"zai": ds.RESERVATION})
+        self.assertEqual(len(self.transport.sent), 1)
+
+    def test_codex_below_safe_ceiling_remains_primary(self):
+        self.set_usage(.849)
+        result = self.sup.tick(now=NOW)
+        self.assertEqual(self.sup.config["primary_backend"], "codex")
+        self.assertEqual(result["operation"]["status"], "dispatched")
+
+    def test_handoff_waits_for_running_codex_and_ten_minute_lease(self):
+        state = self.sup.load()
+        op = state["operation"]
+        op.update({"status": "dispatched", "attempt": 1,
+                   "active_prompt_id": "prompt-1",
+                   "dispatched_at": iso_t(NOW - datetime.timedelta(minutes=1))})
+        self.sup.save(state)
+        self.set_usage(.86)
+        pending = self.sup.tick(now=NOW)
+        self.assertEqual(self.sup.config["primary_backend"], "codex")
+        self.assertEqual(pending["primary_handoff"]["status"], "pending")
+
+        later = NOW + datetime.timedelta(minutes=11)
+        self.set_usage(.91, now=later)
+        completed_boundary = self.sup.tick(now=later)
+        self.assertEqual(self.sup.config["primary_backend"], "pi")
+        self.assertEqual(completed_boundary["operation"]["status"], "receipt_pending")
+        self.assertEqual(completed_boundary["primary_handoff"]["codex_percent"], .91)
+        self.assertTrue(completed_boundary["operation"]["recovery_after_primary_handoff"])
+        self.assertEqual(self.transport.sent, [])
+
+    def test_handoff_does_not_switch_while_codex_is_working(self):
+        state = self.sup.load()
+        op = state["operation"]
+        op.update({"status": "dispatched", "attempt": 1,
+                   "active_prompt_id": "prompt-1",
+                   "dispatched_at": iso_t(NOW - datetime.timedelta(minutes=1))})
+        self.sup.save(state)
+        self.transport.validate_result = {
+            "ok": False, "reason": "agent_status 'working' not dispatchable",
+            "agent_status": "working"}
+        self.set_usage(.86)
+        self.sup.tick(now=NOW)
+        self.assertEqual(self.sup.config["primary_backend"], "codex")
+        self.assertEqual(self.sup.load()["primary_handoff"]["status"], "pending")
+        self.assertEqual(self.transport.sent, [])
+
+    def test_primary_and_active_worker_reservations_are_aggregated(self):
+        self.sup.config["primary_backend"] = "pi"
+        st = self.sup.load()
+        st["operation"]["workers"] = [{"id": "w1", "backend": "pi",
+                                         "status": "active"}]
+        self.sup.save(st)
+        self.set_usage(.01, zai_used=.84)
+        result = self.sup.tick(now=NOW)
+        self.assertEqual(result["state"], "WAITING_FOR_ZAI")
+        self.assertEqual(self.transport.sent, [])
+
+    def test_reservation_math_includes_each_concurrent_operation(self):
+        self.assertTrue(ds.reservations_fit("zai", .85, 1))
+        self.assertTrue(ds.reservations_fit("zai", .78, 3))
+        self.assertFalse(ds.reservations_fit("zai", .84, 2))
+
     def test_both_ready(self):
         _, usage_dir, _ = make_env()
         write_usage(usage_dir, "codex", fresh(CODEX_FIXTURE))
@@ -383,6 +562,130 @@ class AdapterArgvTests(unittest.TestCase):
                              "w9:p9-shell")
         self.assertFalse(r["ok"])
         self.assertNotIn("resume", [c[2:4] for c in calls])
+
+
+class PiPrimaryAdapterTests(unittest.TestCase):
+    def make_transport(self, td, model="glm-5.3"):
+        sid = os.path.join(td, "pi-primary", "orchestrator.jsonl")
+        os.makedirs(os.path.dirname(sid))
+        with open(sid, "w") as handle:
+            handle.write(json.dumps({"type": "model_change", "provider": "zai",
+                                     "modelId": model}) + "\n")
+        entry = {"pane_id": "w1:p2", "agent": "pi", "agent_status": "idle",
+                 "cwd": td, "state_change_seq": 9,
+                 "agent_session": {"kind": "path", "source": "herdr:pi",
+                                   "value": sid}}
+        proc = {"name": "pi", "cwd": td,
+                "argv": ["pi", "--session", sid, "--provider", "zai",
+                         "--model", "glm-5.3", "--thinking", "high"]}
+
+        def fake_run(argv, **kwargs):
+            if argv[-2:] == ["agent", "list"]:
+                result = {"agents": [entry]}
+            elif argv[-2:] == ["process-info", "--pane"]:
+                result = {}
+            elif len(argv) >= 3 and argv[-3] == "process-info":
+                result = {"process_info": {"foreground_processes": [proc]}}
+            else:
+                result = {"process_info": {"foreground_processes": [proc]}}
+            return type("R", (), {"returncode": 0, "stdout": json.dumps(
+                {"result": result}), "stderr": ""})()
+
+        config = {"session": "default", "pane": "w1:p2", "expected_cwd": td,
+                  "state_dir": td, "primary_backend": "pi",
+                  "primary_session_path": sid, "primary_model": "glm-5.3"}
+        return ds.HerdrTransport(config, run_subprocess=fake_run), config, sid, proc
+
+    def test_saved_nonflash_pi_primary_identity_is_verified(self):
+        with tempfile.TemporaryDirectory() as td:
+            transport, config, sid, _ = self.make_transport(td)
+            result = transport.validate_target(cwd=td)
+            self.assertTrue(result["ok"], result)
+            self.assertEqual(result["agent_session"], sid)
+            self.assertEqual(result["pane"], "w1:p2")
+
+    def test_wrong_foreground_model_fails_closed(self):
+        with tempfile.TemporaryDirectory() as td:
+            transport, _, _, proc = self.make_transport(td)
+            proc["argv"][proc["argv"].index("--model") + 1] = "glm-5.3-flash"
+            result = transport.validate_target(cwd=td)
+            self.assertFalse(result["ok"])
+            self.assertIn("differs", result["reason"])
+
+    def test_wrong_saved_session_model_fails_closed(self):
+        with tempfile.TemporaryDirectory() as td:
+            transport, _, sid, _ = self.make_transport(td, model="glm-5.3-flash")
+            result = transport.validate_target(cwd=td)
+            self.assertFalse(result["ok"])
+            self.assertIn("glm-5.3", result["reason"])
+
+    def test_restore_uses_named_no_focus_workspace_and_nonflash_args(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as td:
+            calls = []
+            config = {"session": "default", "expected_cwd": td,
+                      "state_dir": td, "restore_enabled": True,
+                      "primary_backend": "pi",
+                      "primary_session_path": os.path.join(
+                          td, "pi-primary", "orchestrator.jsonl")}
+
+            def fake_run(argv, **kwargs):
+                calls.append(argv)
+                if argv[-2:] == ["workspace", "list"]:
+                    payload = {"workspaces": []}
+                elif "workspace" in argv and "create" in argv:
+                    payload = {"root_pane": {"pane_id": "w2:p1",
+                                             "workspace_id": "w2"}}
+                elif "process-info" in argv:
+                    payload = {"process_info": {
+                        "shell_pid": 321,
+                        "foreground_process_group_id": 321,
+                        "foreground_processes": [{"pid": 321, "name": "bash"}]}}
+                else:
+                    payload = {}
+                return SimpleNamespace(returncode=0,
+                    stdout=json.dumps({"result": payload}), stderr="")
+
+            transport = ds.HerdrTransport(config, run_subprocess=fake_run)
+            result = transport.restore_primary_pi()
+            self.assertTrue(result["ok"], result)
+            start = next(call for call in calls if call[3:5] == ["agent", "start"])
+            self.assertEqual(start[3:], [
+                "agent", "start", ds.PI_PRIMARY_AGENT_ID, "--kind", "pi",
+                "--pane", "w2:p1", "--", "--session",
+                config["primary_session_path"], "--provider", "zai",
+                "--model", "glm-5.3", "--thinking", "high"])
+            create = next(call for call in calls if "workspace" in call and "create" in call)
+            self.assertEqual(create[-1], "--no-focus")
+            with open(os.path.join(td, "config.json")) as handle:
+                persisted = json.load(handle)
+            self.assertEqual(persisted["primary_pane"], "w2:p1")
+
+    def test_restore_refuses_occupied_primary_workspace(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as td:
+            config = {"session": "default", "expected_cwd": td,
+                      "state_dir": td, "restore_enabled": True,
+                      "primary_backend": "pi",
+                      "primary_session_path": os.path.join(
+                          td, "pi-primary", "orchestrator.jsonl")}
+
+            def fake_run(argv, **kwargs):
+                if argv[-2:] == ["workspace", "list"]:
+                    payload = {"workspaces": [{"label": "sb-secondbrain-pi-primary",
+                                                "workspace_id": "w2"}]}
+                elif argv[-2:] == ["pane", "list"]:
+                    payload = {"panes": [{"workspace_id": "w2", "agent": "pi",
+                                          "cwd": td, "pane_id": "w2:p1"}]}
+                else:
+                    payload = {}
+                return SimpleNamespace(returncode=0,
+                    stdout=json.dumps({"result": payload}), stderr="")
+
+            transport = ds.HerdrTransport(config, run_subprocess=fake_run)
+            result = transport.restore_primary_pi()
+            self.assertFalse(result["ok"])
+            self.assertIn("occupied or ambiguous", result["reason"])
 
 
 class FlowTests(unittest.TestCase):

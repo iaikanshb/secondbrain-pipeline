@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import importlib.util
 import subprocess
 import os
 import sys
@@ -53,6 +54,18 @@ class WipeDisabledTest(unittest.TestCase):
         config.VAULT = self.vault
         self.config = config
         backfill = importlib.import_module("backfill")
+        if getattr(backfill, "__file__", None) is None:
+            # A dotted import (backfill.test_*) earlier in a shared unittest
+            # process binds the name to the namespace package directory
+            # (__file__ is None).  Load the actual driver module by file so
+            # the wipe guard is still tested against the real repo module,
+            # without evicting the shared namespace binding other suites use.
+            spec = importlib.util.spec_from_file_location(
+                "backfill_driver_wipe_test",
+                os.path.join(REPO, "backfill", "backfill.py"))
+            assert spec is not None and spec.loader is not None
+            backfill = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(backfill)
         module_file = backfill.__file__
         assert module_file is not None
         assert os.path.realpath(module_file) == os.path.join(REPO, "backfill", "backfill.py")

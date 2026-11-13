@@ -23,14 +23,13 @@ z.ai glm-5.3-flash via zai_client (post-backfill topology).
 any deletion; destructive wipe is not an approved migration strategy.
 Normal ingestion is unchanged. Anki changes are outside this command.
 """
+import contextlib
 import datetime
 import json
 import os
 import re
 import sys
-
-
-import base64  # noqa: E402
+import tempfile
 
 import classify  # noqa: E402
 import config  # noqa: E402
@@ -495,22 +494,49 @@ def _full_transcript(pdf_path: str) -> "tuple[list[str], list[str]] | None":
 
 
 def _load_done() -> dict:
+    """Completion ledger.  A MISSING done.json is a fresh start; one that
+    exists but cannot be read or parsed FAILS LOUDLY: silently treating it
+    as empty would make _mark_done overwrite the whole completion state
+    with a single entry and re-process every completed document.  The
+    corrupt file is never repaired/renamed/deleted in code -- the operator
+    decides (evidence preserved)."""
+    if not os.path.exists(DONE):
+        return {}
     try:
-        if os.path.exists(DONE):
-            with open(DONE, encoding="utf-8") as f:
-                return json.load(f)
-    except (OSError, ValueError):
-        pass
-    return {}
+        with open(DONE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        raise RuntimeError(
+            f"done.json is present but unreadable/unparseable ({DONE}): {e}; "
+            "refusing to treat completed documents as not-done") from e
 
 
 def _mark_done(name: str, info: dict) -> None:
     done = _load_done()
     done[name] = info
+    # Atomic + durable write (same discipline as vault_staging/
+    # vault_journal): fresh temp file in the same directory, fsync, atomic
+    # rename over DONE, then fsync the directory.  A crash mid-write can
+    # no longer leave a truncated ledger; on a write failure the previous
+    # COMPLETE state survives untouched and the document stays retryable
+    # (log-and-continue, as accepted for the write-before-commit window).
+    done_dir = os.path.dirname(DONE) or "."
+    tmp_fd, tmp_path = tempfile.mkstemp(
+        dir=done_dir, prefix=os.path.basename(DONE) + ".")
     try:
-        with open(DONE, "w", encoding="utf-8") as f:
+        with os.fdopen(tmp_fd, "w", encoding="utf-8") as f:
             json.dump(done, f, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, DONE)
+        dir_fd = os.open(done_dir, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
     except OSError as e:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_path)
         _log_err(f"cannot update done.json: {e}")
 
 
@@ -706,6 +732,19 @@ def _process_doc(pdf_path: str) -> None:
                 except OSError as e:
                     _log_err(f"cannot re-read recovered note {p}: {e}")
 
+            # Validate that recovery actually closed the gaps BEFORE the
+            # MOC/card/commit/done tail: committing a still-incomplete
+            # document would mark it done and make retries skip it while
+            # pages remain unrecovered.  Same guarded check_coverage path;
+            # this second call runs only after a recovery attempt.
+            still_missing = coverage.check_coverage(transcript, note_bodies)
+            if still_missing:
+                _log_err(f"{name}: coverage recovery left {len(still_missing)} "
+                         f"page(s) uncovered; not committing")
+                raise RuntimeError(
+                    f"{name}: {len(still_missing)} page(s) still uncovered "
+                    "after coverage recovery")
+
         course = vault.note_course(written[0]) if written else ""
         note_titles = [os.path.splitext(os.path.basename(p))[0]
                        for p in written + recovered]
@@ -733,8 +772,17 @@ def _process_doc(pdf_path: str) -> None:
         try:
             frag = exercises.extract_embedded_exercises(transcript)
         except Exception as e:
-            frag = ""
+            # An extraction failure must NOT complete the document:
+            # committing and _mark_done here would make every retry skip
+            # it while its embedded questions were never recovered.
+            # Preserve the diagnostic and propagate so _run's existing
+            # failure path handles it; the document stays uncommitted and
+            # retryable.  Earlier note/MoC/card writes may already exist
+            # on disk (the same write-before-commit interruption window
+            # as any crash); this change only prevents the false
+            # commit/completion.
             _log_err(f"{name}: embedded-exercise extraction failed: {str(e)[:150]}")
+            raise
         if frag:
             ppath = practice.file_practice(frag, f"{name} (embedded exercises)", [])
             print(f"  exercises -> {os.path.relpath(ppath, config.VAULT)}")
@@ -927,10 +975,28 @@ def _process_doc_protected(pdf_path: str, stage_root: str) -> dict:
             lecture_candidate = moc.prepare_lecture_candidate(
                 name, course, titles, today,
                 opening_lines=_opening_projection(candidates))
+        # Embedded exercise recovery mirrors the live route: question
+        # sections inside a lecture (Tutorial Questions, Think About It,
+        # problem sets) are staged as a practice proposal in the SAME
+        # manifest, or a promoted course would silently lose them.  An
+        # extraction failure stays loud and retryable: log the diagnostic
+        # and re-raise so _run's per-document handler records the failure
+        # and NOTHING is staged for this document; the protected path
+        # never marks done, so a retry reaches it again.
+        exercise_candidate = None
+        try:
+            frag = exercises.extract_embedded_exercises(transcript)
+        except Exception as e:
+            _log_err(f"{name}: embedded-exercise extraction failed: {str(e)[:150]}")
+            raise
+        if frag:
+            exercise_candidate = practice.prepare_candidate(
+                frag, f"{name} (embedded exercises)", [])
         manifest = protected_route.stage_document(
             source_name=name, stage_root=stage_root,
             proposal_namespace=namespace, notes=candidates,
-            lecture_moc_candidate=lecture_candidate, vault_root=config.VAULT)
+            lecture_moc_candidate=lecture_candidate,
+            practice_candidate=exercise_candidate, vault_root=config.VAULT)
 
     proposals = manifest.get("proposals", [])
     print(f"  staged {len(proposals)} proposal(s) for {name} "

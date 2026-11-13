@@ -30,12 +30,12 @@ import json
 import os
 import re
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+import tempfile
+from typing import Any
 
 import config
-import h1_request
 import zai_client
-from h1_request import RequestGuard
+from h1_request import GuardDenied, ReconcileRequired, RequestGuard
 
 SLICE_ROOT = os.path.expanduser(
     "~/.local/state/secondbrain-development/phase1-slice-cmm-eml")
@@ -82,7 +82,7 @@ def _sha_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _extract_json(text: str) -> Optional[Any]:
+def _extract_json(text: str) -> Any | None:
     """The first complete JSON object in a fenced or raw response."""
     decoder = json.JSONDecoder()
     for index, char in enumerate(text):
@@ -97,20 +97,23 @@ def _extract_json(text: str) -> Optional[Any]:
 
 
 def _read_json(path: str) -> Any:
-    with open(path, encoding="utf-8") as handle:
-        return json.load(handle)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except OSError as exc:
+        raise ValueError(f"unreadable json: {path}: {exc}") from exc
 
 
-def load_manifest(root: str = SLICE_ROOT) -> Dict[str, Any]:
+def load_manifest(root: str = SLICE_ROOT) -> dict[str, Any]:
     return _read_json(os.path.join(root, "slice-manifest.json"))
 
 
-def load_expectations() -> Dict[str, Any]:
+def load_expectations() -> dict[str, Any]:
     here = os.path.dirname(os.path.abspath(__file__))
     return _read_json(os.path.join(here, "docs", "PHASE1_SLICE_EXPECTATIONS.json"))
 
 
-def _render_page(spec: Dict[str, Any], page: int, dpi: int = 200) -> bytes:
+def _render_page(spec: dict[str, Any], page: int, dpi: int = 200) -> bytes:
     """Render the ORIGINAL page of the source PDF (read-only source)."""
     import pymupdf
     with pymupdf.open(spec["file"]) as doc:
@@ -120,7 +123,7 @@ def _render_page(spec: Dict[str, Any], page: int, dpi: int = 200) -> bytes:
         return pixmap.tobytes("png")
 
 
-def _accepted_render(render_sha256: str) -> Optional[bytes]:
+def _accepted_render(render_sha256: str) -> bytes | None:
     """The accepted render for that page, when the benchmark cache has it."""
     bench = os.path.join(os.path.dirname(os.path.abspath(__file__)), "benchmark",
                          "renders")
@@ -137,13 +140,190 @@ def _accepted_render(render_sha256: str) -> Optional[bytes]:
     return None
 
 
-def _candidate_sections(page_ids: List[str]) -> List[Dict[str, Any]]:
+def _file_sha(path: str) -> str:
+    digest = hashlib.sha256()
+    try:
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+    except OSError as exc:
+        raise ValueError(f"trusted source unreadable: {path}: {exc}") \
+            from exc
+    return digest.hexdigest()
+
+
+def source_page_image(spec: dict[str, Any], page: int) -> bytes:
+    """The TRUSTED page image for one physical page.
+
+    Order matters: the ACTUAL PDF bytes are verified against the trusted
+    manifest digest, the page must be an int DECLARED in the manifest, and
+    the ACTUAL document page_count must cover it -- all BEFORE any cached
+    render or API use.  Only then may explicit page-specific accepted
+    evidence (spec["page_renders"], hash-verified) be reused; otherwise
+    THIS physical page is rendered.  Fails closed on mismatch (zero API).
+    """
+    path = spec.get("file")
+    if not path or not spec.get("document_sha256"):
+        raise ValueError("source spec lacks file/document_sha256")
+    if _file_sha(path) != spec["document_sha256"]:
+        raise ValueError(
+            f"source PDF bytes do not match the trusted digest: {path}")
+    if not isinstance(page, int) or isinstance(page, bool) or page < 1:
+        raise ValueError(f"page must be a positive int, got {page!r}")
+    pages = spec.get("pages")
+    if pages is not None and page not in pages:
+        raise ValueError(f"page {page} is not declared in the trusted "
+                         "manifest")
+    try:
+        import pymupdf
+        with pymupdf.open(path) as doc:
+            page_count: int | None = doc.page_count
+    except Exception as exc:  # unreadable source cannot authorize cached evidence
+        raise ValueError("cannot validate physical PDF page range") from exc
+    if page_count is not None and not 1 <= page <= page_count:
+        raise ValueError(f"page {page} is outside the actual document "
+                         f"({page_count} pages)")
+    trusted = spec.get("page_renders") or {}
+    accepted = trusted.get(str(page), trusted.get(page))
+    if accepted:
+        image = _accepted_render(accepted)
+        if image is not None and _sha_bytes(image) == accepted:
+            return image
+    return _render_page(spec, page)
+
+
+def _attempt_ordinal(name: str) -> int:
+    """Consumer-compatible attempt ordinal (assessment._attempt_number
+    rule): ``.rN.json`` is attempt N, a bare ``<page>.json`` is 0."""
+    import re
+    found = re.search(r"\.r(\d+)\.json$", name)
+    return int(found.group(1)) if found else 0
+
+
+def _persist_receipt(results_dir: str, page_id: str,
+                     record: dict) -> None:
+    """Durable, crash-safe receipts: EVERY existing different raw/archive
+    is preserved; new attempts take the next MONOTONIC ``.rN.json``
+    ordinal (no-clobber O_EXCL, fsync); the live ``<page>.json`` pointer
+    is updated atomically LAST (legacy raw preserved before any pointer
+    update).  An unchanged replay (full semantic equality, ignoring only
+    the volatile replayed flag) writes nothing at all; a malformed or
+    tampered existing receipt is never mistaken for the same attempt.
+    Recovery-round metadata is never used as the attempt ordinal.
+    """
+    live = os.path.join(results_dir, page_id + ".json")
+
+    def _semantic(path: str):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            return None  # missing/malformed is never 'the same attempt'
+
+    def _same(path: str) -> bool:
+        old = _semantic(path)
+        if not isinstance(old, dict) or not isinstance(record, dict):
+            return False
+        a, b = dict(old), dict(record)
+        a.pop("replayed", None)
+        b.pop("replayed", None)
+        return a == b
+
+    def _archived_names():
+        try:
+            return [n for n in os.listdir(results_dir)
+                    if n.startswith(page_id + ".r") and n.endswith(".json")]
+        except OSError:
+            return []  # unreadable dir: no known ordinals, no-clobber holds
+
+    def _no_clobber_blob(blob: bytes) -> None:
+        n = max((_attempt_ordinal(name) for name in _archived_names()),
+                default=-1) + 1
+        while True:
+            path = os.path.join(results_dir, f"{page_id}.r{n}.json")
+            try:
+                fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                n += 1
+                continue
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(blob)
+                fh.flush()
+                os.fsync(fh.fileno())
+            return
+
+    if _same(live):
+        return  # unchanged replay: no rewrite at all
+
+    if os.path.exists(live):
+        try:
+            with open(live, "rb") as fh:
+                old_bytes = fh.read()
+        except OSError as exc:
+            # unreadable current raw cannot be preserved -> refuse loudly
+            # rather than risk destroying evidence with a pointer update
+            raise RuntimeError(f"cannot preserve live receipt {live}: "
+                               f"{exc}") from exc
+        # preserve the current raw before ANY pointer update, unless the
+        # exact bytes are already preserved in an existing archive
+        already = False
+        for name in _archived_names():
+            try:
+                with open(os.path.join(results_dir, name), "rb") as fh:
+                    if fh.read() == old_bytes:
+                        already = True
+                        break
+            except OSError:
+                continue  # unreadable archive is not proof of preservation
+        if not already:
+            _no_clobber_blob(old_bytes)
+    blob = json.dumps(record, indent=1, sort_keys=True).encode()
+    _no_clobber_blob(blob)
+    # atomic latest pointer LAST (unique temp: concurrent persisters)
+    fd, tmp = tempfile.mkstemp(dir=results_dir, prefix=page_id + ".pt-")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(blob)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, live)
+    except OSError as exc:
+        raise RuntimeError(f"cannot update receipt pointer {live}: "
+                           f"{exc}") from exc
+
+
+def _receipt_has_guard_proof(guard: RequestGuard, receipt: Any) -> bool:
+    """Only validated accounting in this run proves an old receipt was held.
+
+    A cache filename alone cannot establish a reservation or its liability.
+    Older payload versions may be accounted in another task of this SAME run.
+    """
+    ident = receipt.get("result_identity") if isinstance(receipt, dict) else None
+    return guard.has_recorded_identity(ident)
+
+
+def page_prompt(sections: list[dict], page_ids: list[str],
+                page_label: str) -> str:
+    """The EXACT prompt run() dispatches for one page (pure, no disk).
+
+    assess_prose_notes reuses this to bind a cached verdict to the exact
+    prompt it was given, without duplicating the construction.  The bytes
+    are the ones run() always produced.
+    """
+    notes_text = "\n\n".join(
+        _scoped_section_text(s, page_ids, page_label) for s in sections
+    ) or "(no finished note section claims this page)"
+    return (ASSESS_PROMPT + "\n\n=== THE ORIGINAL PAGE (image) ===\n"
+            + "\n\n=== THE FINISHED NOTES TO AUDIT ===\n" + notes_text)
+
+
+def _candidate_sections(page_ids: list[str]) -> list[dict[str, Any]]:
     """The finished note sections that claim the given pages.
 
     The accepted H1 responses are reused as they are: the plan says to
     reuse accepted artifacts instead of rerunning unchanged material.
     """
-    sections: List[Dict[str, Any]] = []
+    sections: list[dict[str, Any]] = []
     # the slice's own authored notes (the protected-route authoring) come
     # first: they are the notes under assessment
     authored_path = os.path.join(ACTIVE_ROOT, "authored-sections.json")
@@ -171,7 +351,11 @@ def _candidate_sections(page_ids: List[str]) -> List[Dict[str, Any]]:
         cache_dir = os.path.join(RESEARCH_ROOT, name, "cache")
         if not os.path.isdir(cache_dir):
             continue
-        for entry in sorted(os.listdir(cache_dir)):
+        try:
+            entries = sorted(os.listdir(cache_dir))
+        except OSError:
+            continue
+        for entry in entries:
             if not entry.endswith(".json"):
                 continue
             try:
@@ -193,7 +377,7 @@ def _candidate_sections(page_ids: List[str]) -> List[Dict[str, Any]]:
     return sections
 
 
-def _mentions_page(value: Any, page_ids: List[str], page_label: str) -> bool:
+def _mentions_page(value: Any, page_ids: list[str], page_label: str) -> bool:
     """Does this item talk about the page under assessment?"""
     blob = json.dumps(value, ensure_ascii=False).lower()
     if any(pid.lower() in blob for pid in page_ids):
@@ -201,7 +385,7 @@ def _mentions_page(value: Any, page_ids: List[str], page_label: str) -> bool:
     return page_label.lower() in blob
 
 
-def _scoped_section_text(section: Dict[str, Any], page_ids: List[str],
+def _scoped_section_text(section: dict[str, Any], page_ids: list[str],
                          page_label: str) -> str:
     """The finished section, split into THIS page's content and the rest.
 
@@ -210,8 +394,8 @@ def _scoped_section_text(section: Dict[str, Any], page_ids: List[str],
     as missing.  The page-scoped part is therefore separated from the
     shared part, and only the page-scoped part is judged.
     """
-    scoped: Dict[str, Any] = {}
-    shared: Dict[str, Any] = {}
+    scoped: dict[str, Any] = {}
+    shared: dict[str, Any] = {}
     for key, value in section.items():
         if key in ("page_ids", "title") or not value:
             continue
@@ -244,7 +428,7 @@ def _scoped_section_text(section: Dict[str, Any], page_ids: List[str],
     return "\n".join(lines)
 
 
-def _section_text(section: Dict[str, Any]) -> str:
+def _section_text(section: dict[str, Any]) -> str:
     """The WHOLE finished section, verbatim.
 
     Only the bookkeeping fields (the page ids and the title) are dropped;
@@ -259,11 +443,15 @@ def _section_text(section: Dict[str, Any]) -> str:
             + json.dumps(payload, ensure_ascii=False, indent=1, sort_keys=True))
 
 
-def _guard(root: str, policy: Dict[str, Any],
-           source_manifest: Dict[str, Any]) -> RequestGuard:
+def _guard(root: str, policy: dict[str, Any],
+           source_manifest: dict[str, Any]) -> RequestGuard:
     run_dir = os.path.join(root, "runs",
                            policy.get("run_dir", "assessment-001"))
-    os.makedirs(run_dir, exist_ok=True)
+    try:
+        os.makedirs(run_dir, exist_ok=True)
+    except OSError as exc:
+        raise RuntimeError(f"cannot create run dir {run_dir}: {exc}") \
+            from exc
     return RequestGuard(
         state_dir=run_dir, rates=policy["rates_shadow"],
         max_attempts=policy["caps"]["max_cost_bearing_attempts"],
@@ -272,7 +460,7 @@ def _guard(root: str, policy: Dict[str, Any],
         source_manifest=source_manifest, entitlement=True)
 
 
-def load_keys() -> List[str]:
+def load_keys() -> list[str]:
     """The authorized free Gemini keys, read from the existing sources.
 
     The rotation-key file lives outside this checkout; it is read, never
@@ -287,34 +475,28 @@ def load_keys() -> List[str]:
         config.EXTRA_GEMINI_KEYS_FILES = old
 
 
-def _native_request(prompt: str, image: bytes, policy: Dict[str, Any],
-                    model: str = SLICE_MODEL) -> Dict[str, Any]:
-    """One assessment through the NATIVE Gemini endpoint.
+def _native_request(guard: RequestGuard, prompt: str, image: bytes,
+                    keys: list[str], task: str, policy: dict[str, Any],
+                    model: str = SLICE_MODEL) -> dict[str, Any]:
+    """This assessment's HTTP attempts through the accepted native guard.
 
-    The OpenAI-compatible path answers 503 for these free keys (observed on
-    every slice attempt), while the native endpoint serves them.  The
-    ordinary route accounts the attempt at the HTTP boundary and fails
-    closed at its ceiling, so the slice keeps that discipline.
+    Every attempt (across key rotation, deferral and recovery rounds) goes
+    through guard.gemini_request(transport='native'): durable reservation,
+    the caller's exact pre-send callback checks, caps, cache replay and
+    honest settlement.  No vision_call bypass and no global config
+    mutation; results are returned verbatim from the guard.
     """
-    import gemini_client
-    old = config.EXTRA_GEMINI_KEYS_FILES
-    old_model = config.GEMINI_MODEL
-    config.EXTRA_GEMINI_KEYS_FILES = (
-        *old, "/home/iaikansh/secondbrain-pipeline/gemini_keys.txt")
-    config.GEMINI_MODEL = model
-    try:
-        text = gemini_client.vision_call(prompt, image, "image/png")
-    finally:
-        config.EXTRA_GEMINI_KEYS_FILES = old
-        config.GEMINI_MODEL = old_model
-    return {"text": text, "usage": None, "replayed": False,
-            "deferred": False, "transport": "native", "model": model}
+    return guard.gemini_request(
+        prompt, task=task, api_keys=keys, model=model,
+        images_b64=[base64.b64encode(image).decode()],
+        max_tokens=int(policy["caps"]["max_output_tokens"]),
+        transport="native")
 
 
 def run(root: str = SLICE_ROOT, dispatch: bool = False,
         recovery_round: int = 0, transport: str = "native",
         model: str = SLICE_MODEL,
-        only_pages: Optional[List[str]] = None) -> Dict[str, Any]:
+        only_pages: list[str] | None = None) -> dict[str, Any]:
     """Prepare (or dispatch) the assessment of every slice page."""
     global ACTIVE_ROOT
     ACTIVE_ROOT = root
@@ -323,7 +505,12 @@ def run(root: str = SLICE_ROOT, dispatch: bool = False,
                                      "phase1-slice-ledger-policy-v3.json"))
     expectations = load_expectations()
     results_dir = os.path.join(root, "results")
-    os.makedirs(results_dir, exist_ok=True)
+    try:
+        os.makedirs(results_dir, exist_ok=True)
+    except OSError as exc:
+        raise RuntimeError(f"cannot create results dir: {exc}") from exc
+    self_state_dir = os.path.join(
+        root, "runs", policy.get("run_dir", "assessment-001"))
 
     source_manifest = {
         "document_sha256": [s["document_sha256"] for s in manifest["sources"]],
@@ -331,24 +518,17 @@ def run(root: str = SLICE_ROOT, dispatch: bool = False,
     }
     guard = _guard(root, policy, source_manifest)
 
-    prepared: List[Dict[str, Any]] = []
+    prepared: list[dict[str, Any]] = []
     for spec in manifest["sources"]:
         for page in spec["pages"]:
             page_id = f"{spec['document_sha256'][:12]}-p{page:04d}"
             if only_pages and page_id not in only_pages:
                 continue  # only the affected pages are re-run
-            image = _accepted_render(spec.get("render_sha256", "")) \
-                if spec.get("render_sha256") else None
-            if image is None:
-                image = _render_page(spec, page)
+            image = source_page_image(spec, page)
             page_ids = [f"sha256:{spec['document_sha256']}:p{page:06d}"]
             sections = _candidate_sections(page_ids)
             page_label = f"page {page}"
-            notes_text = "\n\n".join(
-                _scoped_section_text(s, page_ids, page_label) for s in sections
-            ) or "(no finished note section claims this page)"
-            prompt = (ASSESS_PROMPT + "\n\n=== THE ORIGINAL PAGE (image) ===\n"
-                      + "\n\n=== THE FINISHED NOTES TO AUDIT ===\n" + notes_text)
+            prompt = page_prompt(sections, page_ids, page_label)
             record = {
                 "page_id": page_id,
                 "document_sha256": spec["document_sha256"],
@@ -368,60 +548,125 @@ def run(root: str = SLICE_ROOT, dispatch: bool = False,
             keys = load_keys()
             if not keys:
                 raise RuntimeError("no Gemini key is available")
-            task = f"phase1-assess-{page_id}"
-            if recovery_round:
-                # a FINITE, separately keyed recovery round: the ambiguous
-                # attempt and its liability stay in the ledger and are never
-                # replayed or released
-                task = f"{task}-r{recovery_round}"
-            # the real native count of THIS payload, plus the accepted
-            # margin, is the reservation (not the worst case)
-            count = zai_client.count_gemini_tokens(
-                prompt, [("image/png", base64.b64encode(image).decode())],
-                keys[0], model)
-            native = count.get("total_tokens")
-            if not isinstance(native, int) or native <= 0:
-                record["status"] = "count_unavailable"
-                record["count"] = count
-                prepared.append(record)
-                continue
-            margin = max(int(policy["caps"]["count_margin"]["absolute"]),
-                         int(native * policy["caps"]["count_margin"]["fraction"]) + 1)
-            if native + margin > policy["caps"]["max_input_tokens"]:
-                record["status"] = "count_exceeds_ceiling"
-                record["count"] = count
-                prepared.append(record)
-                continue
-            if transport == "native":
-                result = _native_request(prompt, image, policy, model)
-            else:
+            # stable EXACT payload-version task identity: prompt, image,
+            # model, endpoint, output cap and source identity -- no keys
+            endpoint = config.GEMINI_URL if transport == "native" \
+                else RequestGuard.GEMINI_OPENAI_URL
+            version = _sha_bytes("\n".join([
+                prompt, _sha_bytes(image), model, endpoint,
+                str(int(policy["caps"]["max_output_tokens"])),
+                f"{spec['document_sha256']}:p{page:06d}",
+            ]).encode())
+            task = f"phase1-assess-{page_id}-v{version}"
+            # recovery_round is METADATA ONLY: it never changes the stable
+            # logical task identity, so an unresolved exact-version claim
+            # from an earlier round cannot be resent under a new round key
+            record["task"] = task
+            record["recovery_round"] = recovery_round
+            b64 = base64.b64encode(image).decode()
+            # a legacy untracked receipt (raw/history without corresponding
+            # guard proof) must not trigger count/generation or be blindly
+            # resent/overwritten: preserve bytes, demand reconciliation
+            live_receipt_path = os.path.join(results_dir, page_id + ".json")
+            if os.path.exists(live_receipt_path):
+                try:
+                    with open(live_receipt_path, encoding="utf-8") as fh:
+                        existing_receipt = json.load(fh)
+                except (OSError, ValueError):
+                    existing_receipt = None
+                if not _receipt_has_guard_proof(guard, existing_receipt):
+                    record["status"] = "legacy_reconciliation_required"
+                    record["legacy_receipt"] = live_receipt_path
+                    prepared.append(record)  # zero count, zero HTTP, no write
+                    continue
+            if guard.known_input_bound(task) is None:
+                # a NEW exact version needs a fresh count + margin; an
+                # unchanged rerun (same version, bound already durable)
+                # reaches ZERO provider contact -- countTokens included --
+                # and the guard handles cache/unknown/caps before any send
+                count = zai_client.count_gemini_tokens(
+                    prompt, [("image/png", b64)], keys[0], model)
+                native = count.get("total_tokens")
+                if not isinstance(native, int) or native <= 0:
+                    record["status"] = "count_unavailable"
+                    record["count"] = count
+                    prepared.append(record)
+                    continue
+                margin = max(int(policy["caps"]["count_margin"]["absolute"]),
+                             int(native * policy["caps"]["count_margin"]["fraction"]) + 1)
+                if native + margin > policy["caps"]["max_input_tokens"]:
+                    record["status"] = "count_exceeds_ceiling"
+                    record["count"] = count
+                    prepared.append(record)
+                    continue
                 guard.bind_input_bound(task, native + margin)
-                result = guard.gemini_request(
-                    prompt, task=task, api_keys=keys,
-                    model=model,
-                    images_b64=[base64.b64encode(image).decode()],
-                    max_tokens=policy["caps"]["max_output_tokens"])
-            record["status"] = "assessed"
+            try:
+                if transport == "native":
+                    result = _native_request(guard, prompt, image, keys,
+                                             task, policy, model)
+                else:
+                    result = guard.gemini_request(
+                        prompt, task=task, api_keys=keys, model=model,
+                        images_b64=[b64],
+                        max_tokens=int(policy["caps"]["max_output_tokens"]),
+                        transport="openai")
+            except ReconcileRequired as exc:
+                # an unknown/ambiguous prior attempt stops all new sends
+                record["status"] = "needs_reconcile"
+                record["recovery_round"] = recovery_round
+                record["model"] = model
+                record["transport"] = transport
+                record["error"] = str(exc)
+                prepared.append(record)
+                continue
+            except GuardDenied as exc:
+                record["status"] = "denied"
+                record["recovery_round"] = recovery_round
+                record["model"] = model
+                record["transport"] = transport
+                record["error"] = str(exc)
+                prepared.append(record)
+                continue
             record["recovery_round"] = recovery_round
             record["model"] = model
             record["transport"] = transport
             record["usage"] = result.get("usage")
             record["replayed"] = bool(result.get("replayed"))
-            record["text"] = result.get("text")
             record["deferred"] = bool(result.get("deferred"))
-            path = os.path.join(results_dir, page_id + ".json")
-            # every round is kept: a later round never overwrites the
-            # evidence of an earlier one
-            archive = os.path.join(results_dir,
-                                   f"{page_id}.r{recovery_round}.json")
-            with open(path, "w", encoding="utf-8") as handle:
-                json.dump(record, handle, indent=1, sort_keys=True)
-            with open(archive, "w", encoding="utf-8") as handle:
-                json.dump(record, handle, indent=1, sort_keys=True)
+            record["result_identity"] = result.get("identity")
+            if result.get("deferred"):
+                # deferred is NOT assessed: retry_at is durable and honored
+                # across restarts; no text is recorded as a verdict
+                record["status"] = "deferred"
+                record["retry_at"] = result.get("retry_at")
+                record["text"] = None
+            elif result.get("ambiguous"):
+                record["status"] = "blocked_unknown"
+                record["text"] = None
+            elif result.get("outcome"):
+                # known charged failure (real usage on an invalid outcome):
+                # settled honestly, never cached, never a verdict
+                record["status"] = "failed_known"
+                record["outcome"] = result.get("outcome")
+                record["text"] = result.get("text")
+            elif result.get("text"):
+                record["status"] = "assessed"
+                record["text"] = result.get("text")
+            else:
+                record["status"] = "blocked_unknown"
+                record["text"] = None
+            try:
+                _persist_receipt(results_dir, page_id, record)
+            except (OSError, TypeError, ValueError) as exc:
+                raise RuntimeError(f"cannot persist receipt: {exc}") from exc
             prepared.append(record)
     held = []
     runs_dir = os.path.join(root, "runs")
-    for name in sorted(os.listdir(runs_dir)) if os.path.isdir(runs_dir) else []:
+    try:
+        run_names = sorted(os.listdir(runs_dir))
+    except OSError:
+        run_names = []
+    for name in run_names if os.path.isdir(runs_dir) else []:
         state_path = os.path.join(runs_dir, name, "state.json")
         if not os.path.exists(state_path):
             continue
@@ -435,7 +680,7 @@ def run(root: str = SLICE_ROOT, dispatch: bool = False,
             "held_prior_runs": held, "pages": prepared}
 
 
-def _expectation_covers(expectation: Dict[str, Any], spec: Dict[str, Any],
+def _expectation_covers(expectation: dict[str, Any], spec: dict[str, Any],
                         page: int) -> bool:
     """Does this expectation cover the given document page?"""
     text = str(expectation.get("page", ""))

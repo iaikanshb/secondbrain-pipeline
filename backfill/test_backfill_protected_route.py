@@ -106,8 +106,24 @@ class ProtectedDriverTests(unittest.TestCase):
 
     # -- the protected document path ----------------------------------
 
-    def _run_protected(self, doc_type="lecture"):
+    def _run_protected(self, doc_type="lecture", exercise_fragment=None,
+                       exercise_error=None):
         pages = ["page one text " * 40, "page two text " * 40]
+
+        def extract_embedded(transcript):
+            if exercise_error is not None:
+                raise exercise_error
+            return exercise_fragment or ""
+
+        def prepare_candidate(transcript, source_name, review):
+            # practice-branch call keeps today's title; the lecture branch's
+            # embedded-exercise call derives its own staged title
+            title = ("Alpha Practice" if source_name == "lecture.pdf"
+                     else "Embedded Exercises")
+            return {"title": title, "course": "CS-101", "tags": [],
+                    "source": "forged", "created": "2026-01-01",
+                    "status": "clean", "body": "practice body"}
+
         with patch.object(driver, "_full_transcript", return_value=(pages, [1])), \
              patch.object(driver.classify, "classify_document", return_value=doc_type), \
              patch.object(driver.filing, "prepare_candidates", return_value=[
@@ -117,10 +133,11 @@ class ProtectedDriverTests(unittest.TestCase):
                  "title": "Alpha MOC", "course": "CS-101", "tags": [],
                  "source": "forged", "created": "2026-01-01",
                  "moc_type": "lecture-moc", "status": "clean", "body": "moc body"}), \
-             patch.object(driver.practice, "prepare_candidate", return_value={
-                 "title": "Alpha Practice", "course": "CS-101", "tags": [],
-                 "source": "forged", "created": "2026-01-01",
-                 "status": "clean", "body": "practice body"}):
+             patch.object(driver.exercises, "extract_embedded_exercises",
+                          side_effect=extract_embedded) as extract_mock, \
+             patch.object(driver.practice, "prepare_candidate",
+                          side_effect=prepare_candidate):
+            self.last_extract = extract_mock
             return driver._process_doc_protected(
                 str(self.tree / "lecture.pdf"), str(self.stage))
 
@@ -142,6 +159,49 @@ class ProtectedDriverTests(unittest.TestCase):
         self._assert_deniers_untouched()
         self.assertEqual([p["relative_path"] for p in manifest["proposals"]],
                          ["04-Practice/Alpha Practice.md"])
+        # the practice branch never extracts embedded exercises
+        self.assertIsNone(self.last_extract.call_args)
+
+    def _vault_snapshot(self):
+        return sorted((str(p.relative_to(self.vault)), p.read_bytes())
+                      for p in self.vault.rglob("*") if p.is_file())
+
+    def test_lecture_fragment_stages_notes_practice_and_moc(self):
+        before = self._vault_snapshot()
+        manifest = self._run_protected(exercise_fragment="Q1...\nQ2...")
+        self._assert_deniers_untouched()
+        self.assertEqual(self._vault_snapshot(), before)  # zero live writes
+        self.assertEqual(len(manifest["proposals"]), 4)
+        paths = {p["relative_path"] for p in manifest["proposals"]}
+        self.assertEqual(paths, {"01-Notes/Alpha.md", "01-Notes/Beta.md",
+                                 "04-Practice/Embedded Exercises.md",
+                                 "05-MOCs/Alpha MOC.md"})
+        for proposal in manifest["proposals"]:
+            self.assertFalse(proposal["ownership_is_permission"])
+
+    def test_extraction_failure_raises_and_stages_nothing(self):
+        before = sorted(p.name for p in self.stage.rglob("*"))
+        with self.assertRaises(RuntimeError):
+            self._run_protected(exercise_error=RuntimeError("splitter exploded"))
+        self._assert_deniers_untouched()
+        # nothing was staged for this document (only the stage marker exists)
+        self.assertEqual(sorted(p.name for p in self.stage.rglob("*")), before)
+        # and the diagnostic is preserved
+        with patch.object(driver, "_log_err") as log_err, \
+                self.assertRaises(RuntimeError):
+            self._run_protected(
+                exercise_error=RuntimeError("splitter exploded again"))
+        self.assertTrue(
+            any("embedded-exercise extraction failed" in str(call)
+                for call in log_err.call_args_list))
+
+    def test_lecture_without_fragment_stages_exactly_three_proposals(self):
+        manifest = self._run_protected(exercise_fragment="")
+        self._assert_deniers_untouched()
+        self.assertEqual(len(manifest["proposals"]), 3)
+        paths = {p["relative_path"] for p in manifest["proposals"]}
+        self.assertEqual(paths, {"01-Notes/Alpha.md", "01-Notes/Beta.md",
+                                 "05-MOCs/Alpha MOC.md"})
 
     def test_protected_route_never_marks_done_or_commits(self):
         with patch.object(driver, "_mark_done") as mark_done:

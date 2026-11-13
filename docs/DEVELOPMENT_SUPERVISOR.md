@@ -1,5 +1,49 @@
 # SecondBrain development supervision — operational record
 
+## Current control — 24 October 2026
+
+Codex remains the primary while the user's Go monthly allowance is below the
+safe handoff point. The existing Omarchy collector labels the account `free`
+but reports exactly one `720h window`; the user confirmed Go, so the explicit
+`codex_usage_profile: go_monthly` accepts only that exact nonweekly window and
+uses its absolute `resetsAt`. Weekly windows remain informational. No provider
+API is called to infer limits.
+
+The hard ceilings are Codex 92% and Z.ai 95%, with a five-point operation
+reservation and two-point reporting margin. New Codex work stops at 85%, leaving
+the existing operation's reserved headroom to complete. The supervisor waits
+for the owned Codex turn to reach idle and honors its ten-minute lease; after a
+verified safe boundary it atomically changes the primary to the saved Pi
+session at `~/.local/state/secondbrain-development/pi-primary/orchestrator.jsonl`
+(`sb-orchestrator-pi`, provider `zai`, model `glm-5.3`, thinking `high`). It
+starts only in a named no-focus HERDR workspace and verifies the exact session,
+provider, model, thinking level and checkout before dispatch. After handoff,
+only fresh Z.ai usage gates primary and worker work. Concurrent primary/worker
+reservations are added before allocation. The old idle Pi workers and the
+inactive OpenCode pane were inspected but left untouched; no model call was
+made for catalog/auth verification.
+
+Current offline verification: **119 tests pass** across core, integration,
+MiniMax compatibility and deferral suites. Focused coverage includes the
+Go-window parser, safe handoff threshold/boundary, aggregate reservations, and
+Pi primary identity/workspace restoration.
+The installed Pi catalog includes `zai/glm-5.3`; non-refreshing auth check
+reported ready. Pyright is unavailable in this environment, so no type-check
+result is claimed. No real quota was consumed to test cutoffs.
+
+The current accepted project checkpoint remains `0942874`; the author-source
+preparation worker is still rejected and awaits its targeted correction. The
+active project task remains offline/source-first, with no live-vault write,
+provider ingestion or promotion authorized by this controller change.
+
+## Historical control — 23 October 2026
+
+The user explicitly restored Codex as sole primary. Runtime config now selects `primary_backend: codex` and `worker_backend: pi`, using the existing controller/state/service. The former free MiniMax offer was retired; its saved primary is preserved but must not be resumed. A competing OpenCode turn was natively interrupted after verifying its exact session. The extra `secondbrain-monitor-20m` timer was disabled because it could create approval flags; it must not bypass approval or recovery limits.
+
+The documented ten-minute operation lease is restored; longer coding work is registered and carried across bounded checkpoints. The seven controller/native-adapter suites pass **166 offline tests** after the correction. Twelve actual-driver checks pass in a fresh temporary vault and isolated Git repository with network and outside writes denied. No real quota was exhausted for testing. The existing service remains paused during the audit until a verified checkpoint is written, then resumes the named Codex thread. Read the live status and [return audit](ORCHESTRATOR_RETURN_AUDIT.md); entries below describe historical states, not current instructions.
+
+Pending workers and their exact sessions are checkpointed in `~/.local/state/secondbrain-development/codex-return-audit-20261023/handoff.json`. Current quota policy remains Codex92%/Z.ai95% with reservations/reporting margin, fresh existing Omarchy observations and weekly windows informational per user instruction. Gemini remains a separate notes provider; no new ingestion is part of this audit.
+
 ## Supervision skill re-pinned; protected route available —21 October2026
 
 The distributed skill (`~/.codex/skills/herdr-quota-supervision`) is re-pinned to the

@@ -17,19 +17,31 @@ for full architecture and setup.
   dependencies without asking.
 - Secrets in `.env` (auto-loaded by `config.py`) and `gemini-keys.txt`;
   never commit, never print values. `.env.example` documents the knobs.
-- Type-check with pyright (config in `pyrightconfig.json`); no test suite —
-  verify changes by running the affected script against real data in the
-  vault, and prefer dry-run flags where they exist.
+- 71 tracked `test_*.py` suites (root + `backfill/`), including fixture-only
+  offline tests (`backfill/test_backfill_protected_route.py`,
+  `backfill/test_backfill_write_durability.py`,
+  `backfill/test_backfill_recovered_output.py`,
+  `test_phase0_characterization.py`): verify changes with the related
+  offline unittest modules (e.g. `PYTHONDONTWRITEBYTECODE=1
+  .venv/bin/python -m unittest <modules>`), and prefer dry-run flags where
+  they exist. The live vault stays read-only during V2 work — running
+  scripts against real vault data is not a default verification step.
+  Pyright is currently unavailable in this environment (config remains in
+  `pyrightconfig.json`).
 
 ## Architecture conventions
 
 - Flat module layout: one script per concern (`backfill/backfill.py` for
 transcription+filing, `dedupe.py`, `filing.py`, ...). Follow it; don't
 introduce packages or frameworks.
-- OCR is local-first: GLM-OCR via local Ollama is the primary backend
-  (`glm_ocr.py`); `zai_client.py` arbitrates only suspicious pages. Filing/
-  dedup/classification use Gemini free tier (`gemini_client.py`, with key
-  rotation and cooldowns in `key_cooldowns.json`).
+- Transcription is per page (`backfill/backfill.py::_full_transcript`):
+  pymupdf native text layer + pixel checks, local GLM-OCR via Ollama
+  (`glm_ocr.py`) transcribing each non-blank page with coverage verified
+  against the text layer, results cached as v2 page assessments;
+  suspicious/degraded/low-coverage pages escalate to a capped z.ai
+  glm-5.3-flash arbitration call (`zai_client.py`). Filing/dedup/
+  classification/coverage use Gemini free tier (`gemini_client.py`, with
+  key rotation and cooldowns in `key_cooldowns.json`).
 - All Gemini/model calls go through the existing clients with their retry/
   rotation logic — never call APIs raw from a new script when a client
   exists here.
@@ -45,6 +57,10 @@ introduce packages or frameworks.
 - Cache expensive model outputs to disk when a script may be re-run —
   but scope one-off scripts to the minimum pages/items that answer the
   question (test one, then scale; don't batch the full corpus to "be safe").
-- The systemd service (`backfill.service`) runs `backfill/backfill.py`
-non-interactively: keep CLI flags backward-compatible and don't require
-a TTY.
+- The legacy `backfill.service` unit is disabled and inactive on this
+  machine; supervision runs through `secondbrain-development.service`
+  (active/enabled) driving `dev_supervisor.py`. The tracked driver
+  `backfill/backfill.py` keeps the legacy live route as its default with an
+  explicit opt-in `--protected-stage <absolute dir>` staged route that
+  writes nothing to the live vault: keep CLI flags backward-compatible and
+  don't require a TTY.

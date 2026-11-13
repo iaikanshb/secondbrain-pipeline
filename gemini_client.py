@@ -446,3 +446,277 @@ def embed_call(text: str) -> list[float]:
     response = _post(payload, timeout=30, models=[EMBED_MODEL], url_template=EMBED_URL,
                      role="embed")
     return response["embedding"]["values"]
+
+
+# -- opt-in single-HTTP native detailed transport (for a LATER guard) -------
+#
+# NOT wired into any router, policy or production caller.  This primitive
+# ALONE is not budget enforcement: a future RequestGuard owns reservations,
+# rotation and settlement and must verify the payload it sends through
+# pre_send.  It performs exactly ONE HTTP attempt: no model fallback, no
+# key rotation, no retry and no sleep live here.
+
+_NATIVE_MODEL_RE = re.compile(r"gemini-[a-z0-9.-]+")
+
+_NATIVE_CATEGORIES = ("service unavailable", "temporarily unavailable",
+                      "overloaded", "high demand", "quota", "rate limit",
+                      "permission denied", "invalid api key", "api key not valid",
+                      "bad gateway", "gateway timeout", "internal error")
+
+
+def _native_diagnostics(resp_text: str, api_key: str) -> dict:
+    """Sanitized error categories; never echoes the raw body, URL or key."""
+    normalized = (resp_text.replace(api_key, "[redacted]") if api_key
+                  else resp_text).casefold()
+    categories = [phrase for phrase in _NATIVE_CATEGORIES
+                  if phrase in normalized]
+    preview = "; ".join(categories) or "[untrusted response text omitted]"
+    return {"body_preview": preview[:400],
+            "body_omitted": True,
+            "body_bytes_total": len(resp_text.encode("utf-8",
+                                                     errors="replace"))}
+
+
+def _native_retry_after(resp, body, now: float | None = None) -> float | None:
+    """Retry-After header (seconds or HTTP-date) or RetryInfo retryDelay,
+    as seconds; never a sleep, never a URL."""
+    import math
+    from email.utils import parsedate_to_datetime
+    delays = []
+    headers = getattr(resp, "headers", None)
+    ra: str | None = None
+    if headers is not None:
+        getter = getattr(headers, "get", None)
+        if callable(getter):
+            value = getter("Retry-After")
+            if isinstance(value, str):
+                ra = value
+    if ra is not None:
+        try:
+            delay = float(ra)
+        except (ValueError, TypeError):
+            try:
+                delay = parsedate_to_datetime(ra).timestamp() - (
+                    time.time() if now is None else now)
+            except (ValueError, TypeError, OverflowError):
+                delay = -1
+        if math.isfinite(delay) and delay >= 0:
+            delays.append(delay)
+    if isinstance(body, dict):
+        for value in re.findall(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"',
+                                json.dumps(body)):
+            try:
+                delay = float(value)
+            except ValueError:
+                continue
+            if math.isfinite(delay):
+                delays.append(delay)
+    return max(delays) if delays else None
+
+
+def _native_usage(body: dict) -> tuple[dict | None, str, dict | None]:
+    """Validate native usageMetadata.  Returns (usage, usage_status,
+    usage_reported).  Booleans are NOT integers; a missing/inconsistent or
+    malformed usage must never become a zero-cost success."""
+    reported = body.get("usageMetadata")
+    usage_reported = reported if isinstance(reported, dict) else None
+    if not isinstance(reported, dict):
+        return None, "missing", None
+    if any(key not in reported for key in ("promptTokenCount", "candidatesTokenCount", "totalTokenCount")):
+        return None, "missing", usage_reported
+    fields = {"prompt_tokens": "promptTokenCount",
+              "thoughts_tokens": "thoughtsTokenCount",
+              "candidates_tokens": "candidatesTokenCount",
+              "tool_use_tokens": "toolUsePromptTokenCount",
+              "total_tokens": "totalTokenCount"}
+    usage: dict[str, int] = {}
+    for name, key in fields.items():
+        value = reported.get(key, 0)
+        if type(value) is not int or value < 0:
+            return None, "invalid", usage_reported
+        usage[name] = value
+    completion = usage["candidates_tokens"] + usage["thoughts_tokens"]
+    if completion <= 0 or usage["prompt_tokens"] <= 0:
+        return usage, "invalid", usage_reported
+    if usage["total_tokens"] != (usage["prompt_tokens"]
+                                 + usage["tool_use_tokens"] + completion):
+        return usage, "invalid", usage_reported
+    usage["completion_tokens"] = completion
+    # tool use was never requested: a nonzero tool count stays ambiguous
+    status = "ambiguous" if usage["tool_use_tokens"] > 0 else "ok"
+    return usage, status, usage_reported
+
+
+def native_chat_detailed(*, model: str, api_key: str, prompt: str,
+                         max_tokens: int,
+                         images: "list[tuple[str, str]] | None",
+                         pre_send, timeout: "int | tuple[int, int]" = 120
+                         ) -> dict:
+    """ONE opt-in native generateContent HTTP attempt, no retry/fallback.
+
+    The later RequestGuard owns reservations, rotation and settlement;
+    this primitive alone is NOT budget enforcement and must not be used by
+    production until that guard is wired and accepted.
+
+    Args (all explicit; no env defaults): model (gemini-*), api_key,
+    prompt, positive int max_tokens (bool rejected), images (list of
+    (mime_type, base64) pairs, may be empty), mandatory callable
+    pre_send(payload, endpoint) invoked with the EXACT outgoing body and
+    endpoint immediately before the single requests.post -- if it raises,
+    no HTTP happens.  Redirects are forbidden.
+
+    Returns a sanitized detailed dict (exact shape):
+      status_code: int
+      ok: bool -- True ONLY for HTTP 200 + parsed body + a candidate whose
+        finishReason is STOP with non-empty visible text + usage_status
+        ok; a bare 200 is never accepted by itself
+      status: "stop"|"truncated"|"refused"|"malformed"|"error"
+      finish_reason: raw finishReason string or None
+      text: str|None -- ONLY non-thought text parts concatenated
+      retry_after: float|None seconds (Retry-After header seconds/date or
+        Google RetryInfo retryDelay); never a sleep
+      usage: validated counter dict or None; usage_status:
+        "ok"|"ambiguous"|"invalid"|"missing" (bools are not ints; total
+        must equal prompt+tool+thoughts+candidates; a nonzero tool count
+        stays ambiguous because tool use was never requested)
+      usage_reported: the raw usageMetadata dict, preserved untrusted for
+        future overage/unknown handling
+      json: parsed body dict for HTTP 200, else None
+      diagnostics: sanitized categories on errors/non-JSON only; never
+        echoes server bodies, headers, credential URLs or the API key.
+
+    Network failures raise a sanitized requests.RequestException (no URL,
+    no key); parse failures come back as status "malformed" with ok False.
+    """
+    if not isinstance(model, str) or not _NATIVE_MODEL_RE.fullmatch(model):
+        raise ValueError("explicit gemini model required")
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise ValueError("explicit api key required")
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ValueError("explicit prompt required")
+    if type(max_tokens) is not int or max_tokens <= 0:
+        raise ValueError("positive int max_tokens required")
+    if not callable(pre_send):
+        raise ValueError("mandatory callable pre_send required")
+    if images is None:
+        images = []
+    if not isinstance(images, (list, tuple)):
+        raise ValueError("images must be a list of (mime_type, base64) pairs")
+    for pair in images:
+        if (not isinstance(pair, tuple) or len(pair) != 2
+                or not all(isinstance(x, str) and x for x in pair)):
+            raise ValueError("images must be (mime_type, base64) string pairs")
+
+    payload = {
+        "contents": [{"role": "user", "parts":
+            [{"text": prompt}]
+            + [{"inline_data": {"mime_type": m, "data": b}}
+               for m, b in images]}],
+        "generationConfig": {"temperature": 0.1,
+                             "maxOutputTokens": max_tokens,
+                             "candidateCount": 1},
+    }
+    endpoint = config.GEMINI_URL.format(model=model, key=api_key)
+    pre_send(payload, endpoint)  # raise here = nothing is sent
+    try:
+        resp = requests.post(endpoint, json=payload, timeout=timeout,
+                             allow_redirects=False)
+    except requests.RequestException as exc:
+        # the endpoint embeds the key: never re-echo it
+        raise requests.RequestException(
+            f"native generateContent failed: {type(exc).__name__}") from None
+
+    try:
+        body = resp.json()
+    except ValueError:
+        body = None
+    retry_after = _native_retry_after(resp, body)
+
+    status = "malformed" if resp.status_code == 200 else "error"
+    finish_reason = None
+    text = None
+    usage = None
+    usage_status = "missing"
+    usage_reported = None
+    if resp.status_code == 200 and isinstance(body, dict):
+        status = "malformed"  # a parsed 200 without a valid completion
+        candidates = body.get("candidates")
+        feedback = body.get("promptFeedback") or {}
+        if isinstance(feedback, dict) and feedback.get("blockReason"):
+            status = "refused"
+        candidates = candidates if isinstance(candidates, list) else []
+        if len(candidates) == 1 and isinstance(candidates[0], dict):
+            first = candidates[0]
+            finish_reason = first.get("finishReason")
+            raw_finish = (finish_reason if isinstance(finish_reason, str)
+                          else "")
+            content = first.get("content")
+            parts = content.get("parts") if isinstance(content, dict) else None
+            parts = parts if isinstance(parts, list) else []
+            texts = [part["text"] for part in parts
+                     if isinstance(part, dict)
+                     and isinstance(part.get("text"), str)
+                     and part.get("thought", False) is False]
+            visible = "".join(texts)
+            if raw_finish == "STOP" and visible.strip():
+                status = "stop"
+                text = visible
+            elif raw_finish == "MAX_TOKENS":
+                status = "truncated"
+            elif raw_finish in ("SAFETY", "RECITATION", "PROHIBITED_CONTENT",
+                                "BLOCKLIST", "SPII"):
+                status = "refused"
+            else:
+                status = "malformed"
+        usage, usage_status, usage_reported = _native_usage(body)
+    elif isinstance(body, dict):
+        # a verified error response may still carry candidates/usage:
+        # normalize the error without dropping them into false non-generation
+        usage, usage_status, usage_reported = _native_usage(body)
+        candidates = body.get("candidates")
+        if isinstance(candidates, list) and candidates:
+            status = "error_with_candidates"
+        error = body.get("error")
+        code = error.get("status") if isinstance(error, dict) else None
+        if code in ("UNAUTHENTICATED", "PERMISSION_DENIED", "FORBIDDEN"):
+            status = "auth_error"
+        elif resp.status_code == 429 or code == "RESOURCE_EXHAUSTED":
+            status = "rate_limited"
+
+    ok = bool(resp.status_code == 200 and status == "stop"
+              and usage_status == "ok")
+    no_generation = False
+    if resp.status_code in (401, 403, 429) and isinstance(body, dict):
+        reported = body.get("usageMetadata")
+        zero_usage = "usageMetadata" not in body or (
+            isinstance(reported, dict) and reported.get("totalTokenCount") == 0
+            and type(reported.get("totalTokenCount")) is int
+            and all(type(reported.get(field, 0)) is int and reported.get(field, 0) == 0
+                    for field in ("promptTokenCount", "candidatesTokenCount",
+                                  "thoughtsTokenCount", "toolUsePromptTokenCount")))
+        no_generation = bool(isinstance(body.get("error"), dict) and body["error"]
+                             and ("candidates" not in body or body["candidates"] == [])
+                             and zero_usage)
+    result: dict[str, Any] = {
+        "no_generation_verified": no_generation,
+        "status_code": resp.status_code,
+        "ok": ok,
+        "status": status,
+        "finish_reason": finish_reason,
+        "text": text,
+        "retry_after": retry_after,
+        "usage": usage,
+        "usage_status": usage_status,
+        "usage_reported": usage_reported,
+        "json": body if (resp.status_code == 200 and isinstance(body, dict))
+        else None,
+    }
+    if resp.status_code != 200 or not isinstance(body, dict):
+        try:
+            raw = resp.text
+            if not isinstance(raw, str):
+                raw = ""
+        except Exception:  # noqa: BLE001
+            raw = ""
+        result["diagnostics"] = _native_diagnostics(raw, api_key)
+    return result

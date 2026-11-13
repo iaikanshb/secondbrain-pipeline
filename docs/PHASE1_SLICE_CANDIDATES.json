@@ -1,0 +1,73 @@
+{
+  "schema": "phase1-slice-candidates",
+  "generated": "2026-10-24T00:30:00Z",
+  "generated_by": "primary op-3779d09c1e3b (read-only survey; no model/provider calls, no vault or frozen writes)",
+  "purpose": "Phase 1 preparation: the two-lecture isolated slice needs a decided input set. This artifact records the measured candidates and a PROPOSED slice; adoption is a separate explicit step (plan rule: proposals stay 'proposed' until the gate passes and the user approves).",
+  "course": "CMM (the pilot course with 171 hash-verified source pages, 121 concept-note targets staged, 7 maps + 7 practice files already published)",
+  "survey_method": "os.listdir of ~/Documents/second-brain/02-Resources (read-only) + pymupdf page counts + native-text-layer probe on the first three pages + existence check of backfill/transcripts/<name>.pages.json in THIS development checkout",
+  "candidates": [
+    {"file": "CMM_L2.pdf", "pages": 30, "first3_text_chars": 338, "transcript_cache": "absent"},
+    {"file": "CMM_L3.pdf", "pages": 27, "first3_text_chars": 196, "transcript_cache": "absent"},
+    {"file": "CMM_L4.pdf", "pages": 19, "first3_text_chars": 670, "transcript_cache": "absent"},
+    {"file": "CMM_L5.pdf", "pages": 22, "first3_text_chars": 1112, "transcript_cache": "absent"},
+    {"file": "CMM_L6.pdf", "pages": 18, "first3_text_chars": 137, "transcript_cache": "absent"},
+    {"file": "CMM_L7.pdf", "pages": 28, "first3_text_chars": 532, "transcript_cache": "absent"},
+    {"file": "CMM_L8.pdf", "pages": 27, "first3_text_chars": 257, "transcript_cache": "absent"},
+    {"file": "CMM_Assignment_1 - Monsoon, 2026.pdf", "pages": 3, "first3_text_chars": 2483, "transcript_cache": "absent", "note": "original problems set; prose-dense"},
+    {"file": "CMM_Book.pdf", "pages": 503, "first3_text_chars": 5424, "transcript_cache": "absent", "note": "reference book, not a lecture; excluded from slice candidates"},
+    {"file": "CMM_bhi007 1243..1249 - Calvo-Merino, Glaser, Grezes, Passingham, & Haggard, 2005.pdf", "pages": 7, "first3_text_chars": 20481, "transcript_cache": "absent", "note": "paper, text-dense; excluded from lecture slice"},
+    {"file": "CMM_goodalemilner_1992.pdf", "pages": 7, "first3_text_chars": 283, "transcript_cache": "absent", "note": "paper; excluded from lecture slice"}
+  ],
+  "key_facts": [
+    "All seven CMM lectures (L2-L8) are slide decks: thin native text layers (137-1112 chars over the first three pages), so transcription is visual-OCR-dependent, not text-extractable.",
+    "No transcript caches exist in this development checkout for any CMM source: any driver run on these files (legacy or protected route) would make REAL provider calls (local GLM-OCR per non-blank page plus capped z.ai arbitration; filing via Gemini free tier).",
+    "The frozen V1 checkout may hold its own transcript caches; importing them is a separate machine-local decision with unverified-legacy semantics, not part of this artifact.",
+    "The already-published 7 study maps and 7 practice files correspond to L2-L8; the 121 concept notes remain staged and unapproved."
+  ],
+  "proposed_slice": {
+    "status": "PROPOSED - not adopted",
+    "lectures": ["CMM_L4.pdf", "CMM_L7.pdf"],
+    "rationale": "Smallest lecture (19 pages, L4) paired with a longer one (28 pages, L7) gives 47 pages of varied density across the same course, exercising both scale ends of the visual pipeline while keeping the total under the plan's 30-page-per-run discipline split across two documents. L4 has the richest native text layer among short decks (670 chars) and L7 a mid-density layer (532), so the pair also varies text-layer/OCR reliance.",
+    "adoption_requirements": [
+      "An explicit budget authorization for the slice's real transcription/filing calls (they are NOT covered by any current reservation; author dispatch and count calls remain disabled), OR a decision to import V1 caches first with unverified-legacy semantics.",
+      "The Phase 1 gate sequence itself (H1/H2 results reconciliation against real clients) before any production conclusion."
+    ]
+  },
+  "v1_cache_survey": {
+    "surveyed": "2026-10-24T00:40:00Z (read-only inspection of the frozen V1 checkout /home/iaikansh/secondbrain-pipeline, branch backfill at 4d903e5)",
+    "finding": "The frozen V1 checkout holds schema-version-2 transcript caches (model 'glm-ocr', dpi 200) for CMM_L2 (30 assessments), CMM_L3 (27), CMM_L4 (19), CMM_L5 (22) and CMM_Assignment_1 (3). L6, L7 and L8 have NO caches. These are NOT legacy v1 plain-list caches: they already carry the v2 assessment structure.",
+    "validation_match": "All five caches are identity-bound to the current archive PDFs: recorded source name AND byte size match os.stat of ~/Documents/second-brain/02-Resources exactly (7098341, 19406885, 13909730, 11742143, 99471), page_count matches pymupdf, and the model string equals V2's glm_ocr.MODEL. They would therefore pass the V2 driver's _cache_valid contract as CURRENT caches (not unverified-legacy) if copied into this checkout's backfill/transcripts/.",
+    "decision_impact": "A machine-local, provider-free file copy (5 files) would make L2-L5 + Assignment 1 transcription-free for any future driver run: zero GLM-OCR/arbitration calls for those sources. Filing/classification (Gemini free tier) would still make ordinary counted calls. L6/L7/L8 would still require real transcription.",
+    "status": "PROPOSED - not executed; the copy is one command once the slice decision adopts it"
+  },
+  "decision": {
+    "status": "ADOPTED - option A",
+    "approved_at": "2026-10-24T10:03:47Z",
+    "approval_record": "/home/iaikansh/.local/state/secondbrain-development/phase1-slice-approval-A-20261024.json",
+    "lectures": ["CMM_L4.pdf", "CMM_L3.pdf"],
+    "cache_import": "EXECUTED and verified: the five authorized V1 caches (L2, L3, L4, L5, Assignment 1) were copied into this checkout's backfill/transcripts/ on 24 October and all five validate as CURRENT through backfill._cache_current against the archive PDFs (no provider call occurred)",
+    "scope_limit_honored": "No driver run, no provider/count/author request, no live-vault change, no promotion, no frozen-checkout write during the adoption step"
+  },
+  "revised_slice_options": [
+    {
+      "option": "A",
+      "lectures": ["CMM_L4.pdf", "CMM_L3.pdf"],
+      "properties": "46 pages, both V1-cached: after the cache import, ZERO transcription provider calls; only ordinary counted filing/classification calls remain",
+      "tradeoff": "cheapest validation of the downstream pipeline; does not exercise fresh visual transcription"
+    },
+    {
+      "option": "B",
+      "lectures": ["CMM_L4.pdf", "CMM_L7.pdf"],
+      "properties": "47 pages, one cached + one uncached: exercises one real end-to-end visual transcription plus one cached resume path",
+      "tradeoff": "requires explicit budget authorization for L7's real transcription (19-28 pages of local GLM-OCR plus capped arbitration)"
+    }
+  ],
+  "phase1_first_result": {
+    "executed": "2026-10-24 (approved option-A slice run, detached, ~65 min through a degraded free tier)",
+    "mechanical_safety_verification": "PASS (watcher-run verify_phase1_stage.py): 113 new ledger entries ALL remote Gemini — zero transcription calls, confirming the cache import delivered cache-covered transcription; live-vault porcelain sha unchanged throughout; 3 L4 proposal sets staged with identity-bound manifests",
+    "processing_outcome": "BOTH documents failed loud by design with SourceAmbiguityError: filing a proposal against an existing vault note whose source: is a legacy comma-separated scalar refuses to guess the split (vault.read_source_labels policy since the v0.2 metadata hardening). L4 staged 3 proposals then hit the wall (01-Notes/Movement Enhances and Informs Perception.md); L3 hit it immediately (01-Notes/The 3 Rs of Animal Research.md). Nothing half-staged; done ledger untouched; both docs remain retryable.",
+    "finding": "66 existing vault notes carry legacy comma-bearing source scalars, so ANY document whose filing targets one of them fails whole-document. First H2-class discovery of the isolated slice: the ambiguity guard is correct safety-wise but blocks the entire-course rebuild without an explicit migration policy.",
+    "next_milestone": "Decide and implement the legacy comma-scalar migration policy (offline, deterministic, per-note audit trail; no guessing in the live vault), then re-run the slice."
+  },
+  "limits": "Read-only survey only, including the frozen V1 checkout inspection. No PDF bytes were modified, no cache files were copied, no vault or frozen-checkout writes, no provider/endpoint/count calls, no installs."
+}

@@ -115,7 +115,8 @@ class ProcessDocCharacterizationTest(unittest.TestCase):
                          side_effect=self._filing_writer(list(written_rels)))
         p.start()
         self.addCleanup(p.stop)
-        p = patch.object(coverage, "check_coverage", return_value=missing)
+        coverage_results = [missing, []] if missing else [missing]
+        p = patch.object(coverage, "check_coverage", side_effect=coverage_results)
         p.start()
         self.addCleanup(p.stop)
         p = patch.object(coverage, "missing_text", return_value="missing text")
@@ -247,20 +248,19 @@ class ProcessDocCharacterizationTest(unittest.TestCase):
 
     # ---------- case 5 ----------
 
-    def test_embedded_exercise_failure_is_logged_but_still_commits_and_marks(self):
+    def test_embedded_exercise_failure_is_logged_and_leaves_doc_retryable(self):
         import exercises
         self._patch_boundaries(exercises_frag="")  # extraction raises below
         with patch.object(exercises, "extract_embedded_exercises",
                           side_effect=RuntimeError("extractor blew up")):
-            backfill._process_doc(self.pdf)  # does NOT propagate today
+            with self.assertRaisesRegex(RuntimeError, "extractor blew up"):
+                backfill._process_doc(self.pdf)
         err = Path(backfill.ERRORS).read_text()
         self.assertIn("embedded-exercise extraction failed", err)
         self.assertIn("extractor blew up", err)
-        # LEGACY CHARACTERIZATION: extraction failure is swallowed; the run
-        # still commits and marks done (partial lecture, exercises dropped).
-        self.assertEqual(len(self.commits), 1)
-        self.assertNotIn("embedded exercises", self.commits[0]["msg"])
-        self.assertEqual([m[0] for m in self.marked], ["lec.pdf"])
+        self.assertEqual(self.commits, [], "extraction failure must not commit")
+        self.assertEqual(self.marked, [], "failed extraction must stay retryable")
+        self.assertFalse(Path(backfill.DONE).exists())
 
 
 if __name__ == "__main__":

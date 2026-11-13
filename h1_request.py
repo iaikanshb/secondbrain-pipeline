@@ -37,6 +37,8 @@ import tempfile
 import time
 from typing import NoReturn, TypeGuard
 
+import config
+import gemini_client
 import zai_client
 
 RESERVED = "reserved"            # durably reserved, pre-send not yet fired
@@ -321,7 +323,9 @@ class RequestGuard:
                 usage = a.get("usage")
                 if usage is not None and _parse_usage(usage) is None:
                     _fail("ledger: recorded usage malformed")
-                if a["state"] == COMPLETED:
+                if a["state"] == COMPLETED or (
+                        a["state"] == FAILED and kind == "generated"
+                        and usage is not None):
                     parsed = _parse_usage(usage)
                     if parsed is None:
                         _fail("ledger: completed attempt lacks valid usage")
@@ -425,6 +429,37 @@ class RequestGuard:
                 f"actual {over['kind']} usage exceeded reservation; overage "
                 f"recorded ({over}), guard closed")
         rec["state"] = COMPLETED
+
+    def _native_charged_failure(self, st: dict, rec: dict, detail: dict,
+                                ident: str) -> dict:
+        """A failed result with verified usage is spent, not a cached success."""
+        parsed = _parse_usage(detail.get("usage"))
+        if parsed is None:
+            _fail("native charged failure lacks verified usage")
+        self._settle(st, rec, *parsed)  # known overage latches before returning
+        rec["state"] = FAILED
+        rec["kind"] = "generated"
+        rec["error"] = {"status": detail.get("status_code"),
+                        "reason": "charged result did not complete"}
+        self._save(st)
+        return {"replayed": False, "text": None, "usage": rec["usage"],
+                "identity": ident, "outcome": detail.get("status"),
+                "ambiguous": False}
+
+    def _write_cache(self, ident: str, text: str, finish: str,
+                     usage: dict) -> None:
+        """Persist only a validated success, bound to identity. Secret-free
+        (no keys, no raw server bodies); atomic replace."""
+        ctmp = self._cache_path(ident) + ".tmp"
+        try:
+            with open(ctmp, "w") as f:
+                json.dump({"identity": ident, "text": text,
+                           "finish": finish, "usage": usage}, f)
+                f.flush()
+                os.fsync(f.fileno())
+        except OSError as e:
+            raise GuardError(f"cannot persist cache entry: {e}") from e
+        os.replace(ctmp, self._cache_path(ident))
 
     # ---------- public API ----------
     def request(self, prompt: str, task: str,
@@ -622,6 +657,32 @@ class RequestGuard:
             t["input_token_bound"] = input_token_bound
             self._save(st)
 
+    def has_recorded_identity(self, ident: object) -> bool:
+        """Accounting proof requires a record in this validated run, not a file."""
+        if not isinstance(ident, str) or len(ident) != 64 or any(
+                c not in "0123456789abcdef" for c in ident):
+            return False
+        with self.locked():
+            state = self._load()
+            return any(rec.get("identity") == ident
+                       for task in state["tasks"].values()
+                       for rec in task.get("attempts", []))
+
+    def known_input_bound(self, task: str) -> int | float | None:
+        """The validated durable input bound of this EXACT task (the task
+        key pins the payload version), or None.  A caller may skip a fresh
+        provider count when the same version already carries a bound; the
+        guard still owns cache/unknown/caps before any send."""
+        if not task or not isinstance(task, str):
+            _fail("stable logical task key required")
+        with self.locked():
+            st = self._load()
+        bound = (st["tasks"].get(task) or {}).get("input_token_bound")
+        if isinstance(bound, bool) or not isinstance(bound, (int, float)) \
+                or not math.isfinite(bound) or bound <= 0:
+            return None
+        return bound
+
     def reconcile(self, task: str, ident: str, usage) -> str:
         """Explicitly resolve the ambiguous attempt of a logical task.
         usage=None accepts failed-unknown (reserved cost liability retained;
@@ -666,20 +727,23 @@ class RequestGuard:
                        model: str, images_b64: list[str] | None = None,
                        max_tokens: int = 4096,
                        reasoning_effort: str | None = None,
-                       timeout: int | tuple[int, int] = 120) -> dict:
+                       timeout: int | tuple[int, int] = 120,
+                       transport: str = "openai") -> dict:
         """Opt-in guarded Gemini request with key rotation.
 
-        Keys come from the caller (never stored); the ledger records only
-        integer key slots. On verified 429 the reservation liability is
-        settled to zero and the next key is tried; when ALL eligible keys
-        are 429 a durable retry_at >= now+600 (honoring longer provider
-        hints) is persisted and a structured deferred result is returned
-        -- never a sleep. Before retry_at (across restarts) no sends;
-        after it a fresh cycle is allowed. 401/403 marks a key invalid;
-        all-invalid is an auth failure with no quota wait loop. Ambiguous
-        network/5xx/empty/malformed/missing-usage keeps its liability and
-        blocks automatic retry. Success caches and replays zero-send.
-        Key values never appear in state/errors/cache.
+        transport="openai" (default) is the historical OpenAI-compatible
+        path.  transport="native" sends ONE native generateContent attempt
+        per key via gemini_client.native_chat_detailed: same ledger,
+        policy pin, reservations, rotation, cooldown, cache and settlement
+        logic; distinct secret-free identity (the native URL TEMPLATE is
+        the identity endpoint -- it contains a {key} placeholder, never a
+        real key; the hook privately verifies the actual URL against the
+        slot's key).  Unsupported options (reasoning_effort) are rejected
+        before any HTTP.  Native successes require STOP + nonempty visible
+        text + usage_status "ok"; known charged usage on an invalid
+        outcome settles the real counts (overage latches) and is never
+        cached or free; unverified quota/auth outcomes keep their
+        liability.  Key values never appear in state/errors/cache.
         """
         if not task or not isinstance(task, str):
             _fail("stable logical task key required")
@@ -693,8 +757,13 @@ class RequestGuard:
             _fail("max_tokens must be a positive integer")
         if reasoning_effort not in (None, "none", "minimal", "low", "medium", "high"):
             _fail("invalid reasoning_effort")
+        if transport not in ("openai", "native"):
+            _fail("transport must be 'openai' or 'native'")
+        if transport == "native" and reasoning_effort is not None:
+            _fail("native transport does not support reasoning_effort")
         images_b64 = images_b64 or []
-        endpoint = self.GEMINI_OPENAI_URL
+        endpoint = self.GEMINI_OPENAI_URL if transport == "openai" \
+            else config.GEMINI_URL
         ident = identity(prompt, images_b64, model, endpoint, max_tokens,
                          0.1, self.source_manifest, reasoning_effort)
 
@@ -723,6 +792,9 @@ class RequestGuard:
             for rec in atts:
                 if rec["identity"] == ident and rec["state"] in AMBIGUOUS_STATES and hit is not None:
                     u = _parse_usage(hit["usage"])
+                    if u is None:
+                        _fail("cached usage failed validation; refusing "
+                              "settlement")
                     self._settle(st, rec, *u)
                     self._save(st)
                     return {"replayed": True, "text": hit["text"], "usage": hit["usage"], "identity": ident}
@@ -772,6 +844,30 @@ class RequestGuard:
                 {"type": "image_url",
                  "image_url": {"url": f"data:{m};base64,{b}"}})
         expected_messages = [{"role": "user", "content": expected_content}]
+        expected_native_parts: list = [{"text": prompt}]
+        for m, b in expected_images:
+            expected_native_parts.append(
+                {"inline_data": {"mime_type": m, "data": b}})
+        expected_native_payload = {
+            "contents": [{"role": "user",
+                          "parts": expected_native_parts}],
+            "generationConfig": {"temperature": 0.1,
+                                 "maxOutputTokens": max_tokens,
+                                 "candidateCount": 1},
+        }
+
+        def _verify_native(payload: dict, url: str,
+                           slot_key: str) -> None:
+            """The EXACT native body and the slot's private endpoint must
+            match the reservation before the attempt is marked SENT."""
+            if not isinstance(payload, dict):
+                _fail("transport produced a non-object payload")
+            if payload != expected_native_payload:
+                _fail("outgoing native payload diverges from reserved "
+                      "identity")
+            if url != endpoint.format(model=model, key=slot_key):
+                _fail("outgoing native endpoint diverges from slot "
+                      "identity")
 
         def _verify(payload: dict, url: str, slot_model: str) -> None:
             if not isinstance(payload, dict):
@@ -829,8 +925,11 @@ class RequestGuard:
                 my_id = len(atts)
 
             def _hook(payload: dict, url: str, _slot: int = slot,
-                      _my_id: int = my_id) -> None:
-                _verify(payload, url, model)
+                      _my_id: int = my_id, _key: str = key) -> None:
+                if transport == "native":
+                    _verify_native(payload, url, _key)
+                else:
+                    _verify(payload, url, model)
                 with self.locked():
                     s = self._load()
                     target = s["tasks"][task]["attempts"][_my_id - 1]
@@ -842,11 +941,17 @@ class RequestGuard:
                     self._save(s)
 
             try:
-                d = self.client.chat_detailed(
-                    prompt, timeout=timeout, max_tokens=max_tokens,
-                    pre_send=_hook, url=endpoint, api_key=key, model=model,
-                    allow_redirects=False, images=expected_images,
-                    reasoning_effort=reasoning_effort)
+                if transport == "native":
+                    d = gemini_client.native_chat_detailed(
+                        model=model, api_key=key, prompt=prompt,
+                        max_tokens=max_tokens, images=expected_images,
+                        pre_send=_hook, timeout=timeout)
+                else:
+                    d = self.client.chat_detailed(
+                        prompt, timeout=timeout, max_tokens=max_tokens,
+                        pre_send=_hook, url=endpoint, api_key=key, model=model,
+                        allow_redirects=False, images=expected_images,
+                        reasoning_effort=reasoning_effort)
             except Exception as e:
                 return {"replayed": False, "text": None, "usage": None,
                         "identity": ident, "ambiguous": True,
@@ -856,14 +961,51 @@ class RequestGuard:
                 st = self._load()
                 rec = st["tasks"][task]["attempts"][my_id - 1]
                 status = d.get("status_code")
-                body = d.get("json")
-                no_generation = (d.get("ok") is False and isinstance(body, dict)
-                    and isinstance(body.get("error"), dict) and bool(body["error"])
-                    and not body.get("choices") and not d.get("text")
-                    and ("usage" not in body or _parse_usage(body["usage"]) == (0, 0)))
-                if status in (429, 401, 403) and not no_generation:
-                    self._save(st)
-                    return {"ambiguous": True, "text": None, "identity": ident, "replayed": False}
+                if transport == "native":
+                    # The primitive reports a VERIFIED no-generation outcome
+                    # only for 401/403/429 with an error body, no candidates
+                    # and zero/absent usage.
+                    reported = d.get("usage_reported")
+                    if isinstance(reported, dict) and _parse_usage(d.get("usage")) is None:
+                        numeric = {k: v for k, v in reported.items()
+                                   if type(v) is int and v >= 0}
+                        if (numeric.get("promptTokenCount", 0) > rec["reserved_input_tokens"]
+                                or numeric.get("candidatesTokenCount", 0)
+                                + numeric.get("thoughtsTokenCount", 0) > rec["max_output_tokens"]
+                                or numeric.get("toolUsePromptTokenCount", 0) > 0):
+                            st["overage_latch"] = True
+                            rec["overage"] = {"kind": "native_reported",
+                                              "usage_unverified": True,
+                                              "reported": numeric}
+                            self._save(st)
+                            raise GuardDenied("native reported usage exceeds reserved contract; guard closed")
+                    no_generation = d.get("no_generation_verified") is True
+                    native_flag = ("rate_limited" if status == 429 else
+                                   "auth_error" if status in (401, 403)
+                                   else None)
+                    if status in (429, 401, 403) and (
+                            not no_generation
+                            or d.get("status") != native_flag):
+                        if _parse_usage(d.get("usage")) is not None:
+                            return self._native_charged_failure(st, rec, d, ident)
+                        # Unverified or inconsistent quota/auth outcome:
+                        # liability retained, no blind retry.
+                        rec["error"] = {"status": status,
+                                        "reason": "unverified quota/auth "
+                                                  "outcome"}
+                        self._save(st)
+                        return {"replayed": False, "text": None,
+                                "usage": None, "identity": ident,
+                                "ambiguous": True}
+                else:
+                    body = d.get("json")
+                    no_generation = (d.get("ok") is False and isinstance(body, dict)
+                        and isinstance(body.get("error"), dict) and bool(body["error"])
+                        and not body.get("choices") and not d.get("text")
+                        and ("usage" not in body or _parse_usage(body["usage"]) == (0, 0)))
+                    if status in (429, 401, 403) and not no_generation:
+                        self._save(st)
+                        return {"ambiguous": True, "text": None, "identity": ident, "replayed": False}
                 if status in (429, 401, 403):
                     rec["verified_status"] = status
                     rec["no_generation_reservation"] = {k: rec[k] for k in ("reserved_input_tokens", "max_output_tokens", "reserved_tokens", "reserved_cost")}
@@ -911,6 +1053,33 @@ class RequestGuard:
                     cycle["invalid"].append(slot)
                     self._save(st)
                     continue
+                if transport == "native":
+                    text = d.get("text")
+                    parsed = _parse_usage(d.get("usage"))
+                    if parsed is not None and (
+                            d.get("ok") is True
+                            and d.get("status") == "stop"
+                            and d.get("usage_status") == "ok"
+                            and isinstance(text, str) and text.strip()):
+                        pt, ct = parsed
+                        self._settle(st, rec, pt, ct)
+                        rec["kind"] = "generated"
+                        self._write_cache(ident, text, "stop", rec["usage"])
+                        self._save(st)
+                        return {"replayed": False, "text": text,
+                                "usage": rec["usage"], "identity": ident}
+                    if parsed is not None:
+                        return self._native_charged_failure(st, rec, d, ident)
+                    # Unknown/malformed outcome or usage: liability
+                    # retained, NO automatic retry.
+                    rec["error"] = {"status": status,
+                                    "finish": d.get("finish_reason"),
+                                    "reason": "unknown/malformed outcome "
+                                              "or usage"}
+                    self._save(st)
+                    return {"replayed": False, "text": None,
+                            "usage": None, "identity": ident,
+                            "ambiguous": True}
                 body = d.get("json") if isinstance(d.get("json"), dict) \
                     else {}
                 assert isinstance(body, dict)  # narrowed above
@@ -932,18 +1101,7 @@ class RequestGuard:
                 pt, ct = parsed
                 self._settle(st, rec, pt, ct)
                 rec["kind"] = "generated"
-                ctmp = self._cache_path(ident) + ".tmp"
-                try:
-                    with open(ctmp, "w") as f:
-                        json.dump({"identity": ident, "text": text,
-                                   "finish": finish, "usage": rec["usage"]},
-                                  f)
-                        f.flush()
-                        os.fsync(f.fileno())
-                except OSError as e:
-                    raise GuardError(f"cannot persist cache entry: {e}") \
-                        from e
-                os.replace(ctmp, self._cache_path(ident))
+                self._write_cache(ident, text, finish, rec["usage"])
                 self._save(st)
                 return {"replayed": False, "text": text,
                         "usage": rec["usage"], "identity": ident}

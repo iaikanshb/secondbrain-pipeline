@@ -11,15 +11,359 @@ Nothing is published and the live vault is never written.
 """
 from __future__ import annotations
 
+import datetime
+import fcntl
+import hashlib
 import json
 import os
 import sys
+from contextlib import contextmanager
 from typing import Any, Dict, List
 
 import author_prose_notes as apn
 import merge_topic_proposals as mtp
 
 AREA = apn.AREA
+
+# the durable LOGICAL repair allowance: at most this many repair_one
+# invocations per UNCHANGED original candidate, across all reruns and
+# restarts.  Pinned into the checkpoint on its first creation; never
+# silently reset or raised afterwards.
+DEFAULT_MAX_LOGICAL_REPAIRS = 2
+ALLOWANCE_SCHEMA = "repair-allowance/1"
+
+
+def _candidate_version(area: str, proposal_id: str) -> str | None:
+    """The exact version of the candidate being repaired, or None when
+    the candidate or its source-index bytes are missing: absence is NOT a
+    dispatchable new version, it is explicitly blocked evidence.
+
+    The key hashes the ORIGINAL analysis record and the staged prose body
+    bytes together with their proposal identities - never the omissions,
+    the assessor's wording, the prompt or any timestamp, so a re-worded
+    finding can never reset the allowance, while a genuinely re-authored
+    candidate is a distinct version with its own explicit record.
+    """
+    digest = hashlib.sha256()
+    for rel in (proposal_id[:-len("-prose")], proposal_id):
+        path = os.path.join(area, "stage", "proposals", rel, "proposal.md")
+        try:
+            with open(path, "rb") as handle:
+                content = handle.read()
+        except OSError:
+            return None
+        digest.update(rel.encode("utf-8"))
+        digest.update(content)
+    return digest.hexdigest()
+
+
+class Allowance:
+    """The durable per-unit logical repair allowance.
+
+    This is DOMAIN recovery control, not a provider-usage tracker: it
+    decides whether this run may re-author a candidate at all.  The
+    checkpoint is a separate small file (repair-allowance.json) so the
+    page-keyed prose-repairs.json schema stays untouched.
+
+    EVERY operation serialises under the same exclusive flock, including
+    first-time initialisation, so a concurrent reader can never write a
+    stale empty checkpoint over a durable claim.  The lock file also
+    carries the establishment marker: once a checkpoint exists, a later
+    MISSING file fails closed instead of silently reinitialising. The
+    marker is stable: checkpoint commits do not require a second matching
+    checksum write that could strand completed work after a crash.
+    All state is deep-validated on every load; any malformed history,
+    schema drift or edited pinned policy refuses every claim with zero
+    model calls and no rewrites.
+    """
+
+    ATTEMPT_STATES = ("claimed", "succeeded", "unknown")
+
+    def __init__(self, area: str):
+        self.area = area
+        self.path = os.path.join(area, "repair-allowance.json")
+        self.lock_path = self.path + ".lock"
+        self.corrupt = False
+        self.corrupt_reason = ""
+        self._mine: dict[tuple[str, str], str] = {}
+
+    @contextmanager
+    def _locked(self):
+        with open(self.lock_path, "a+") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            try:
+                yield lock
+            finally:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+    def _read_marker(self) -> dict | None:
+        try:
+            with open(self.lock_path, "r+", encoding="utf-8") as lock:
+                lock.seek(0)
+                raw = lock.read().strip()
+        except OSError as exc:
+            raise RuntimeError("establishment marker unreadable") from exc
+        if not raw:
+            return None
+        try:
+            marker = json.loads(raw)
+        except ValueError as exc:
+            raise RuntimeError("malformed establishment marker") from exc
+        if not isinstance(marker, dict) or marker.get("established") is not True:
+            raise RuntimeError("malformed establishment marker")
+        return marker
+
+    def _write_marker(self, _digest: str = "") -> None:
+        """Establishment is durable and written once, not per state update."""
+        if self._read_marker() is not None:
+            return
+        with open(self.lock_path, "r+", encoding="utf-8") as lock:
+            lock.seek(0)
+            lock.write(json.dumps({"established": True}))
+            lock.flush()
+            os.fsync(lock.fileno())
+
+    def _save(self, state: dict) -> None:
+        """Atomic checkpoint replace; the stable marker detects lost state.
+
+        Only ever called while holding the flock.
+        """
+        temp = self.path + ".tmp"
+        with open(temp, "w", encoding="utf-8") as handle:
+            json.dump(state, handle, indent=1, sort_keys=True)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp, self.path)
+        dir_fd = os.open(os.path.dirname(self.path) or ".", os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+        self._write_marker()
+
+    def _schema_problem(self, state: Any) -> str:
+        """A reason string when the checkpoint is not exactly the accepted
+        durable shape, or "" when it is.  Deep: policy, units, versions,
+        histories, attempt states and id/result invariants."""
+        if not isinstance(state, dict) or state.get("schema") != ALLOWANCE_SCHEMA:
+            return "malformed checkpoint: schema mismatch"
+        policy = state.get("policy")
+        if not isinstance(policy, dict):
+            return "malformed checkpoint: policy"
+        cap = policy.get("max_logical_repairs_per_version")
+        if type(cap) is not int or cap != DEFAULT_MAX_LOGICAL_REPAIRS:
+            return (f"pinned policy changed (cap {cap!r} != "
+                    f"{DEFAULT_MAX_LOGICAL_REPAIRS}): fail closed")
+        units = state.get("units")
+        if not isinstance(units, dict):
+            return "malformed checkpoint: units"
+        for unit_id, unit in units.items():
+            if not isinstance(unit_id, str) or not isinstance(unit, dict):
+                return "malformed checkpoint: unit shape"
+            versions = unit.get("versions")
+            if not isinstance(versions, dict) or not versions:
+                return "malformed checkpoint: versions"
+            for version, history in versions.items():
+                # version keys are opaque content hashes; only the shape
+                # is checked here
+                if not version or not isinstance(version, str) \
+                        or not isinstance(history, list) or not history:
+                    return "malformed checkpoint: version history"
+                for index, attempt in enumerate(history):
+                    if not isinstance(attempt, dict):
+                        return "malformed checkpoint: attempt"
+                    name = attempt.get("state")
+                    if index < len(history) - 1 and name != "succeeded":
+                        return "malformed history: unresolved earlier attempt"
+                    if name not in self.ATTEMPT_STATES:
+                        return f"malformed history: attempt state {name!r}"
+                    if not isinstance(attempt.get("id"), str) or not attempt["id"]:
+                        return "malformed history: attempt identity"
+                    if name == "claimed":
+                        if attempt.get("repair_id") or attempt.get("settled_at"):
+                            return "malformed history: unsettled claim has a result"
+                    elif name == "succeeded":
+                        if not attempt.get("repair_id"):
+                            return "malformed history: success without result"
+                        if not attempt.get("settled_at"):
+                            return "malformed history: unsettled success"
+                    elif not attempt.get("error"):
+                        return "malformed history: unknown without error"
+        return ""
+
+    def _read_state(self) -> tuple[dict | None, str]:
+        """The checkpoint under lock, or (None, reason) to fail closed.
+
+        A MISSING file is first-time initialisation only when the marker
+        does not record an established checkpoint; otherwise it is lost
+        state and fails closed.
+        """
+        try:
+            with open(self.path, "rb") as handle:
+                raw = handle.read()
+        except OSError:
+            raw = None
+        try:
+            marker = self._read_marker()
+        except RuntimeError as exc:
+            return None, str(exc) + ": fail closed"
+        if raw is None:
+            if marker is not None:
+                return None, "established checkpoint is missing: fail closed"
+            return None, ""
+        try:
+            state = json.loads(raw.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return None, "malformed checkpoint: fail closed"
+        problem = self._schema_problem(state)
+        if problem:
+            return None, problem + ": fail closed"
+        return state, ""
+
+    def _fresh_state(self) -> dict:
+        return {"schema": ALLOWANCE_SCHEMA,
+                "policy": {"max_logical_repairs_per_version":
+                           DEFAULT_MAX_LOGICAL_REPAIRS},
+                "units": {}}
+
+    def policy_max(self, state: dict) -> int:
+        # the policy comes from the validated checkpoint: pinned on
+        # creation, and any drift was already refused in _read_state
+        return int(state["policy"]["max_logical_repairs_per_version"])
+
+    def claim(self, proposal_id: str, version: str,
+              findings: str = "") -> tuple[bool, str, str]:
+        """Durably claim one logical repair, or refuse with a reason.
+
+        Returns (allowed, reason, attempt_id); only the returned attempt
+        id may settle this claim in this process.
+        """
+        import uuid
+        attempt_id = uuid.uuid4().hex
+        with self._locked():
+            state, problem = self._read_state()
+            if problem:
+                self.corrupt, self.corrupt_reason = True, problem
+                return False, problem, attempt_id
+            if state is None:
+                state = self._fresh_state()
+                self._save(state)
+            unit = state["units"].setdefault(
+                proposal_id, {"proposal_id": proposal_id,
+                              "versions": {}})
+            history = unit["versions"].setdefault(version, [])
+            if (history and findings
+                    and history[-1]["state"] == "succeeded"
+                    and history[-1].get("findings") == findings):
+                return False, ("already repaired for these exact findings: "
+                               "not duplicated"), attempt_id
+            if history and history[-1]["state"] in ("claimed", "unknown"):
+                return False, (f"unresolved {history[-1]['state']} claim "
+                               f"blocks automatic replay"), attempt_id
+            if len(history) >= self.policy_max(state):
+                return False, (f"allowance exhausted: {len(history)} of "
+                               f"{self.policy_max(state)} logical repairs "
+                               f"used for this version"), attempt_id
+            history.append({"state": "claimed", "findings": findings,
+                            "id": attempt_id,
+                            "at": datetime.datetime.now(
+                                datetime.timezone.utc).isoformat()})
+            self._save(state)
+            self._mine[(proposal_id, version)] = attempt_id
+            return True, "claimed", attempt_id
+
+    def settle(self, proposal_id: str, version: str, state_name: str,
+               repair_id: str = "", error: str = "") -> None:
+        """Settle THIS process's own claimed attempt, and nothing else.
+
+        Unseen or conflicting settlements are rejected rather than
+        fabricated into history; only the two real outcome states are
+        accepted.
+        """
+        if state_name not in ("succeeded", "unknown"):
+            raise ValueError(f"not a settleable outcome: {state_name!r}")
+        if state_name == "succeeded" and not repair_id:
+            raise ValueError("success requires a repair identity")
+        if state_name == "unknown" and not error:
+            raise ValueError("unknown outcome requires a reason")
+        attempt_id = self._mine.get((proposal_id, version))
+        if attempt_id is None:
+            raise ValueError("settlement refused: no claimed attempt of "
+                             "this run to settle")
+        with self._locked():
+            state, problem = self._read_state()
+            if problem:
+                raise RuntimeError(f"settlement refused: {problem}")
+            unit = state["units"].get(proposal_id) or {}
+            history = (unit.get("versions", {}).get(version) or [])
+            entry = next((a for a in reversed(history)
+                          if a.get("id") == attempt_id), None)
+            if entry is None or entry.get("state") != "claimed":
+                raise ValueError("settlement refused: the claimed attempt "
+                                 "is missing or already settled")
+            entry["state"] = state_name
+            entry["settled_at"] = datetime.datetime.now(
+                datetime.timezone.utc).isoformat()
+            if repair_id:
+                entry["repair_id"] = repair_id
+            if error:
+                entry["error"] = error
+            self._save(state)
+            self._mine.pop((proposal_id, version), None)
+
+    def has_unit(self, proposal_id: str) -> bool:
+        with self._locked():
+            state, problem = self._read_state()
+            if problem:
+                self.corrupt, self.corrupt_reason = True, problem
+                return False
+            if state is None:
+                state = self._fresh_state()
+                self._save(state)
+            return proposal_id in state.get("units", {})
+
+    def attempts_for(self, proposal_id: str, version: str) -> list:
+        with self._locked():
+            state, problem = self._read_state()
+            if problem or state is None:
+                return []
+            unit = state.get("units", {}).get(proposal_id) or {}
+            return (unit.get("versions", {}).get(version) or [])[:]
+
+    def last_success(self, proposal_id: str, version: str) -> dict | None:
+        """This version's latest succeeded attempt, or None - the durable
+        evidence for zero-model mapping recovery.  An unresolved claim
+        stops the walk: its liability comes first."""
+        for attempt in reversed(self.attempts_for(proposal_id, version)):
+            if attempt["state"] == "succeeded":
+                return attempt
+            if attempt["state"] in ("claimed", "unknown"):
+                return None
+        return None
+
+
+def _legacy_attempts_exist(area: str, proposal_id: str) -> bool:
+    """Is there pre-checkpoint repair evidence for this proposal?
+
+    Historical prose-repairs entries and staged -rN attempts are real
+    past invocations whose exact count cannot be reconciled offline, so a
+    unit with such evidence must not start from a fresh zero count.
+    """
+    record_path = os.path.join(area, "prose-repairs.json")
+    try:
+        with open(record_path, encoding="utf-8") as handle:
+            record = json.load(handle) or {}
+    except (OSError, ValueError):
+        record = {}
+    for value in record.values():
+        if isinstance(value, dict) and value.get("proposal_id") == proposal_id:
+            return True
+    root = os.path.join(area, "stage", "proposals")
+    try:
+        return any(name.startswith(proposal_id + "-r")
+                   for name in os.listdir(root))
+    except OSError:
+        return False
 
 
 def _unsupported(area: str) -> List[Dict[str, Any]]:
@@ -245,10 +589,16 @@ def _run(area: str) -> Dict[str, Any]:
     except (OSError, ValueError):
         verdicts = {}
     record_path = os.path.join(area, "prose-repairs.json")
-    try:
-        record = json.load(open(record_path, encoding="utf-8"))
-    except (OSError, ValueError):
-        record = {}
+    record_malformed = ""
+    record: dict = {}
+    if os.path.exists(record_path):
+        try:
+            with open(record_path, encoding="utf-8") as handle:
+                record = json.load(handle)
+            if not isinstance(record, dict):
+                record_malformed = "legacy record is not an object"
+        except (OSError, ValueError):
+            record_malformed = "legacy record is malformed"
     repaired: List[Dict[str, Any]] = []
     # group the pages by the note that carries them: a merged note covers
     # several pages and is ONE artefact, so it is re-authored once with the
@@ -293,24 +643,154 @@ def _run(area: str) -> Dict[str, Any]:
             if text not in group["items"]:
                 group["items"].append(text)
     notes_repaired = 0
+    blocked: list[dict[str, Any]] = []
+    mapping_restored: List[Dict[str, Any]] = []
+    gate = Allowance(area)
+
+    def _merge_pages(pages: List[str], entry: Dict[str, Any]) -> str:
+        """Merge ONLY this unit's pages into the FRESHEST record, under
+        the same flock as the checkpoint, atomically: concurrent runs for
+        other units never lose each other's mapping, and a malformed
+        record blocks instead of being clobbered into a fresh one."""
+        with gate._locked():
+            fresh: dict = {}
+            bad = ""
+            if os.path.exists(record_path):
+                try:
+                    with open(record_path, encoding="utf-8") as handle:
+                        fresh = json.load(handle)
+                    if not isinstance(fresh, dict):
+                        bad = "legacy record is not an object"
+                except (OSError, ValueError):
+                    bad = "legacy record is malformed"
+            if bad:
+                return bad
+            for page in pages:
+                fresh[page] = dict(entry)
+            temp = record_path + ".tmp"
+            with open(temp, "w", encoding="utf-8") as handle:
+                json.dump(fresh, handle, indent=1, sort_keys=True)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temp, record_path)
+        return ""
+
+    if record_malformed:
+        # a malformed legacy record is NOT an empty fresh start
+        for target, group in sorted(groups.items()):
+            blocked.append({"proposal_id": target,
+                            "reason": record_malformed + ": fail closed",
+                            "pages": list(group["pages"])})
+        return {"unsupported": len(unsupported), "repaired": 0,
+                "notes_repaired": 0, "skipped": skipped, "blocked": blocked,
+                "mapping_restored": mapping_restored, "detail": [],
+                "record": record_path}
+
     for target, group in sorted(groups.items()):
-        new_id = repair_one(area, target, group["items"])
-        if new_id:
-            notes_repaired += 1
-        for page in group["pages"]:
-            if not new_id:
-                record[page] = {"status": "repair_failed",
-                                "proposal_id": target}
+        version = _candidate_version(area, target)
+        if version is None:
+            blocked.append({"proposal_id": target, "version": None,
+                            "reason": "candidate/source bytes missing: "
+                                      "not a dispatchable version",
+                            "pages": list(group["pages"])})
+            continue
+        # legacy evidence (pre-checkpoint prose-repairs entries or staged
+        # -rN attempts) is a real past count we cannot reconcile offline:
+        # the unit is blocked and reported, never silently given a fresh
+        # zero count or auto-adopted
+        if not gate.has_unit(target):
+            if gate.corrupt:
+                blocked.append({"proposal_id": target, "version": version,
+                                "reason": gate.corrupt_reason,
+                                "pages": list(group["pages"])})
                 continue
-            record[page] = {"status": "repaired", "proposal_id": target,
-                            "repaired_proposal_id": new_id}
-            repaired.append({"page_id": page, "proposal_id": target,
-                             "repaired_proposal_id": new_id})
-        # written per note so a crash keeps the notes already repaired
-        with open(record_path, "w", encoding="utf-8") as handle:
-            json.dump(record, handle, indent=1, sort_keys=True)
+            if _legacy_attempts_exist(area, target):
+                blocked.append({"proposal_id": target, "version": version,
+                                "reason": "legacy_attempts_unreconciled",
+                                "pages": list(group["pages"])})
+                continue
+        findings_fp = hashlib.sha256(json.dumps(
+            sorted(group["items"])).encode("utf-8")).hexdigest()
+        # crash-after-success recovery: the durable history already holds
+        # a settled success for THIS exact request - restore its mapping
+        # with ZERO model calls when the artefact is really there, and
+        # demand explicit reconciliation when it is not.  A DIFFERENT
+        # fresh failure is not this request and may consume allowance.
+        success = gate.last_success(target, version)
+        settled_id = (str(success.get("repair_id") or "")
+                      if success and success.get("findings") == findings_fp
+                      else None)
+        if settled_id:
+            artefact = os.path.join(area, "stage", "proposals", settled_id,
+                                    "proposal.md")
+            if os.path.exists(artefact):
+                bad = _merge_pages(group["pages"], {
+                    "status": "repaired", "proposal_id": target,
+                    "repaired_proposal_id": settled_id})
+                if bad:
+                    blocked.append({"proposal_id": target,
+                                    "version": version, "reason": bad,
+                                    "pages": list(group["pages"])})
+                    continue
+                for page in group["pages"]:
+                    repaired.append({"page_id": page, "proposal_id": target,
+                                     "repaired_proposal_id": settled_id})
+                mapping_restored.append({"proposal_id": target,
+                                         "repaired_proposal_id": settled_id,
+                                         "pages": list(group["pages"])})
+                continue
+            blocked.append({"proposal_id": target, "version": version,
+                            "reason": "mapping reconciliation required: "
+                                      "succeeded repair artifact missing",
+                            "pages": list(group["pages"])})
+            continue
+        allowed, reason, _attempt = gate.claim(target, version,
+                                               findings=findings_fp)
+        if not allowed:
+            blocked.append({"proposal_id": target, "version": version,
+                            "reason": reason, "pages": list(group["pages"])})
+            continue
+        try:
+            new_id = repair_one(area, target, group["items"])
+        except Exception as exc:  # noqa: BLE001 -- the outcome is unknown
+            gate.settle(target, version, "unknown",
+                        error=type(exc).__name__)
+            blocked.append({"proposal_id": target, "version": version,
+                            "reason": f"repair invocation failed: "
+                                      f"{type(exc).__name__}",
+                            "pages": list(group["pages"])})
+            bad = _merge_pages(group["pages"], {
+                "status": "repair_failed", "proposal_id": target})
+            if bad:
+                blocked.append({"proposal_id": target, "version": version,
+                                "reason": bad, "pages": list(group["pages"])})
+            continue
+        if new_id:
+            gate.settle(target, version, "succeeded", repair_id=new_id)
+            notes_repaired += 1
+        else:
+            # an empty return is NOT verified non-generation evidence: the
+            # claim stays unknown and blocks automatic replay
+            gate.settle(target, version, "unknown", error="empty result")
+            blocked.append({"proposal_id": target, "version": version,
+                            "reason": "repair returned empty: held as unknown",
+                            "pages": list(group["pages"])})
+        entry = {"status": "repair_failed", "proposal_id": target}
+        if new_id:
+            entry = {"status": "repaired", "proposal_id": target,
+                     "repaired_proposal_id": new_id}
+        bad = _merge_pages(group["pages"], entry)
+        if bad:
+            blocked.append({"proposal_id": target, "version": version,
+                            "reason": bad, "pages": list(group["pages"])})
+            continue
+        if new_id:
+            for page in group["pages"]:
+                repaired.append({"page_id": page, "proposal_id": target,
+                                 "repaired_proposal_id": new_id})
     return {"unsupported": len(unsupported), "repaired": len(repaired),
             "notes_repaired": notes_repaired, "skipped": skipped,
+            "blocked": blocked, "mapping_restored": mapping_restored,
             "detail": repaired, "record": record_path}
 
 

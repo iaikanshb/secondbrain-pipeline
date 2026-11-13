@@ -124,8 +124,18 @@ class SourceCompatTest(unittest.TestCase):
     def test_doc_order_reports_ambiguity_without_phantom_fragments(self):
         import importlib
         backfill = importlib.import_module("backfill")
-        assert backfill.__file__ is not None
-        self.assertEqual(Path(backfill.__file__).resolve(),
+        if getattr(backfill, "__file__", None) is None:
+            # From the repo root (or after any dotted backfill.test_* import)
+            # the name resolves to the namespace package directory whose
+            # __file__ is None: load the actual driver module by file so the
+            # consumer contract is still tested against the real module
+            # (same approach as test_backfill_wipe_disabled).
+            backfill = _load("backfill_driver_compat_test",
+                             REPO / "backfill" / "backfill.py")
+        module_file = backfill.__file__
+        self.assertIsNotNone(module_file)
+        assert module_file is not None  # type narrow for Path()
+        self.assertEqual(Path(module_file).resolve(),
                          REPO / "backfill" / "backfill.py")
         for attr, name in (("ERRORS", "errors.log"), ("DONE", "done.json"),
                            ("TRANSCRIPTS", "transcripts")):
