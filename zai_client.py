@@ -24,7 +24,7 @@ import request_ledger
 import config  # noqa: F401 -- side effect: loads .env into os.environ
 
 DEFAULT_URL = "https://api.z.ai/api/paas/v4/chat/completions"
-DEFAULT_MODEL = "glm-5.3-flash"
+DEFAULT_MODEL = config.AI_TEXT_MODEL
 
 
 def available() -> bool:
@@ -222,22 +222,10 @@ def count_gemini_tokens(prompt: str, images: list[tuple[str, str]],
         [{"text": prompt}] + [{"inlineData": {"mimeType": m, "data": b}}
                              for m, b in images]}]}
     try:
-        if key_clean == getattr(config, "VERTEX_SENTINEL", "vertex:adc"):
-            import gemini_client
-            token = gemini_client.get_vertex_access_token(timeout=timeout)
-            v_url = gemini_client._vertex_endpoint(model, "countTokens")
-            response = requests.post(
-                v_url,
-                headers={"Authorization": f"Bearer {token}"},
-                json=payload,
-                timeout=timeout,
-                allow_redirects=False,
-            )
-        else:
-            response = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:countTokens",
-                headers={"x-goog-api-key": key_clean}, json=payload,
-                timeout=timeout, allow_redirects=False)
+        response = requests.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:countTokens",
+            headers={"x-goog-api-key": key_clean}, json=payload,
+            timeout=timeout, allow_redirects=False)
         status = response.status_code
         body = response.json() if status == 200 else None
     except Exception:

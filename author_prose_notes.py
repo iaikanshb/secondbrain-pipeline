@@ -32,7 +32,7 @@ import slice_author
 AREA = mtp.AREA
 STAGE = os.path.join(AREA, "stage")
 VAULT = os.path.join(AREA, "vault")
-MODEL = os.environ.get("PROSE_MODEL", "gemini-3.8-flash")
+MODEL = config.AI_MODEL
 
 PROSE_PROMPT = """You are AUTHORING one teaching note from a verified analysis of a
 lecture page.  The analysis below is the source of truth for WHAT THE PAGE

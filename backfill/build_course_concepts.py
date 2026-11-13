@@ -160,12 +160,12 @@ def run_course(course: str = "CN", area: str | None = None,
     seed_from = os.path.expanduser(seed_from or v2_area(course))
     # injectable provider touchpoints (tests run fully offline)
     def _default_assess(*, area):
-        # DIRECT lane: the RequestGuard's native transport has no Vertex
-        # support and froze the run when the free lane died (2026-11-06).
-        # Dispatch through the ordinary client (breaker + Vertex spillover,
-        # request-ledger fail-closed), then RECORD verdicts from the
-        # receipts without a second dispatch (only=[sentinel] empties the
-        # guard batch; the receipts are the evidence).
+        # DIRECT lane: the RequestGuard's native transport froze the run
+        # when the free lane died (2026-11-06).  Dispatch through the
+        # ordinary client (free key rotation + 503 breaker, request-ledger
+        # fail-closed), then RECORD verdicts from the receipts without a
+        # second dispatch (only=[sentinel] empties the guard batch; the
+        # receipts are the evidence).
         import direct_assess
         # dispatch AND record in one process (identity stability)
         return direct_assess.dispatch(area)
@@ -314,6 +314,22 @@ def run_course(course: str = "CN", area: str | None = None,
             summary["stages"]["mocs_rebuilt"] = {
                 "concepts": concept_linking.write_concept_mocs(fresh_vault),
                 "decks": link_enrichment.synthesize_mocs(fresh_vault)}
+
+    # linking policy v2: the FULL model-judged lane.  `only` scopes the map
+    # to this course's notes; judge/inject stay vault-wide (their candidate
+    # hash makes them incremental, zero calls when nothing changed), so an
+    # older note can link to what this course just published and vice
+    # versa.  Opt out with SECONDBRAIN_CONCEPT_LINKS=0.
+    if publish and fresh_vault and os.environ.get(
+            "SECONDBRAIN_CONCEPT_LINKS", "1") != "0":
+        try:
+            import concept_linking
+            basenames = [os.path.basename(rel)[:-3] for rel in winners]
+            summary["stages"]["linking"] = concept_linking.run(
+                fresh_vault, only=basenames)
+        except Exception as exc:  # noqa: BLE001 -- additive, recorded
+            summary["stages"]["linking"] = {"error": str(exc)[:140]}
+
     # MOC metadata + the course hub: the MOC layer carries properties so a
     # `course:` filter navigates it (the user's primary navigation), and
     # the hub replaces the study plan as the course entry point

@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """direct_assess.py -- dispatch concept-lane page assessments through the
-ordinary client lane (gemini_client: rotation, 503 breaker, Vertex
-spillover, request ledger) instead of the RequestGuard's native transport.
+ordinary client lane (gemini_client: free key rotation, 503 breaker,
+request ledger) instead of the RequestGuard's native transport.
 
-WHY (2026-11-06): the guard's native transport has no Vertex support
-(zero vertex handling in h1_request.py) and the free lane was down for
-hours -- every one of 515 dispatches went sent_ambiguous and the concept
-run froze at zero verdicts.  The verification rigor lives in the per-page
-judgment (page image + note text through the SAME prompt builder), not in
-the guard's reservation accounting; every call here is still fail-closed
-by the request ledger's $15 Vertex cap.
+WHY (2026-11-06): the guard's native transport was the only path and the
+free lane was down for hours -- every one of 515 dispatches went
+sent_ambiguous and the concept run froze at zero verdicts.  The
+verification rigor lives in the per-page judgment (page image + note text
+through the SAME prompt builder), not in the guard's reservation
+accounting; every call here is still fail-closed by the request ledger.
+There is no paid lane any more: free AI Studio keys, rotated, and work
+that the quota will not serve stays retryable.
 
 Receipts are written in the exact schema assess_prose_notes accepts:
 identity fields computed by the shared builders (byte-identical prompt
@@ -19,11 +20,14 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import json
 import os
+import re
 import sys
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -36,29 +40,50 @@ def _short(page_id: str) -> str:
     return f"{sha[:12]}-p{int(page):04d}"
 
 
-def _zai_first_caller(prompt: str, image: bytes) -> str:
-    """NATIVE Vertex first, zai (coding plan) fallback.
+def _read_text(path: str, limit: int | None = None) -> str:
+    """Read a text file, failing loudly with the file's name (never its
+    contents) so a bad path is obvious in the log."""
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as handle:
+            return handle.read() if limit is None else handle.read(limit)
+    except OSError as exc:
+        raise RuntimeError(
+            f"cannot read {os.path.basename(path)}: "
+            f"{type(exc).__name__}") from exc
 
-    2026-11-09: the ordinary gemini route is unusable for this sweep --
+
+def _read_json(path: str) -> Any:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(
+            f"cannot read {os.path.basename(path)}: "
+            f"{type(exc).__name__}") from exc
+
+
+def _model_label() -> str:
+    """The pinned model, for the receipt's provenance field."""
+    import config
+    return config.GEMINI_MODEL
+
+
+def _native_caller(prompt: str, image: bytes) -> str:
+    """One native vision call on the FREE key rotation.
+    2026-11-09: the ordinary gemini route was unusable for this sweep --
     its rolling-hour failure ceiling self-perpetuates (every refusal
     counts as a new failed attempt, so once tripped by the day's storms
-    it can never drain while callers keep trying).  native_chat_detailed
-    bypasses that route and speaks Vertex directly (verified 200 after
-    the daily quota reset).  Native has NO ledger cap of its own, so the
-    spend bound here is STRUCTURAL: one call per page, <=515 calls per
-    sweep, ~$0.002 each -- ~$1.10 worst case, far under the $30 cap.
+    it can never drain while callers keep trying).  native_text_call
+    bypasses that route and rotates the free AI Studio keys, cooling a
+    (key, model) pair that answers 429/503 so the next page is not sent
+    into the same dry bucket.  The bound is STRUCTURAL: one call per
+    page, <=515 calls per sweep.
     """
-    import base64 as _b64
     import gemini_client
-    result = gemini_client.native_chat_detailed(
-        model="gemini-3.8-flash", api_key="vertex:adc",
-        prompt=prompt, max_tokens=8192,
-        images=[("image/png", _b64.b64encode(image).decode())],
-        pre_send=lambda payload, endpoint: None, timeout=240)
-    if result.get("status_code") != 200 or not result.get("text"):
-        raise RuntimeError(f"native vertex failed: {result.get('status_code')}"
-                           f" {str(result.get('status'))[:60]}")
-    return result["text"]
+    return gemini_client.native_text_call(
+        prompt, max_tokens=8192,
+        images=[("image/png", base64.b64encode(image).decode())],
+        timeout=240)
 
 
 def _assess_one(area, full_id, ident, spec, results_dir, call,
@@ -68,17 +93,16 @@ def _assess_one(area, full_id, ident, spec, results_dir, call,
     import json as _json
     pre = os.path.join(results_dir, full_id + ".json")
     if os.path.exists(pre):
-        try:
-            with open(pre, encoding="utf-8") as handle:
-                prior = json.load(handle)
+        # an unreadable prior receipt is not evidence: fall through and
+        # re-assess the page instead of trusting a broken file
+        with contextlib.suppress(Exception):
+            prior = _read_json(pre)
             # a receipt from an empty-prompt read race self-identifies
             # (note_sections == []) and is poison, never settled evidence
             if (prior.get("note_sections")
                     and anp._raw_record(pre, ident) is not None
                     and anp._read_result(pre) is not None):
                 return "skip"
-        except Exception:  # noqa: BLE001
-            pass
     page = int(ident["physical_page"])
     prompt = slice_assess.page_prompt(
         selection, [full_id], f"page {page}",
@@ -115,7 +139,7 @@ def _assess_one(area, full_id, ident, spec, results_dir, call,
         "image_bytes": len(image),
         "prompt_sha256": ident["prompt_sha256"],
         "note_sections": [s.get("title") for s in selection],
-        "model": "zai-glm-5.3-or-gemini",
+        "model": _model_label(),
         "transport": "direct-client",
         "status": "completed",
         "deferred": False,
@@ -124,8 +148,13 @@ def _assess_one(area, full_id, ident, spec, results_dir, call,
         "dispatched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     tmp = os.path.join(results_dir, full_id + ".json.tmp")
-    with open(tmp, "w", encoding="utf-8") as handle:
-        _json.dump(receipt, handle, indent=1)
+    try:
+        with open(tmp, "w", encoding="utf-8") as handle:
+            _json.dump(receipt, handle, indent=1)
+    except OSError as exc:
+        raise RuntimeError(
+            f"cannot write receipt {os.path.basename(tmp)}: "
+            f"{type(exc).__name__}") from exc
     os.replace(tmp, pre)
     return "done"
 
@@ -133,38 +162,31 @@ def _assess_one(area, full_id, ident, spec, results_dir, call,
 def dispatch(area: str, limit: int = 10 ** 6,
              caller: Callable[[str, bytes], str] | None = None) -> dict:
     """Assess every unassessed page of the concept area, one call each."""
-    import gemini_client
-    import slice_assess
     import assess_prose_notes as anp
+    import slice_assess
 
     area = os.path.expanduser(area)
     slice_assess.ACTIVE_ROOT = area
     sections, refused, _bodies = anp.build_sections(area)
     identities = anp._identities(area, sections, _bodies)
-    manifest = json.load(open(os.path.join(area, "course-manifest.json"),
-                              encoding="utf-8"))
+    manifest = _read_json(os.path.join(area, "course-manifest.json"))
     specs = {s["document_sha256"]: s for s in manifest["sources"]}
 
     # pages needing work: not in the recorded ledger AND without an
     # identity-matching settled receipt
-    record = json.load(open(os.path.join(area, "prose-assessment.json"),
-                            encoding="utf-8")) \
-        if os.path.exists(os.path.join(area, "prose-assessment.json")) else {}
     results_dir = os.path.join(area, "results")
     os.makedirs(results_dir, exist_ok=True)
     todo: list[tuple[str, dict, dict]] = []
     for full_id, ident in sorted(identities.items()):
         path = os.path.join(results_dir, full_id + ".json")
         if os.path.exists(path):
-            try:
-                with open(path, encoding="utf-8") as handle:
-                    prior = json.load(handle)
+            # unreadable evidence is not evidence: the page is re-assessed
+            with contextlib.suppress(Exception):
+                prior = _read_json(path)
                 if (prior.get("note_sections")
                         and anp._raw_record(path, ident) is not None
                         and anp._read_result(path) is not None):
-                    continue  # usable evidence already on disk
-            except Exception:  # noqa: BLE001 -- unreadable = not evidence
-                pass
+                    continue  # usable evidence already on disk  # no verdict is inferred from a broken receipt
         spec = specs.get(ident.get("document_sha256") or "")
         if spec is None:
             continue
@@ -187,7 +209,7 @@ def dispatch(area: str, limit: int = 10 ** 6,
 
     def _one(item):
         return _assess_one(area, item[0], item[1], item[2], results_dir,
-                           caller or _zai_first_caller, anp, slice_assess,
+                           caller or _native_caller, anp, slice_assess,
                            by_page.get(item[0], []))
 
     if todo[:limit]:
@@ -259,17 +281,15 @@ def curate_figures(area: str, limit: int = 10 ** 6,
                    caller: Callable[[str], str] | None = None) -> dict:
     """One lightweight call per concept; writes <area>/figure-curation.json."""
     import gemini_client
-    import json_repair
     import merge_topic_proposals as mtp
     area = os.path.expanduser(area)
     mtp.STAGE = os.path.join(area, "stage")
-    syllabus = json.load(open(os.path.join(area, "syllabus-manifest.json"),
-                              encoding="utf-8"))
+    syllabus = _read_json(os.path.join(area, "syllabus-manifest.json"))
     records = {r["page_id"]: r for r in project_page_records(area)}
     out_path = os.path.join(area, "figure-curation.json")
     curated: dict[str, Any] = {}
     if os.path.exists(out_path):
-        curated = json.load(open(out_path, encoding="utf-8"))
+        curated = _read_json(out_path)
     candidates_all = {}
     for cid, concept in [(c["concept_id"], c) for c in syllabus["concepts"]]:
         if cid in curated:
@@ -348,8 +368,7 @@ def append_figure_callouts(area: str, vault: str) -> dict:
     above the Sources heading.  Idempotent."""
     import re as _re
     area = os.path.expanduser(area); vault = os.path.expanduser(vault)
-    curated = json.load(open(os.path.join(area, "figure-curation.json"),
-                             encoding="utf-8"))
+    curated = _read_json(os.path.join(area, "figure-curation.json"))
     notes_dir = os.path.join(vault, "01-Notes")
     appended = skipped = 0
     for cid, cur in curated.items():
@@ -362,28 +381,32 @@ def append_figure_callouts(area: str, vault: str) -> dict:
             if not fn.endswith(".md"):
                 continue
             path = os.path.join(notes_dir, fn)
-            head = open(path, encoding="utf-8", errors="ignore").read(600)
+            head = _read_text(path, 600)
             if f"concept_id: {cid}" in head:
                 note_path = path
                 break
         if not note_path:
             continue
-        text = open(note_path, encoding="utf-8").read()
+        text = _read_text(note_path)
         if "## Figures for this concept" in text:
             skipped += 1
             continue  # idempotent
         # render cited pages
         embeds = []
         import pymupdf
-        import re as _re2
         res_dir = os.path.join(vault, "03-Attachments")
-        os.makedirs(res_dir, exist_ok=True)
+        try:
+            os.makedirs(res_dir, exist_ok=True)
+        except OSError as exc:
+            raise RuntimeError(
+                f"cannot create {os.path.basename(res_dir)}: "
+                f"{type(exc).__name__}") from exc
         for fig in figures:
             page_id = fig.get("page_id") or ""
-            deck_m = _re2.match(r"sha256:([0-9a-f]{64}):p(\d+)", page_id)
+            deck_m = re.match(r"sha256:([0-9a-f]{64}):p(\d+)", page_id)
             if not deck_m:
                 continue
-            sha, page = deck_m.group(1), int(deck_m.group(2))
+            page = int(deck_m.group(2))
             # deck filename from the note's own Coverage Seal line
             deck = None
             dm = _re.search(r"Coverage -- .*?: (.+?\.pdf) p\.", text)
@@ -402,7 +425,11 @@ def append_figure_callouts(area: str, vault: str) -> dict:
                         if not 1 <= page <= len(doc):
                             continue
                         doc[page - 1].get_pixmap(dpi=140).save(dest)
-                except Exception:  # noqa: BLE001
+                except Exception as exc:  # noqa: BLE001
+                    # a page that will not render costs one missing figure,
+                    # not the whole callout set
+                    print(f"figure_render_failed {base}: "
+                          f"{type(exc).__name__}", flush=True)
                     continue
             caption = str(fig.get("caption") or "").strip()
             imp = "essential" if fig.get("importance") == "essential" else "helpful"

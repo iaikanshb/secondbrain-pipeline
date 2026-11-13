@@ -489,7 +489,10 @@ def repair_stage(area: str, mods: dict[str, Any],
             # subset leaves the rest pointing at an older replacement --
             # a conflict that refuses the whole note (the 2026-11-04 CN
             # stall: 15 of 32 notes refused by divergent per-page maps).
-            for page_id in note_pages.get(pid, slot["pages"]):
+            repaired_pages = note_pages.get(pid)
+            if repaired_pages is None:
+                repaired_pages = slot["pages"] or []
+            for page_id in repaired_pages:
                 _record_repair(area, page_id, prose_pid, new_id)
             round_record["repaired"].append(
                 {"proposal_id": prose_pid, "replacement": new_id,

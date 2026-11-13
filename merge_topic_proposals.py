@@ -367,8 +367,9 @@ def run(area: str = AREA, stage_root: str = STAGE,
         merged_payload = _merge_payloads(components)
         sources = sorted({c["payload"].get("source_name") for c in components
                           if c["payload"].get("source_name")})
-        tags = sorted({tag for c in components
-                       for tag in (c["manifest"].get("tags") or [])})
+        tags: list[str] = sorted({tag for c in components
+                                  for tag in (c["manifest"].get("tags")
+                                              or [])})
         proposal_id = _proposal_id(relative)
         old = {name: getattr(config, name)
                for name in ("VAULT", "NOTES", "PRACTICE", "MOCS")}

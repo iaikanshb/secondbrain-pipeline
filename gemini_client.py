@@ -18,97 +18,14 @@ _KEY_RE = re.compile(r"key=[^&\s\"']+")
 _keys = None
 _key_cycle = itertools.count()  # placeholder shape; replaced lazily in _get_keys
 _sticky_key_idx = 0
-_vertex_token_cache: dict[str, Any] = {"token": None, "expires_at": 0.0}
 
-COOLDOWN_FILE = os.path.join(os.path.dirname(__file__), "key_cooldowns.json")
-
-
-def _is_vertex_key(key: str) -> bool:
-    return key == getattr(config, "VERTEX_SENTINEL", "vertex:adc")
-
-
-def _vertex_model_name(model: str) -> str:
-    mapping = getattr(config, "VERTEX_MODEL_MAP", {})
-    return mapping.get(model, model)
-
-
-def _vertex_endpoint(model: str, action: str = "generateContent") -> str:
-    project = getattr(config, "VERTEX_PROJECT", "project-5eec3106-c490-4fa0-98f")
-    location = getattr(config, "VERTEX_LOCATION", "global")
-    vmodel = _vertex_model_name(model)
-    host = (
-        "aiplatform.googleapis.com"
-        if location == "global"
-        else f"{location}-aiplatform.googleapis.com"
-    )
-    return (
-        f"https://{host}/v1/projects/{project}/locations/{location}"
-        f"/publishers/google/models/{vmodel}:{action}"
-    )
-
-
-def get_vertex_access_token(timeout: int = 15) -> str:
-    """Return a cached or freshly refreshed Google OAuth2 access token from ADC."""
-    now = time.time()
-    cached = _vertex_token_cache.get("token")
-    if isinstance(cached, str) and cached and now < _vertex_token_cache.get("expires_at", 0.0):
-        return cached
-    adc_path = getattr(
-        config,
-        "VERTEX_ADC_PATH",
-        os.path.expanduser("~/.config/gcloud/application_default_credentials.json"),
-    )
-    try:
-        with open(adc_path, encoding="utf-8") as fh:
-            cred = json.load(fh)
-    except (OSError, ValueError) as exc:
-        raise RuntimeError(f"cannot read Vertex ADC file: {type(exc).__name__}") from exc
-    try:
-        resp = requests.post(
-            "https://oauth2.googleapis.com/token",
-            data={
-                "client_id": cred["client_id"],
-                "client_secret": cred["client_secret"],
-                "refresh_token": cred["refresh_token"],
-                "grant_type": "refresh_token",
-            },
-            timeout=timeout,
-        )
-    except requests.RequestException as exc:
-        raise RuntimeError(f"Vertex OAuth token network error: {type(exc).__name__}") from exc
-    if resp.status_code != 200:
-        raise RuntimeError(f"Vertex OAuth token refresh failed: HTTP {resp.status_code}")
-    data = resp.json()
-    token = data.get("access_token")
-    if not isinstance(token, str) or not token:
-        raise RuntimeError("Vertex OAuth token refresh returned no access_token")
-    expires_in = float(data.get("expires_in", 3600))
-    _vertex_token_cache["token"] = token
-    _vertex_token_cache["expires_at"] = now + max(60.0, expires_in - 120.0)
-    return token
-
-
-def _vertex_payload(payload: dict) -> dict:
-    """Adapt a standard Gemini payload for Vertex AI:
-    - Ensure role='user' on contents entries (Vertex requires explicit role)
-    - Set thinkingBudget=0 inside generationConfig to prevent 10x hidden
-      thinking-token charges on Flash 3.x models while preserving output quality.
-    """
-    import copy
-    out = copy.deepcopy(payload)
-    for item in out.get("contents") or []:
-        if isinstance(item, dict) and "role" not in item:
-            item["role"] = "user"
-    gen = out.setdefault("generationConfig", {})
-    if isinstance(gen, dict) and "thinkingConfig" not in gen:
-        gen["thinkingConfig"] = {"thinkingBudget": 0}
-    return out
+COOLDOWN_FILE = config.AI_COOLDOWN_FILE
 
 
 def _get_keys() -> list[str]:
     global _keys, _key_cycle, _sticky_key_idx
     if _keys is None:
-        _keys = config.load_gemini_keys(include_vertex=True)
+        _keys = config.load_gemini_keys()
         _key_cycle = itertools.cycle(range(len(_keys)))
         _sticky_key_idx = 0
     return _keys
@@ -166,20 +83,19 @@ def _is_cooling_down(key: str, model: str) -> bool:
 # The model-level 503 circuit breaker.  503 is CAPACITY, not quota: every
 # key hits the same overloaded model, so per-key cooldowns and rotation are
 # structurally blind to it (confirmed live 2026-11-03: 45 consecutive 503s
-# across all six keys over 14 minutes while Vertex sat healthy and unused
-# behind free-first selection).  After _BREAKER_THRESHOLD consecutive
-# free-lane 503s for one model tag, the breaker opens for this process:
-# selection jumps straight to Vertex, an in-flight call stops retrying the
-# dead lane, and with no Vertex configured the call fails fast instead of
-# grinding its attempt budget.  Expiry is the half-open probe -- the next
+# across all six keys over 14 minutes while the keys themselves were
+# healthy).  After _BREAKER_THRESHOLD consecutive 503s for one model tag,
+# the breaker opens for this process: an in-flight call stops retrying the
+# dead lane and fails fast instead of grinding its attempt budget, leaving
+# the work undone and retryable.  Expiry is the half-open probe -- the next
 # real call tests the lane, and a re-open doubles the window up to the
-# cap.  Any free-lane 200 resets the streak.  Deliberately IN-MEMORY: a
-# shared-file breaker would let a test run or one-off script write global
-# "lane down" state that silently reroutes every future process (the
-# __model__ pollution incident of 2026-11-03).
-_BREAKER_THRESHOLD = 4
-_BREAKER_BASE_S = 120.0
-_BREAKER_CAP_S = 900.0
+# cap.  Any 200 resets the streak.  Deliberately IN-MEMORY: a shared-file
+# breaker would let a test run or one-off script write global "lane down"
+# state that silently reroutes every future process (the __model__
+# pollution incident of 2026-11-03).
+_BREAKER_THRESHOLD = config.AI_BREAKER_THRESHOLD
+_BREAKER_BASE_S = config.AI_BREAKER_BASE_S
+_BREAKER_CAP_S = config.AI_BREAKER_CAP_S
 _model_breaker_state: dict[str, dict] = {}
 
 
@@ -218,7 +134,7 @@ def _retry_delay(resp: requests.Response, attempt: int) -> float:
                 return float(delay_str.rstrip("s")) + 1
     except (ValueError, KeyError, TypeError):
         pass
-    return 5 * (attempt + 1)
+    return config.AI_RETRY_BASE_S * (attempt + 1)
 
 
 def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
@@ -246,8 +162,8 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
     text_call(), never trying another key or model, and a file that
     reliably triggered them retried forever on the old ingest timer."""
     global _sticky_key_idx
-    # +1 over the old budget: the 503 breaker may jump this same call to
-    # Vertex after the free-lane attempts, and that attempt needs a slot
+    # +1 over the key count: the 503 breaker needs _BREAKER_THRESHOLD
+    # consecutive attempts to trip even when the rotation is a single key
     max_attempts = len(keys) + 3
     last_err = None
     keys_tried = 0
@@ -255,71 +171,39 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
     # Sticky free-first selection: prefer the first non-cooling free key
     # (or stay on the sticky index if it is a healthy free key) so prompt
     # prefix caches are preserved instead of thrashing across keys on every
-    # request. Vertex ADC (at the end of `keys`) is selected when all free
-    # keys are cooling down for this model OR the model breaker is open
-    # (repeated 503s: the whole free lane for this tag is down).
-    breaker_open = _model_breaker_open(model)
+    # request. The rotation keys are the whole lane now: a model whose
+    # breaker is open (repeated 503s) has no lane left, so the call fails
+    # fast instead of grinding its budget into a tag that just proved
+    # itself down.
+    if _model_breaker_open(model):
+        return None, (f"{model}: circuit breaker open (repeated 503s) "
+                      "and the free key rotation is the only lane")
     key_idx = _sticky_key_idx if 0 <= _sticky_key_idx < len(keys) else 0
-    if breaker_open or _is_cooling_down(keys[key_idx], model) or _is_vertex_key(keys[key_idx]):
-        vertex_idx = next((i for i, k in enumerate(keys)
-                           if _is_vertex_key(k)), None)
-        if breaker_open:
-            if vertex_idx is None:
-                # fail fast instead of grinding retries into a lane that
-                # just proved itself down with no fallback available
-                return None, (f"{model}: circuit breaker open "
-                              "(repeated 503s) and no Vertex fallback "
-                              "configured")
-            key_idx = vertex_idx
-        else:
-            for idx, candidate_key in enumerate(keys):
-                if not _is_cooling_down(candidate_key, model):
-                    key_idx = idx
-                    break
+    if _is_cooling_down(keys[key_idx], model):
+        for idx, candidate_key in enumerate(keys):
+            if not _is_cooling_down(candidate_key, model):
+                key_idx = idx
+                break
     _sticky_key_idx = key_idx
 
     for attempt in range(max_attempts):
         current_key = keys[key_idx]
-        is_vertex = _is_vertex_key(current_key)
         # Budget gate BEFORE the request: the ordinary route fails closed
         # when the accumulated failed/held attempts exceed the authorized
         # ceiling.  An attempt whose outcome is unknown stays held and
         # keeps counting -- it is never treated as free.
         request_ledger.enforce()
-        if is_vertex:
-            request_ledger.enforce_vertex_budget(
-                reserved_usd=0.005,
-                cap_usd=getattr(config, "VERTEX_SPEND_CAP_USD", 15.0),
-            )
-            url = _vertex_endpoint(model, "generateContent")
-            req_payload = _vertex_payload(payload)
-            effective_model = _vertex_model_name(model)
-            provider_name = "vertex"
-        else:
-            url = url_template.format(model=model, key=current_key)
-            req_payload = payload
-            effective_model = model
-            provider_name = "gemini"
+        url = url_template.format(model=model, key=current_key)
 
         # Accounting happens AT the HTTP boundary: the attempt is recorded
         # before the request leaves, so a failed (or lost) request still
         # consumes the budget.  The ledger never sees the key or the
         # payload -- only a key id, the model, the role and the status.
         attempt_id = request_ledger.begin_attempt(
-            provider=provider_name, model=effective_model,
-            key_id=_key_id(current_key, model), role=role,
-            reserved_usd=0.005 if is_vertex else 0.0)
+            provider="gemini", model=model,
+            key_id=_key_id(current_key, model), role=role)
         try:
-            if is_vertex:
-                token = get_vertex_access_token()
-                resp = requests.post(
-                    url,
-                    headers={"Authorization": f"Bearer {token}"},
-                    json=req_payload,
-                    timeout=timeout,
-                )
-            else:
-                resp = requests.post(url, json=req_payload, timeout=timeout)
+            resp = requests.post(url, json=payload, timeout=timeout)
         except Exception as e:
             # Connection-level failure (DNS blip, read timeout) -- no HTTP
             # response exists to inspect, unlike 429/503 below, but both
@@ -343,16 +227,12 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             ct = int(usage_meta.get("candidatesTokenCount") or 0) + int(
                 usage_meta.get("thoughtsTokenCount") or 0
             )
-            cost_val = (
-                request_ledger.compute_vertex_cost(pt, ct) if is_vertex else None
-            )
             if problem is None:
                 _sticky_key_idx = key_idx
-                if not is_vertex:
-                    _clear_free_503(model)
+                _clear_free_503(model)
                 request_ledger.settle_attempt(
                     attempt_id, outcome="ok", status=resp.status_code,
-                    prompt_tokens=pt, completion_tokens=ct, cost_usd=cost_val)
+                    prompt_tokens=pt, completion_tokens=ct)
                 return body, None
             # A 200 with unusable content is model behavior (recitation/
             # safety truncation, a blocked or empty generation), not a key
@@ -362,8 +242,7 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             last_err = f"{model}: 200 with unusable content ({problem})"
             request_ledger.settle_attempt(
                 attempt_id, outcome="failed", status=resp.status_code,
-                error=last_err, prompt_tokens=pt, completion_tokens=ct,
-                cost_usd=cost_val)
+                error=last_err, prompt_tokens=pt, completion_tokens=ct)
             if attempt < max_attempts - 1:
                 time.sleep(_retry_delay(resp, attempt))
                 continue
@@ -377,9 +256,6 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             # key instead of hard-failing the whole request on one dead
             # key. Confirmed live: 32 straight 401s in one session that
             # should have rotated past a bad key and didn't.
-            if is_vertex and resp.status_code == 401:
-                _vertex_token_cache["token"] = None
-                _vertex_token_cache["expires_at"] = 0.0
             _mark_cooldown(
                 current_key, model,
                 _retry_delay(resp, attempt) if resp.status_code == 429 else 300,
@@ -387,7 +263,7 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             last_err = resp.text
             request_ledger.settle_attempt(
                 attempt_id, outcome="failed", status=resp.status_code,
-                error=last_err, cost_usd=0.0 if is_vertex else None)
+                error=last_err)
             if keys_tried < len(keys) - 1:
                 key_idx = (key_idx + 1) % len(keys)
                 _sticky_key_idx = key_idx
@@ -401,21 +277,15 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             last_err = resp.text
             request_ledger.settle_attempt(
                 attempt_id, outcome="failed", status=resp.status_code,
-                error=last_err, cost_usd=0.0 if is_vertex else None)
-            if not is_vertex:
-                _note_free_503(model)
-                if _model_breaker_open(model):
-                    vertex_idx = next((i for i, k in enumerate(keys)
-                                       if _is_vertex_key(k)), None)
-                    if vertex_idx is None:
-                        # the lane just proved itself down; this call's
-                        # remaining free-key attempts would all 503 too
-                        return None, (f"{model}: circuit breaker open "
-                                      "(repeated 503s) and no Vertex "
-                                      "fallback configured")
-                    key_idx = vertex_idx
-                    _sticky_key_idx = key_idx
-                    continue  # the same call finishes on Vertex
+                error=last_err)
+            _note_free_503(model)
+            if _model_breaker_open(model):
+                # the lane just proved itself down; this call's remaining
+                # key attempts would all 503 too, and there is no second
+                # lane to jump to any more
+                return None, (f"{model}: circuit breaker open (repeated "
+                              "503s) and the free key rotation is the "
+                              "only lane")
             if attempt < max_attempts - 1:
                 time.sleep(_retry_delay(resp, attempt))
                 continue
@@ -433,7 +303,7 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
     return None, last_err
 
 
-def _post(payload: dict, timeout: int = 90, models: list[str] | None = None,
+def _post(payload: dict, timeout: int = config.AI_TIMEOUT_S, models: list[str] | None = None,
            url_template: str = config.GEMINI_URL,
            validate=None, role: str = "") -> dict:
     keys = _get_keys()
@@ -780,40 +650,9 @@ def native_chat_detailed(*, model: str, api_key: str, prompt: str,
     }
     endpoint = config.GEMINI_URL.format(model=model, key=api_key)
     pre_send(payload, endpoint)  # raise here = nothing is sent
-    is_vertex = _is_vertex_key(api_key)
     try:
-        if is_vertex:
-            request_ledger.enforce_vertex_budget(
-                reserved_usd=0.005,
-                cap_usd=getattr(config, "VERTEX_SPEND_CAP_USD", 15.0),
-            )
-            token = get_vertex_access_token()
-            v_url = _vertex_endpoint(model, "generateContent")
-            v_payload = _vertex_payload(payload)
-            v_attempt_id = request_ledger.begin_attempt(
-                provider="vertex",
-                model=_vertex_model_name(model),
-                key_id=_key_id(api_key, model),
-                role="guarded_native",
-                reserved_usd=0.005,
-            )
-            try:
-                resp = requests.post(
-                    v_url,
-                    headers={"Authorization": f"Bearer {token}"},
-                    json=v_payload,
-                    timeout=timeout,
-                    allow_redirects=False,
-                )
-            except Exception as exc:
-                request_ledger.settle_attempt(
-                    v_attempt_id, outcome="failed", error=type(exc).__name__
-                )
-                raise
-        else:
-            v_attempt_id = None
-            resp = requests.post(endpoint, json=payload, timeout=timeout,
-                                 allow_redirects=False)
+        resp = requests.post(endpoint, json=payload, timeout=timeout,
+                             allow_redirects=False)
     except requests.RequestException as exc:
         # the endpoint embeds the key: never re-echo it
         raise requests.RequestException(
@@ -823,33 +662,6 @@ def native_chat_detailed(*, model: str, api_key: str, prompt: str,
         body = resp.json()
     except ValueError:
         body = None
-    if is_vertex and v_attempt_id is not None:
-        if resp.status_code == 200 and isinstance(body, dict):
-            u_meta = body.get("usageMetadata")
-            if not isinstance(u_meta, dict):
-                u_meta = {}
-            pt = int(u_meta.get("promptTokenCount") or 0)
-            ct = int(u_meta.get("candidatesTokenCount") or 0) + int(
-                u_meta.get("thoughtsTokenCount") or 0
-            )
-            request_ledger.settle_attempt(
-                v_attempt_id,
-                outcome="ok",
-                status=200,
-                prompt_tokens=pt,
-                completion_tokens=ct,
-                cost_usd=request_ledger.compute_vertex_cost(pt, ct),
-            )
-        else:
-            if resp.status_code == 401:
-                _vertex_token_cache["token"] = None
-                _vertex_token_cache["expires_at"] = 0.0
-            request_ledger.settle_attempt(
-                v_attempt_id,
-                outcome="failed",
-                status=resp.status_code,
-                cost_usd=0.0,
-            )
     retry_after = _native_retry_after(resp, body)
 
     status = "malformed" if resp.status_code == 200 else "error"
@@ -942,94 +754,68 @@ def native_chat_detailed(*, model: str, api_key: str, prompt: str,
     return result
 
 
-# --- native Vertex lane (the ordinary route's failure ceiling self-
+# --- native text lane (the ordinary route's failure ceiling self-
 # perpetuates: every refusal refills the rolling hour, so it can never
 # drain while callers keep trying -- 2026-11-08).  The native transport
-# speaks Vertex directly; it has no ledger accounting of its own, so this
-# helper keeps an honest local spend record and a soft ceiling.
-
-_NATIVE_SPEND_FILE = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "logs",
-    "vertex-native-spend.jsonl")
-_NATIVE_SPEND_CAP_USD = float(
-    os.environ.get("VERTEX_NATIVE_SPEND_CAP_USD", "140"))
+# speaks the same generateContent REST surface, so its callers ride the
+# free AI Studio key rotation -- there is no paid lane to fall back to.
 
 
-def _native_spend(path: str | None = None) -> float:
-    """Cumulative native-lane Vertex spend (local record)."""
-    target = path or _NATIVE_SPEND_FILE
-    total = 0.0
-    try:
-        with open(target, encoding="utf-8") as handle:
-            for line in handle:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    total += float(json.loads(line).get("cost_usd") or 0.0)
-                except ValueError:
-                    continue
-    except OSError:
-        pass
-    return total
+def native_text_call(prompt: str, *, model: str | None = None,
+                     api_key: str | None = None, max_tokens: int = 8192,
+                     timeout: int = 300,
+                     images: "list[tuple[str, str]] | None" = None,
+                     retry_truncated: bool = True) -> str:
+    """One native text call on the free key rotation.
 
-
-def native_text_call(prompt: str, *, model: str = "gemini-3.8-flash",
-                      api_key: str = "vertex:adc", max_tokens: int = 8192,
-                      timeout: int = 300,
-                      retry_truncated: bool = True) -> str:
-    """One native Vertex text call (no retry ladder, no fallback).
-
-    A 200 whose candidate stopped at the output ceiling is retried ONCE
-    with double the budget (capped at 65536): a whole-course structuring
-    ask legitimately outgrows the default, and the truncated body is
-    unusable JSON anyway.
+    Keys rotate in turn: a 429/401/403/503 puts that (key, model) pair on
+    cooldown and the next free key gets the call. A 200 whose candidate
+    stopped at the output ceiling is retried ONCE with double the budget
+    (capped at 65536): a whole-course structuring ask legitimately
+    outgrows the default, and the truncated body is unusable JSON anyway.
+    An explicit `api_key` means exactly that one key, no rotation.
     """
-    result = native_chat_detailed(
-        model=model, api_key=api_key, prompt=prompt, max_tokens=max_tokens,
-        images=None, pre_send=lambda payload, endpoint: None,
-        timeout=timeout)
-    if (retry_truncated and result.get("status") == "truncated"
-            and max_tokens < 65536):
-        # a whole-course structuring ask can outgrow the default budget;
-        # the truncated body is unusable JSON, so retry once with more room
-        return native_text_call(
-            prompt, model=model, api_key=api_key,
-            max_tokens=min(65536, max_tokens * 2), timeout=timeout,
-            retry_truncated=False)
-    if result.get("status_code") != 200 or not result.get("text"):
+    model = model or config.GEMINI_MODEL
+    keys = [api_key] if api_key else _get_keys()
+    failures: list[str] = []
+    for key in keys:
+        if api_key is None and _is_cooling_down(key, model):
+            continue
+        result = native_chat_detailed(
+            model=model, api_key=key, prompt=prompt, max_tokens=max_tokens,
+            images=images, pre_send=lambda payload, endpoint: None,
+            timeout=timeout)
+        if (retry_truncated and result.get("status") == "truncated"
+                and max_tokens < 65536):
+            # a whole-course structuring ask can outgrow the default
+            # budget; the truncated body is unusable JSON, so retry once
+            # with more room -- same key, it answered, it just ran out
+            return native_text_call(
+                prompt, model=model, api_key=key,
+                max_tokens=min(65536, max_tokens * 2), timeout=timeout,
+                images=images, retry_truncated=False)
+        if result.get("status_code") == 200 and result.get("text"):
+            _clear_free_503(model)
+            return result["text"]
+        status_code = result.get("status_code")
+        failures.append(f"{status_code} {str(result.get('status'))[:60]}")
+        if api_key is None and status_code in (401, 403, 429, 503):
+            delay = result.get("retry_after")
+            _mark_cooldown(
+                key, model,
+                float(delay) if isinstance(delay, (int, float))
+                else (60.0 if status_code == 429 else 300.0))
+            continue
+        break
+    if not failures:
         raise RuntimeError(
-            f"native vertex failed: HTTP {result.get('status_code')} "
-            f"{str(result.get('status'))[:80]}")
-    usage = result.get("usage") or {}
-    try:
-        import request_ledger as _rl
-        cost = _rl.compute_vertex_cost(
-            int(usage.get("prompt_tokens") or 0),
-            int(usage.get("candidates_token_count")
-                or usage.get("completion_tokens") or 0))
-    except Exception:  # noqa: BLE001 -- accounting must not break the call
-        cost = 0.0
-    try:
-        os.makedirs(os.path.dirname(_NATIVE_SPEND_FILE), exist_ok=True)
-        with open(_NATIVE_SPEND_FILE, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps({
-                "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                "cost_usd": cost, "model": model,
-                "prompt_tokens": usage.get("prompt_tokens"),
-                "completion_tokens": usage.get("completion_tokens"),
-            }) + "\n")
-    except OSError:
-        pass
-    if _native_spend() > _NATIVE_SPEND_CAP_USD:
-        raise RuntimeError(
-            f"native vertex spend cap reached (${_native_spend():.2f} > "
-            f"${_NATIVE_SPEND_CAP_USD:.2f})")
-    return result["text"]
+            f"native call: every free key is cooling down for {model}")
+    raise RuntimeError(
+        f"native call failed for {model}: {'; '.join(failures)}")
 
 
 def native_json_call(prompt: str, **kwargs) -> Any:
-    """Native Vertex text call, parsed as JSON (the repo's salvage ladder:
+    """Native text call, parsed as JSON (the repo's salvage ladder:
     strict -> fenced block -> json_repair)."""
     import json_repair
     text = native_text_call(prompt, **kwargs)
@@ -1045,4 +831,5 @@ def native_json_call(prompt: str, **kwargs) -> Any:
     try:
         return json_repair.loads(block if isinstance(block, str) else text)
     except Exception:  # noqa: BLE001
-        raise RuntimeError("native json call: unparseable response")
+        raise RuntimeError(
+            "native json call: unparseable response") from None

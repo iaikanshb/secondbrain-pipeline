@@ -2,9 +2,9 @@
  "schema": "secondbrain.vault-readiness-v2/1",
  "date": "2026-10-30",
  "policy": "docs/TEACHING_POLICY_V2.md",
- "authorization": "user grants 2026-10-25..27: full automated fresh-vault build; gemini-3.8-flash only; Vertex ADC paid overflow <= $15; z.ai subscription when Gemini keys exhausted",
+ "authorization": "user grants 2026-10-25..27: full automated fresh-vault build; gemini-3.8-flash only; paid ADC overflow <= $15; z.ai subscription when Gemini keys exhausted",
  "fresh_vault": "/home/iaikansh/Documents/second-brain-v2",
- "model_pinning": "every generated note authored by gemini-3.8-flash (free AI Studio keys -> Vertex ADC spillover -> z.ai subscription fallback for text); no 3.5/3.7 fallback anywhere",
+ "model_pinning": "every generated note authored by gemini-3.8-flash (free AI Studio keys -> paid ADC spillover -> z.ai subscription fallback for text); no 3.5/3.7 fallback anywhere",
  "courses": {
   "CMM": {
    "notes_published": 171,
@@ -69,7 +69,7 @@
   "notes_without_source": 0,
   "layout": "standard (00-Inbox-Lectures, 01-Notes, 02-Resources, 03-Attachments, 04-Practice, 05-MOCs, 06-Flashcards, Templates)"
  },
- "vertex_spend_note": "paid-lane spend tracked by request_ledger (fail-closed at the $15.00 cap)",
+ "paid_lane_spend_note": "paid-lane spend tracked by request_ledger (fail-closed at the $15.00 cap)",
  "known_limitations": [
   "practice files built from published-note frontmatter (the seeded course areas cannot drive the original practice lane proposal graph)",
   "4 wikilinks inside filenames containing [RFC ...] brackets are flagged by naive link regexes but resolve in Obsidian"
@@ -95,6 +95,6 @@
   },
   "registry": "linking/ in the vault repo (concepts, canon, decisions with reasons+audit verdicts, bridges, run manifests)",
   "future_decks": "incremental: new notes get map+judge; only notes sharing a canonical concept are re-judged; zero calls for unchanged notes",
-  "cost": "vertex $5.50 of $30 cap during build; pipeline now defaults to free AI Studio keys only (paid lane requires SECONDBRAIN_ALLOW_VERTEX=1)"
+  "cost": "paid lane $5.50 of $30 cap during build; pipeline now defaults to free AI Studio keys only (the paid lane was removed)"
  }
 }

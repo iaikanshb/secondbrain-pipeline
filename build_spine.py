@@ -112,7 +112,7 @@ def build_prompt(area: str) -> tuple[str, list[dict[str, Any]]]:
 
 
 def _validate(raw: Any, records: list[dict[str, Any]],
-              area: str) -> list[dict[str, Any]]:
+              area: str) -> tuple[list[dict[str, Any]], list[list[str]]]:
     if not isinstance(raw, list) or not raw:
         raise ValueError(f"{area}: spine model returned no concept array")
     known = {r["page_id"] for r in records}
@@ -162,7 +162,7 @@ def _validate(raw: Any, records: list[dict[str, Any]],
     pruned: list[list[str]] = []
     while True:
         state: dict[str, int] = {}  # 1=on-stack 2=done
-        cycle_edge = None
+        cycle_edge: tuple[str, str] | None = None
 
         def _walk(node: str, path: list[str]) -> None:
             nonlocal cycle_edge
@@ -229,7 +229,7 @@ def run(area: str, refresh: bool = False,
     prompt, records = build_prompt(area)
     # a whole-course structuring prompt is tens of thousands of tokens:
     # the default 90s read timeout times out before the model answers
-    # native Vertex lane (the ordinary route's failure ceiling
+    # native text lane (the ordinary route's failure ceiling
     # self-perpetuates); a whole-course structuring prompt needs minutes
     call = caller or (lambda p: gemini_client.native_json_call(
         p, max_tokens=24576, timeout=900))
@@ -248,7 +248,9 @@ def run(area: str, refresh: bool = False,
             concepts, pruned = _validate(raw, records, area)
             break
         except ValueError as exc:
-            last_error, concepts, pruned = exc, [], []
+            last_error = exc
+            concepts: list[dict[str, Any]] = []
+            pruned: list[list[str]] = []
     else:
         raise last_error or ValueError("spine: no answer")
     for concept in concepts:

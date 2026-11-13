@@ -492,7 +492,7 @@ def run(area: str = AREA, limit: int = 20,
     else:
         result = slice_assess.run(root=area, dispatch=True,
                                   recovery_round=20, transport="native",
-                                  model="gemini-flash-latest",
+                                  model="gemini-4-hydrogen",
                                   only_pages=batch)
     verdicts: dict[str, Any] = {}
     for page_id in batch:

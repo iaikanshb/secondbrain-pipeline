@@ -40,7 +40,7 @@ import protected_route  # noqa: E402
 import slice_assess  # noqa: E402
 import vault_staging as vs  # noqa: E402
 
-AUTHOR_MODEL = "gemini-flash-latest"
+AUTHOR_MODEL = config.AI_MODEL
 
 AUTHOR_PROMPT = """You are authoring a connected concept note for EXACTLY ONE lecture
 page. The ORIGINAL PAGE IMAGE accompanies this prompt and is the ULTIMATE

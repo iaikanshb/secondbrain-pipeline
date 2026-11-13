@@ -6,8 +6,14 @@ creation/text role and logs failovers.
 """
 import os
 
-ROLES: dict[str, str] = {"creation": "gemini"}
-FALLBACKS: dict[str, list[str]] = {"creation": ["zai"]}
+import config
+
+# The chain is configured once, in config.py's CLOUD AI block.
+ROLES: dict[str, str] = {
+    role: providers[0] for role, providers in config.AI_PROVIDER_CHAIN.items()}
+FALLBACKS: dict[str, list[str]] = {
+    role: list(providers[1:]) for role, providers in
+    config.AI_PROVIDER_CHAIN.items()}
 
 
 def _text_gemini(prompt: str, json_mode: bool,
@@ -24,9 +30,10 @@ def _text_gemini(prompt: str, json_mode: bool,
         **kwargs))
 
 
-def _text_zai(prompt: str, json_mode: bool) -> str:
+def _text_zai(prompt: str, json_mode: bool,
+              timeout: int | None = None) -> str:
     import zai_client
-    return zai_client.chat(prompt)
+    return zai_client.chat(prompt, timeout=timeout or 120)
 
 
 _TEXT = {"gemini": _text_gemini, "zai": _text_zai}

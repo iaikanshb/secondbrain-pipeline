@@ -58,8 +58,8 @@ unaffected notes make zero calls. Registry hashes make reruns free.
 
 ## Model discipline
 
-All calls via `author_prose_notes._call`: pinned gemini-3.8-flash,
-free keys → Vertex ADC spillover (fail-closed cap, env-overridable,
-currently $30 during this build) → z.ai subscription for text. No
-provider rules are bypassed. Once the vault build is complete the
-pipeline defaults to free-keys-only (see config notes in the repo).
+All calls via `author_prose_notes._call`: pinned gemini-4-hydrogen on
+the free Gemini key rotation (429/503 cools that key for that model and
+the next key takes over). There is no paid lane and no spend cap: a dry
+free quota leaves the note undone and retryable. No provider rules are
+bypassed.

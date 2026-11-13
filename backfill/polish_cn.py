@@ -107,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 4+5. note-level cleanup (concept notes only)
     names = _md_names(notes_dir)
-    pruned = relabelled = 0
+    pruned_links = relabelled = 0
     for name in sorted(os.listdir(notes_dir)):
         if not name.endswith(".md"):
             continue
@@ -119,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         # embed (`![[x.png]]`) or a reference to a real file -- those are
         # not note links, and stripping them is how 80 figures broke.
         def _unwrap(m: re.Match) -> str:
-            nonlocal pruned
+            nonlocal pruned_links
             target = m.group(1).strip()
             label = m.group(2) or target
             if m.start() and text[m.start() - 1] == "!":
@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
                 return m.group(0)
             if target in names:
                 return m.group(0)
-            pruned += 1
+            pruned_links += 1
             return label
         text = re.sub(r"\[\[([^\]|#]+)(?:\|([^\]]+))?\]\]", _unwrap, text)
         # 5: `>[!abstract]` is not a callout in Obsidian -- it needs the
@@ -145,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
         open(path, "w", encoding="utf-8").write(text)
         relabelled += 1
     report["notes_cleaned"] = relabelled
-    report["dead_links_unwrapped"] = pruned
+    report["dead_links_unwrapped"] = pruned_links
 
     # 6. study plan
     import study_plan

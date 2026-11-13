@@ -32,25 +32,24 @@ import datetime
 import json
 import os
 import threading
+import uuid
+from typing import Any
+
+import config  # the one place the model lane is configured
 
 _APPEND_LOCK = threading.Lock()
-import uuid
-from typing import Any, Dict, Optional, Set
 
-LEDGER_PATH = os.environ.get(
-    "REQUEST_LEDGER_PATH",
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs",
-                 "request_ledger.jsonl"))
+LEDGER_PATH = os.environ.get("REQUEST_LEDGER_PATH", config.AI_LEDGER_FILE)
 
 SCHEMA = "secondbrain-request-ledger/1"
 
 
 def _now_iso() -> str:
-    return datetime.datetime.now(datetime.timezone.utc).strftime(
+    return datetime.datetime.now(datetime.UTC).strftime(
         "%Y-%m-%dT%H:%M:%SZ")
 
 
-def _append(record: Dict[str, Any], path: Optional[str] = None) -> None:
+def _append(record: dict[str, Any], path: str | None = None) -> None:
     """Append one record.  Failures are raised: the caller must not send an
     uncounted request."""
     target = path or LEDGER_PATH
@@ -146,107 +145,13 @@ DEFAULT_LIMITS = {
     "max_attempts": 1500,
 }
 
-# Hard cumulative spend cap for Vertex AI spillover (USD).
-# user authorization 2026-10-29: ceiling raised 15 -> 30 USD for the
-# linking build; the vault build itself must finish inside it and the
-# pipeline returns to free-keys-only once the build is complete.
-VERTEX_SPEND_CAP_USD = float(os.environ.get("VERTEX_SPEND_CAP_USD", "30"))
-VERTEX_RATES_PER_1K = {
-    "input": 0.00015,
-    "output": 0.00060,
-}
-
-
-def compute_vertex_cost(prompt_tokens: int, completion_tokens: int) -> float:
-    """Calculate USD cost for Vertex AI Flash calls."""
-    return (
-        (max(0, int(prompt_tokens)) / 1000.0) * VERTEX_RATES_PER_1K["input"]
-        + (max(0, int(completion_tokens)) / 1000.0) * VERTEX_RATES_PER_1K["output"]
-    )
-
-
-def vertex_spend_summary(path: str | None = None) -> dict[str, Any]:
-    """Cumulative all-time Vertex AI spend from the request ledger.
-
-    Held (unsettled) attempts retain their full reserved_usd; settled
-    attempts use their settled cost_usd (or 0.0 for verified 429/401/403
-    no-generation failures).
-    """
-    target = path or LEDGER_PATH
-    attempts: dict[str, float] = {}
-    settled: dict[str, float] = {}
-    prompt_total = 0
-    completion_total = 0
-    try:
-        with open(target, encoding="utf-8") as handle:
-            for line in handle:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    record = json.loads(line)
-                except ValueError:
-                    continue
-                ev = record.get("event")
-                aid = record.get("id")
-                if not isinstance(aid, str):
-                    continue
-                if ev == "attempt" and record.get("provider") == "vertex":
-                    res = record.get("reserved_usd", 0.005)
-                    attempts[aid] = float(res) if isinstance(res, (int, float)) else 0.005
-                elif ev == "result" and aid in attempts:
-                    c = record.get("cost_usd")
-                    if isinstance(c, (int, float)):
-                        settled[aid] = float(c)
-                    elif record.get("outcome") == "ok":
-                        pt = record.get("prompt_tokens", 0)
-                        ct = record.get("completion_tokens", 0)
-                        settled[aid] = compute_vertex_cost(pt, ct) if (pt or ct) else attempts[aid]
-                    else:
-                        settled[aid] = 0.0
-                    pt = record.get("prompt_tokens", 0)
-                    ct = record.get("completion_tokens", 0)
-                    if isinstance(pt, int) and pt > 0:
-                        prompt_total += pt
-                    if isinstance(ct, int) and ct > 0:
-                        completion_total += ct
-    except FileNotFoundError:
-        pass
-    settled_usd = sum(settled.values())
-    held_usd = sum(v for k, v in attempts.items() if k not in settled)
-    total_usd = settled_usd + held_usd
-    return {
-        "total_usd": round(total_usd, 6),
-        "settled_usd": round(settled_usd, 6),
-        "held_usd": round(held_usd, 6),
-        "cap_usd": VERTEX_SPEND_CAP_USD,
-        "remaining_usd": round(max(0.0, VERTEX_SPEND_CAP_USD - total_usd), 6),
-        "vertex_attempts": len(attempts),
-        "prompt_tokens": prompt_total,
-        "completion_tokens": completion_total,
-    }
-
-
-def enforce_vertex_budget(reserved_usd: float = 0.005,
-                          cap_usd: float | None = None,
-                          path: str | None = None) -> dict[str, Any]:
-    """Fail closed before sending a Vertex request if spend + reservation > cap ($15 USD)."""
-    limit = float(cap_usd if cap_usd is not None else VERTEX_SPEND_CAP_USD)
-    summary = vertex_spend_summary(path)
-    if summary["total_usd"] + reserved_usd > limit:
-        raise BudgetExceeded(
-            f"Vertex AI spend cap reached (${summary['total_usd']:.4f} + "
-            f"${reserved_usd:.4f} > ${limit:.2f} USD cap): refusing paid request"
-        )
-    return summary
-
 BUDGET_POLICY_PATH = os.environ.get(
     "REQUEST_BUDGET_PATH",
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs",
                  "request_budget.json"))
 
 
-def load_limits(path: Optional[str] = None) -> Dict[str, Any]:
+def load_limits(path: str | None = None) -> dict[str, Any]:
     """The effective ceilings: the policy file's values over the defaults.
 
     Only known keys are read, and only integers are accepted; a malformed
@@ -269,8 +174,8 @@ def load_limits(path: Optional[str] = None) -> Dict[str, Any]:
     return limits
 
 
-def liabilities(path: Optional[str] = None, window_seconds: Optional[int] = None,
-                now: Optional[float] = None) -> Dict[str, Any]:
+def liabilities(path: str | None = None, window_seconds: int | None = None,
+                now: float | None = None) -> dict[str, Any]:
     """The accumulated liabilities of the ordinary route.
 
     ``failed``  attempts that were refused or errored,
@@ -325,8 +230,8 @@ def liabilities(path: Optional[str] = None, window_seconds: Optional[int] = None
             "held": len(attempted - settled), "window_seconds": window}
 
 
-def enforce(path: Optional[str] = None, limits: Optional[Dict[str, Any]] = None
-            ) -> Dict[str, Any]:
+def enforce(path: str | None = None, limits: dict[str, Any] | None = None
+            ) -> dict[str, Any]:
     """Fail closed when the ordinary route exceeded an authorized ceiling.
 
     Returns the current liabilities when the route may continue, and raises
@@ -356,7 +261,7 @@ def enforce(path: Optional[str] = None, limits: Optional[Dict[str, Any]] = None
     return current
 
 
-def summarize(path: Optional[str] = None) -> Dict[str, Any]:
+def summarize(path: str | None = None) -> dict[str, Any]:
     """Aggregate the ledger: attempts, settled outcomes and held attempts.
 
     An attempt without a matching result is HELD (unknown), never free.
@@ -364,8 +269,8 @@ def summarize(path: Optional[str] = None) -> Dict[str, Any]:
     target = path or LEDGER_PATH
     attempts = 0
     results = {"ok": 0, "failed": 0, "unknown": 0}
-    settled_ids: Set[str] = set()
-    attempted_ids: Set[str] = set()
+    settled_ids: set[str] = set()
+    attempted_ids: set[str] = set()
     try:
         with open(target, encoding="utf-8") as handle:
             for line in handle:

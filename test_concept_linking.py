@@ -163,6 +163,95 @@ class TestInject(unittest.TestCase):
         self.assertEqual(stats["inline"], 0)
 
 
+class TestStaleRegistry(unittest.TestCase):
+    """A registry entry outlives its note (concept notes supersede the
+    per-slide ones).  Joining on those entries handed the judge 10,561
+    candidates that no longer exist and it died on the first one."""
+
+    def test_superseded_notes_are_never_candidates(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        vault = make_vault(tmp, {"A.md": NOTE_A, "B.md": NOTE_B})
+        cl._dump_json(cl._reg_path(vault, "concepts.json"), {
+            "A": {"keys": [{"name": "motor recruitment"}]},
+            "B": {"keys": [{"name": "motor recruitment"}]},
+            "Old Slide 3": {"keys": [{"name": "motor recruitment"}]},
+        })
+        cl._dump_json(cl._reg_path(vault, "canon.json"),
+                      {"motor recruitment": "motor recruitment"})
+        cands = cl.candidates_for(vault)
+        self.assertEqual(sorted(cands), ["A", "B"])
+        self.assertNotIn("Old Slide 3", cands["A"])
+        self.assertEqual(cl.canonical_keys(vault)["A"],
+                         {"motor recruitment"})
+
+    def test_judge_is_never_offered_a_missing_note(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        vault = make_vault(tmp, {"A.md": NOTE_A, "B.md": NOTE_B})
+        cl._dump_json(cl._reg_path(vault, "concepts.json"), {
+            "A": {"keys": [{"name": "motor recruitment"}]},
+            "Gone": {"keys": [{"name": "motor recruitment"}]},
+        })
+        cl._dump_json(cl._reg_path(vault, "canon.json"),
+                      {"motor recruitment": "motor recruitment"})
+        seen = []
+
+        def fake(prompt):
+            seen.append(prompt)
+            return {"links": []}
+
+        with mock.patch.object(cl, "_model_json", side_effect=fake):
+            stats = cl.stage4_judge(vault)
+        self.assertEqual(stats["judged"], 1)  # only the note on disk
+        self.assertTrue(all("Gone" not in p for p in seen))
+
+
+class TestRunScope(unittest.TestCase):
+    """run(only=[...]) scopes the MAP, not the judge: a note published
+    today must be able to link to an older note and vice versa."""
+
+    def test_only_maps_this_course_but_judges_changed_old_notes(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        vault = make_vault(tmp, {"A.md": NOTE_A, "B.md": NOTE_B})
+        # A was judged earlier against an EMPTY candidate set
+        cl._dump_json(cl._reg_path(vault, "concepts.json"), {
+            "A": {"keys": [{"name": "motor recruitment",
+                             "gloss": "order of firing"}]}})
+        cl._dump_json(cl._reg_path(vault, "canon.json"),
+                      {"motor recruitment": "motor recruitment"})
+        cl._dump_json(cl._reg_path(vault, "link-decisions.json"), {
+            "A": {"candidates_hash": cl._hash_candidates([]),
+                  "links": [], "applied": True}})
+
+        def fake(prompt):
+            if "NOTE TITLE: Note B" in prompt:
+                return {"concepts": [{"name": "motor recruitment",
+                                       "gloss": "order of firing"}],
+                        "analogies": []}
+            if 'NOTE A — "Note A"' in prompt:
+                return {"links": [{"target": "Note B",
+                                   "anchor": "input resistance is high",
+                                   "reason": "B generalises A's mechanism",
+                                   "same_concept": False,
+                                   "placement": "inline"}]}
+            if "independent reviewer" in prompt:
+                return [{"i": 0, "verdict": "help", "why": "deepens"}]
+            return {"links": []}
+
+        # bridges would need a real model call; no same_concept link here
+        with mock.patch.object(cl, "_model_json", side_effect=fake):
+            stats = cl.run(vault, only=["B"])
+        self.assertEqual(stats["map"]["mapped"], 1)   # B only
+        self.assertGreaterEqual(stats["judge"]["judged"], 1)
+        self.assertEqual(stats["inject"]["inline"], 1)
+        with open(os.path.join(vault, "01-Notes", "A.md"),
+                  encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("[[B|input resistance is high]]", text)
+
+
 class TestStageFlow(unittest.TestCase):
     """stage1/4/5 with the model monkeypatched: registry bookkeeping."""
 
@@ -252,6 +341,24 @@ class TestMocSelection(unittest.TestCase):
         self.assertIn("g", text)
         self.assertFalse(os.path.exists(
             os.path.join(vault, "05-MOCs", "Concept - lonely concept.md")))
+
+    def test_mocs_keep_their_properties(self):
+        """A re-render must not strip the frontmatter the vault filters on."""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        vault = make_vault(tmp, {n + ".md": NOTE_A for n in "AB"})
+        concepts = {n: {"keys": [{"name": "motor recruitment",
+                                  "gloss": "g"}]} for n in "AB"}
+        cl._dump_json(cl._reg_path(vault, "concepts.json"), concepts)
+        cl._dump_json(cl._reg_path(vault, "canon.json"), {})
+        cl.write_concept_mocs(vault)
+        for name in ("Concept - motor recruitment.md", "Concept Index.md"):
+            path = os.path.join(vault, "05-MOCs", name)
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            self.assertTrue(text.startswith("---\ntitle: "), name)
+            self.assertIn("\ntype: moc\n", text)
+            self.assertIn("\nstatus: clean\n", text)
 
 
 if __name__ == "__main__":

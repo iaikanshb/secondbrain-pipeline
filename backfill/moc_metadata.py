@@ -21,11 +21,16 @@ import sys
 
 
 def _courses_from_catalog(catalog: dict, deck: str) -> str | None:
+    """The course that owns a deck.  The MOC title drops the file's
+    extension (`CN_L6 MOC` for `CN_L6.pdf`), so compare stems -- matching
+    the raw names made every such deck fall back to whichever course area
+    was being processed, which mislabelled 15 CN deck MOCs as EVS."""
+    stem = os.path.splitext(deck)[0]
     for course, spec in catalog.items():
         names = list(spec.get("decks") or []) + [spec.get("textbook") or ""] \
             + list(spec.get("readings") or []) + list(spec.get("practice") or [])
-        if deck in names:
-            return course
+        if any(os.path.splitext(str(n))[0] == stem for n in names if n):
+            return str(course)
     return None
 
 
@@ -47,7 +52,7 @@ def main(argv: list[str] | None = None) -> int:
     syllabus_path = os.path.join(area, "syllabus-manifest.json")
     syllabus = json.load(open(syllabus_path, encoding="utf-8")) \
         if os.path.exists(syllabus_path) else {"concepts": []}
-    course = syllabus.get("course") or "?"
+    course: str = str(syllabus.get("course") or "?")
 
     tagged = 0
     for name in sorted(os.listdir(mocs)):

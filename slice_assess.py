@@ -42,7 +42,7 @@ SLICE_ROOT = os.path.expanduser(
 RESEARCH_ROOT = os.path.expanduser("~/.local/state/secondbrain-development")
 
 # the model the accepted dispatcher pins for the guarded Gemini path
-SLICE_MODEL = "gemini-flash-latest"
+SLICE_MODEL = config.AI_MODEL
 
 # the area whose authored/practice sections the assessment reads (set per run)
 ACTIVE_ROOT = SLICE_ROOT
@@ -492,11 +492,10 @@ def _guard(root: str, policy: dict[str, Any],
     except OSError as exc:
         raise RuntimeError(f"cannot create run dir {run_dir}: {exc}") \
             from exc
-    # Only v2-course-* build areas raise the ceiling to the $15.00 Vertex
-    # budget; slice and whole-course roots keep the policy's exact caps.
-    is_v2_course = os.path.basename(os.path.abspath(root)).startswith("v2-course-")
-    tok_cap = max(int(policy["caps"]["total_tokens"]), 20_000_000) if is_v2_course else policy["caps"]["total_tokens"]
-    usd_cap = max(float(policy["caps"]["spend_cap"]), 15.0) if is_v2_course else policy["caps"]["spend_cap"]
+    # The free AI Studio keys are the whole budget: the ceilings stay at
+    # the policy's exact caps.
+    tok_cap = int(policy["caps"]["total_tokens"])
+    usd_cap = float(policy["caps"]["spend_cap"])
     return RequestGuard(
         state_dir=run_dir, rates=policy["rates_shadow"],
         max_attempts=policy["caps"]["max_cost_bearing_attempts"],
@@ -506,31 +505,18 @@ def _guard(root: str, policy: dict[str, Any],
 
 
 def load_keys() -> list[str]:
-    """The authorized free Gemini keys, plus the Vertex ADC spillover sentinel
-    when running inside a v2-course-* build area.
+    """The authorized free Gemini keys, period.
 
     The rotation-key file lives outside this checkout; it is read, never
     copied, and the keys are never printed, logged or stored.
     """
-    # v2-course-* (old lane) AND v2-concepts-* (concept lane) areas get
-    # the Vertex sentinel: the concept area was silently excluded and its
-    # assessment froze solid when the free lane went down (2026-11-06:
-    # 515 sent_ambiguous, zero verdicts)
-    is_v2_course = os.path.basename(os.path.abspath(ACTIVE_ROOT)).startswith(
-        ("v2-course-", "v2-concepts-"))
     old = config.EXTRA_GEMINI_KEYS_FILES
     try:
         config.EXTRA_GEMINI_KEYS_FILES = (
             *old, "/home/iaikansh/secondbrain-pipeline/gemini_keys.txt")
-        keys = config.load_gemini_keys(include_vertex=is_v2_course)
+        keys = config.load_gemini_keys()
     finally:
         config.EXTRA_GEMINI_KEYS_FILES = old
-    # user authorization 2026-10-27: when the free keys' quota is dry, the
-    # paid Vertex lane serves immediately instead of after a full dry cycle
-    if os.environ.get("SECONDBRAIN_VERTEX_FIRST") == "1":
-        sentinel = getattr(config, "VERTEX_SENTINEL", "vertex:adc")
-        keys = ([sentinel] + [k for k in keys if k != sentinel]
-                if sentinel in keys else keys)
     return keys
 
 

@@ -2,7 +2,7 @@
 """concept_linking.py — model-judged concept links for the V2 vault.
 
 Replaces the retired string-matcher (link_enrichment.inject_wikilinks):
-every note-to-note link is decided by gemini-3.8-flash with a written
+every note-to-note link is decided by gemini-4-hydrogen with a written
 reason and must survive an independent audit judgment before it is
 injected.  No similarity heuristics anywhere: candidate sets are built
 by exact-joining notes over concepts the model itself declared and a
@@ -26,9 +26,9 @@ Derived artifacts (deterministic, free): 05-MOCs/Concept - *.md pages,
 the Concept Index hub, and capped model-authored bridge notes for
 concepts taught by several courses.
 
-The model lane is author_prose_notes._call: pinned gemini-3.8-flash
-through the accepted provider chain (free keys -> Vertex ADC spill ->
-z.ai subscription for text), so no provider rules are bypassed.
+The model lane is author_prose_notes._call: pinned gemini-4-hydrogen
+through the accepted provider chain (free AI Studio keys, rotated on
+429/503; there is no paid lane), so no provider rules are bypassed.
 """
 from __future__ import annotations
 
@@ -273,8 +273,15 @@ def stage2_canon(vault: str) -> dict[str, Any]:
 def canonical_keys(vault: str) -> dict[str, set[str]]:
     concepts = _load_json(_reg_path(vault, "concepts.json"), {})
     canon = _load_json(_reg_path(vault, "canon.json"), {})
+    live = {f[:-3] for f in note_files(vault)}
     out: dict[str, set[str]] = {}
     for base, entry in concepts.items():
+        # A registry entry outlives its note (concept notes supersede the
+        # per-slide ones).  Joining on those entries offered the judge
+        # 10,561 candidates that no longer exist and crashed it on the
+        # first one -- only notes on disk can be candidates.
+        if base not in live:
+            continue
         keys = {canon.get(k["name"], k["name"]) for k in _keys_of(entry)}
         out[base] = keys
     return out
@@ -734,6 +741,29 @@ def write_bridges(vault: str) -> dict[str, Any]:
     return stats
 
 
+def _moc_frontmatter(title: str, courses: list[str],
+                     kind: str = "concept") -> str:
+    """The properties every MOC carries (same shape moc_metadata.py wrote).
+
+    Emitted here so rendering a MOC never strips its properties: the vault
+    filters on `course:`, and a bare MOC renders as an empty node.
+    """
+    course = courses[0] if len(courses) == 1 else "multi"
+    tags = "[moc]"
+    if kind == "concept":
+        tags = "[moc, concept]"
+    listing = "[" + ", ".join(courses) + "]"
+    return ("---\n"
+            f"title: {title}\n"
+            "type: moc\n"
+            f"course: {course}\n"
+            f"courses: {listing}\n"
+            f"tags: {tags}\n"
+            "created: '2026-01-01'\n"
+            "status: clean\n"
+            "---\n\n")
+
+
 def write_concept_mocs(vault: str) -> dict[str, Any]:
     ckeys = canonical_keys(vault)
     concepts = _load_json(_reg_path(vault, "concepts.json"), {})
@@ -785,6 +815,7 @@ def write_concept_mocs(vault: str) -> dict[str, Any]:
         if os.path.exists(path):
             with open(path, encoding="utf-8") as handle:
                 current = handle.read()
+        content = _moc_frontmatter(canonical, courses) + content
         if current != content:
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(content)
@@ -793,6 +824,7 @@ def write_concept_mocs(vault: str) -> dict[str, Any]:
                            f"{len(courses)} courses)")
     index = "# Concept index\n\n" + "\n".join(index_lines) + "\n"
     ipath = os.path.join(mocs, "Concept Index.md")
+    index = _moc_frontmatter("Concept Index", [], kind="index") + index
     icurrent = ""
     if os.path.exists(ipath):
         with open(ipath, encoding="utf-8") as handle:
@@ -855,9 +887,13 @@ def run(vault: str = VAULT, only: list[str] | None = None,
     out: dict[str, Any] = {}
     out["map"] = stage1_map(vault, only, limit)
     out["canon"] = stage2_canon(vault)
-    out["judge"] = stage4_judge(vault, only, limit)
+    # judge/inject are NOT scoped by `only`: their candidates hash already
+    # makes them incremental (an unchanged candidate set costs zero calls),
+    # and scoping them means a note published today can never gain a link
+    # to a note a later course publishes.
+    out["judge"] = stage4_judge(vault, None, limit)
     out["audit"] = stage5_audit(vault, limit)
-    out["inject"] = stage6_inject(vault, only)
+    out["inject"] = stage6_inject(vault, None)
     if do_bridges:
         out["bridges"] = write_bridges(vault)
     out["mocs"] = write_concept_mocs(vault)

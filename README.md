@@ -36,10 +36,13 @@ PDF deck ──► page analysis ──► teaching notes ──► SUPPORTED ga
   must survive an independent audit judgment. No string matching, no
   similarity heuristics. Every decision (including rejections) is in the
   vault's `linking/` registry.
-- **Model discipline**: all generation pinned to one model
-  (default `gemini-3.8-flash`) through free API keys; the paid Vertex ADC
-  lane is opt-in per run (`SECONDBRAIN_ALLOW_VERTEX=1`) with a hard,
-  fail-closed spend cap.
+- **Model discipline**: one entry point, one model. `config.py`'s
+  `CLOUD AI` block is the only place the endpoint, model, key files,
+  timeouts and retry/breaker policy are set; every client and lane reads
+  `AI_MODEL` from there and nothing else pins a model. The lane runs on
+  the free Gemini API keys, rotated on 429/503. There is no paid lane and
+  no spend cap: nothing to opt into. When the free quota is dry the work
+  stays undone and retryable.
 
 ## Setup
 

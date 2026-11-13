@@ -47,6 +47,8 @@ def existing_notes() -> list[dict]:
                     fm = yaml.safe_load(content[3:end]) or {}
                 except yaml.YAMLError:
                     fm = {}
+                if not isinstance(fm, dict):
+                    fm = {}  # a YAML body that is a list is not frontmatter
                 notes.append({
                     "title": fm.get("title", fname[:-3]),
                     "tags": fm.get("tags", []),
@@ -525,7 +527,7 @@ _STAGING_CATEGORIES = {"note": (lambda: config.NOTES, "note"),
 
 
 def stage_markdown(category: str, *, title: str, course: str,
-                   tags: list, source: str, created: str, status: str,
+                   tags: list, source: "str | list", created: str, status: str,
                    body: str, stage_root: str, proposal_id: str,
                    moc_type: str = "moc",
                    extra_frontmatter: list | None = None) -> dict:
@@ -665,7 +667,10 @@ def stage_markdown(category: str, *, title: str, course: str,
         "status": status,
     }
     fm.update(preserved)
-    frontmatter = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True)
+    dumped = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True)
+    if not isinstance(dumped, str):
+        raise RuntimeError("frontmatter serialization did not produce text")
+    frontmatter = dumped
     if extra_frontmatter:
         frontmatter += "\n".join(extra_frontmatter) + "\n"
     proposed = f"---\n{frontmatter}---\n\n{body}".encode("utf-8")

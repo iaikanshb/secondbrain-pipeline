@@ -38,9 +38,12 @@ never written by anything. The legacy backfill pipeline was removed
   `docs/LINKING_POLICY_V2.md`; registry lives in the vault's `linking/`).
 - All model calls go through the existing clients
   (`gemini_client.py`/`providers.py`/`zai_client.py`) with their retry/
-  rotation logic — never call APIs raw from a new script. Generation is
-  pinned to one model in `config.py`; the paid Vertex lane is opt-in
-  (`SECONDBRAIN_ALLOW_VERTEX=1`) and fail-closed at its spend cap.
+  rotation logic — never call APIs raw from a new script. The lane is
+  configured in exactly one place: the `CLOUD AI` block in `config.py`
+  (endpoint, model, key files, cooldown/ledger paths, timeouts, breaker).
+  Modules import `config.AI_MODEL`; never pin a model tag of their own,
+  and never add an alias/fallback tag. The rotation is the whole lane: a
+  dry quota leaves work undone and retryable rather than paying for it.
 - Vault writes go through `vault_staging.py`/`protected_route.py` (staged,
   journaled) or `vault.py` helpers — never raw file writes.
 - Fail loudly: a missing backend or bad page leaves work undone and

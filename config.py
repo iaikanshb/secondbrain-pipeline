@@ -13,15 +13,20 @@ def _load_dotenv() -> None:
     env_path = os.path.join(PROJECT_ROOT, ".env")
     if not os.path.exists(env_path):
         return
-    with open(env_path, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, _, value = line.partition("=")
-            key = key.strip()
-            if key and key not in os.environ:
-                os.environ[key] = value.strip()
+    try:
+        with open(env_path, encoding="utf-8") as f:
+            lines = f.readlines()
+    except OSError as exc:
+        raise RuntimeError(
+            f"cannot read .env: {type(exc).__name__}") from exc
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if key and key not in os.environ:
+            os.environ[key] = value.strip()
 
 
 _load_dotenv()
@@ -79,30 +84,67 @@ MAX_FILE_FAILURES = 3
 FAILURE_STATE_FILE = os.path.join(PROJECT_ROOT, "ingest_failures.json")
 
 
-# USER DECISION (22 October 2026): use gemini-flash-latest for EVERY key.
-# No other model tag is used in this lane -- not gemini-flash-lite-latest,
-# not the 3.x tags. Quota is tracked per (key, model): on 22 October the
-# flash-lite bucket was exhausted across all six rotation keys (ledger:
-# six distinct key_ids, 429 each), while gemini-flash-latest answered 429
-# on the one key tried before the ledger's own attempt ceiling stopped the
-# rotation -- so the tag is live and its bucket is a SEPARATE one. Keeping
-# one tag means every key is tried against the same bucket, and the
-# rotation is not diluted across tags whose buckets are already dry.
-GEMINI_MODEL = "gemini-3.8-flash"
+# ==========================================================================
+# CLOUD AI — THE ONE PLACE the model lane is configured.
+#
+# Every model call in this pipeline (page analysis, note authoring, the
+# SUPPORTED gate, repair, spine structuring, concept linking) resolves its
+# endpoint, model, keys, timeouts and failure policy from this block.  No
+# other module may pin a model of its own: changing what the vault is built
+# with is one edit here.  USER DECISION (2026-11-11): one model, free
+# Google AI Studio keys, rotated; there is no paid lane.
+# ==========================================================================
 
-# Set at runtime by the authoring lane when the free keys live in the
-# rotation file instead of the environment. Declared here so the
-# assignment is a known module attribute.
-GEMINI_API_KEY = ""
-
-# Strict model pinning: ONLY gemini-3.8-flash is permitted across both
-# AI Studio rotation keys and Vertex AI ADC spillover. No 3.5, no 3.7.
-GEMINI_MODEL_FALLBACKS: list[str] = []
-
-GEMINI_URL = (
+# WHERE: the AI Studio generateContent surface. {model} and {key} are the
+# only substitutions; the same template serves every rotated key.
+AI_ENDPOINT = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     "{model}:generateContent?key={key}"
 )
+AI_COUNT_ENDPOINT = (
+    "https://generativelanguage.googleapis.com/v1beta/models/"
+    "{model}:countTokens"
+)
+
+# WHAT: the single pinned model for every generated artifact.
+AI_MODEL = "gemini-4-hydrogen"
+
+# Strict pinning: no alias tags, no fallback models.
+AI_MODEL_FALLBACKS: list[str] = []
+
+# WHICH KEYS: the primary key comes from GEMINI_API_KEY in the environment;
+# the first existing file here adds the rotation keys (one per line, '#'#
+# comments allowed). Local and gitignored -- never committed.
+AI_KEY_FILES = (
+    os.path.join(PROJECT_ROOT, "gemini-keys.txt"),
+    os.path.join(PROJECT_ROOT, "gemini_keys.txt"),
+)
+
+# HOW: bounded retries, per (key, model) cooldowns, and the 503 breaker.
+AI_COOLDOWN_FILE = os.path.join(PROJECT_ROOT, "key_cooldowns.json")
+AI_LEDGER_FILE = os.path.join(PROJECT_ROOT, "logs", "request_ledger.jsonl")
+AI_TIMEOUT_S = 90
+AI_ATTEMPT_HEADROOM = 3      # attempts = len(keys) + this
+AI_BREAKER_THRESHOLD = 4     # consecutive 503s before a tag counts as down
+AI_BREAKER_BASE_S = 120.0
+AI_BREAKER_CAP_S = 900.0
+AI_RETRY_BASE_S = 5.0        # 429 without RetryInfo: base * (attempt + 1)
+
+# The creation/text failover chain (providers.py) and the second provider's
+# model. z.ai is only ever reached through that chain.
+AI_PROVIDER_CHAIN = {"creation": ("gemini", "zai")}
+AI_TEXT_MODEL = "glm-5.3-flash"
+
+# Compatibility aliases: the names every existing call site already uses.
+# They ARE the block above -- never edit them, edit AI_* instead.
+GEMINI_MODEL = AI_MODEL
+GEMINI_MODEL_FALLBACKS = AI_MODEL_FALLBACKS
+GEMINI_URL = AI_ENDPOINT
+
+# Set at runtime by the authoring lane when the keys live in the rotation
+# file instead of the environment. Declared so the assignment is a known
+# module attribute.
+GEMINI_API_KEY = ""
 
 # A page's extracted text layer shorter than this is treated as "no real
 # text layer" (scanned/handwritten) rather than "typed page with little
@@ -115,43 +157,13 @@ TEXT_LAYER_MIN_CHARS = 20
 # rotation, one per line. Kept as a local, gitignored file dedicated to
 # this project rather than shared with anything else. Optional: fine for
 # this to not exist.
-EXTRA_GEMINI_KEYS_FILES = (
-    os.path.join(PROJECT_ROOT, "gemini-keys.txt"),
-    os.path.join(PROJECT_ROOT, "gemini_keys.txt"),
-)
+# Rotation keys are configured once, in AI_KEY_FILES above.
+EXTRA_GEMINI_KEYS_FILES = AI_KEY_FILES
 
-# Vertex AI ADC OAuth spillover configuration (money-saving free-first,
-# sticky-key, zero-thinking, $15.00 hard spend cap).
-VERTEX_ADC_PATH = os.path.expanduser(
-    os.environ.get(
-        "VERTEX_ADC_PATH",
-        "~/.config/gcloud/application_default_credentials.json",
-    )
-)
-VERTEX_PROJECT = os.environ.get(
-    "VERTEX_PROJECT", "project-5eec3106-c490-4fa0-98f"
-)
-VERTEX_LOCATION = os.environ.get("VERTEX_LOCATION", "global")
-VERTEX_SENTINEL = "vertex:adc"
-VERTEX_MODEL_MAP: dict[str, str] = {
-    "gemini-flash-latest": "gemini-3.8-flash",
-    "gemini-3.8-flash": "gemini-3.8-flash",
-    "gemini-flash-lite-latest": "gemini-3.8-flash",
-}
-VERTEX_SPEND_CAP_USD = float(os.environ.get("VERTEX_SPEND_CAP_USD", "15.0"))
-
-
-def has_vertex_adc() -> bool:
-    """True when a valid Google Cloud ADC file exists on disk."""
-    if os.environ.get("SECONDBRAIN_DISABLE_VERTEX", "").strip() == "1":
-        return False
-    return os.path.isfile(VERTEX_ADC_PATH)
-
-
-def load_gemini_keys(include_vertex: bool = False) -> list[str]:
+def load_gemini_keys() -> list[str]:
     """Load the primary key from the environment, plus the first available
-    local rotation-key file. When include_vertex=True and ADC credentials
-    exist, appends VERTEX_SENTINEL at the end so free keys are tried first."""
+    local rotation-key file. Free AI Studio keys only -- there is no paid
+    lane to append, and nothing to opt into."""
     keys = []
     primary_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if primary_key:
@@ -160,20 +172,16 @@ def load_gemini_keys(include_vertex: bool = False) -> list[str]:
     for keys_file in EXTRA_GEMINI_KEYS_FILES:
         if not os.path.exists(keys_file):
             continue
-        with open(keys_file) as f:
-            keys += [line.strip() for line in f if line.strip() and not line.startswith("#")]
+        try:
+            with open(keys_file) as f:
+                keys += [line.strip() for line in f
+                         if line.strip() and not line.startswith("#")]
+        except OSError as exc:
+            raise RuntimeError(
+                "cannot read the Gemini rotation-key file "
+                f"{os.path.basename(keys_file)}: {type(exc).__name__}"
+            ) from exc
         break
-
-    # The paid Vertex ADC lane is opt-in per run: SECONDBRAIN_ALLOW_VERTEX=1
-    # (or SECONDBRAIN_VERTEX_FIRST=1 during the 2026-10 build). With neither
-    # set, the pipeline runs on the free AI Studio keys alone -- by design,
-    # per the user's standing rule that the completed vault must sustain
-    # itself without paid calls.
-    vertex_allowed = os.environ.get(
-        "SECONDBRAIN_ALLOW_VERTEX",
-        os.environ.get("SECONDBRAIN_VERTEX_FIRST", "0")) == "1"
-    if include_vertex and vertex_allowed and has_vertex_adc():
-        keys.append(VERTEX_SENTINEL)
 
     keys = list(dict.fromkeys(keys))
     if not keys:
