@@ -17,10 +17,10 @@ edit those the same way. Nothing else in the codebase names a provider.
 import os
 
 ROLES: dict[str, str] = {
-    "r3": "zai",
+    "r3": "ollama-cloud",
     "arbiter": "gemini",
     "creation": "gemini",
-    "grounding": "zai",
+    "grounding": "ollama-cloud",
 }
 
 FALLBACKS: dict[str, list[str]] = {
@@ -78,6 +78,21 @@ def _text_ollama_cloud(prompt: str, json_mode: bool) -> str:
     if not text or not text.strip():
         raise RuntimeError(f"{OLLAMA_CLOUD_MODEL}: empty response")
     return text
+
+
+ARBITRATION_PROMPT = """Two transcriptions were made of the same page image; they disagree.
+
+Transcription A:
+---
+{a}
+---
+
+Transcription B:
+---
+{b}
+---
+
+Decide which transcription is correct, using ONLY what is visible in the image. Output the corrected full transcription verbatim, with no commentary."""
 
 
 _VISION = {"zai": _vision_zai, "gemini": _vision_gemini,

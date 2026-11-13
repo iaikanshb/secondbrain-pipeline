@@ -126,11 +126,10 @@ def _arbitrate_disagreement(png: "bytes | None", a: str, b: str) -> str:
     transcriber. Returns "" when unavailable (no key, quota, cap, or no
     image to re-send); the page then keeps its honest review flag."""
     global _arbitrations_used
-    import ocr
     import providers
     if png is None or _arbitrations_used >= _arbitration_cap:
         return ""
-    prompt = ocr.ARBITRATION_PROMPT.format(a=a, b=b)
+    prompt = providers.ARBITRATION_PROMPT.format(a=a, b=b)
     try:
         out = providers.arbitrate(prompt, png)
     except Exception as e:
@@ -351,9 +350,12 @@ def _assessment_flags(a: dict, page_no: int) -> "list[str]":
                     or r.startswith("repair: completeness via z.ai arbitration")
                     or r.startswith("repair: title page")
                     or r.startswith("repair: image-only page")
+                    or r.startswith("repair: blank page")
                     for r in a.get("reasons", []))
     if not txt.strip():
-        flags.append(f"page {page_no}: EMPTY transcript")
+        # A pixel-verified blank slide legitimately has an empty transcript.
+        if not certified:
+            flags.append(f"page {page_no}: EMPTY transcript")
     else:
         if cov is not None and cov < COV_ACCEPT:
             flags.append(f"page {page_no}: low coverage {cov:.0%} "

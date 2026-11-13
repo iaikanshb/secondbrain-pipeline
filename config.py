@@ -62,20 +62,19 @@ FLASHCARDS = os.path.join(VAULT, "06-Flashcards")
 #   lost file -- both confirmed live) without anything in git noticing,
 #   and an empty DB used to silently degrade every filing decision to
 #   "no source for this course". Now textbook_index.self_heal() rebuilds
-#   anything missing from the manifest, and ingest.py runs that before
-#   every pass.
+#   anything missing from the manifest, and backfill.py runs
+#   index_textbook() as part of every filing pass.
 TEXTBOOK_DB = os.path.join(VAULT, ".textbook_index.db")
 TEXTBOOK_MANIFEST = os.path.join(VAULT, ".textbook_manifest.json")
 # Pre-2026-09-01 location (project root, gitignored): migrated into the
 # vault on first self_heal() after this change.
 LEGACY_TEXTBOOK_DB = os.path.join(PROJECT_ROOT, "textbook_index.db")
 
-# A file that fails ingest MAX_FILE_FAILURES times in a row (with no
-# modification in between -- an edited/re-dropped file gets a fresh count)
-# is held out of the retry queue instead of being retried every timer tick
-# forever. Confirmed live failure mode: a single PDF whose pages made
-# Gemini return empty responses failed identically every 3 minutes,
-# indefinitely, burning API quota and log noise until noticed by hand.
+# Legacy of the removed ingest timer: a file that failed MAX_FILE_FAILURES
+# times in a row was held out of the retry queue instead of being retried
+# every tick forever. backfill.py now handles failures by checkpointing to
+# backfill/done.json + errors.log and moving on, so this is kept only for
+# backward compatibility of the state file.
 MAX_FILE_FAILURES = 3
 FAILURE_STATE_FILE = os.path.join(PROJECT_ROOT, "ingest_failures.json")
 

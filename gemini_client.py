@@ -4,14 +4,12 @@ import json
 import os
 import re
 import time
-
 from typing import Any
 
 import json_repair
 import requests
 
 import config
-import zai_client
 
 _KEY_RE = re.compile(r"key=[^&\s\"']+")
 
@@ -124,7 +122,7 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
     the same bounded backoff as a 503 and then fall through to the next
     fallback model; before validate existed they raised straight out of
     text_call(), never trying another key or model, and a file that
-    reliably triggered them retried forever on the ingest timer."""
+    reliably triggered them retried forever on the old ingest timer."""
     max_attempts = len(keys) + 2
     last_err = None
     keys_tried = 0
@@ -347,15 +345,57 @@ def _extract_json_block(text: str) -> str:
     return max(blocks, key=len)
 
 
+_JSON_DEBRIS_RE = re.compile(
+    r'",\s*"(?:title|body|course|tags|needs_expansion|expansion_query|pages)"\s*:')
+
+
+def _string_leaves(obj: Any) -> list[str]:
+    """All string values anywhere in a parsed JSON structure."""
+    out: list[str] = []
+    stack = [obj]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, str):
+            out.append(cur)
+        elif isinstance(cur, dict):
+            stack.extend(cur.values())
+        elif isinstance(cur, list):
+            stack.extend(cur)
+    return out
+
+
 def json_call(prompt: str) -> Any:
     """Returns whatever JSON structure the prompt asked for -- callers
     expect arrays as often as objects (filing/flashcards prompts request
-    JSON arrays), so no dict coercion here. Raw parse: LLM-generated JSON
-    containing LaTeX routinely ships single backslashes (\text,
+    JSON arrays), so no dict coercion here.
+
+    Strict json.loads first: a strict parse is trusted as-is. LLM-generated
+    JSON containing LaTeX routinely ships single backslashes (\text,
     \begin{cases}, ...) where JSON needs \\ -- seen live, not
-    hypothetical. json_repair tolerates this instead of hard-failing."""
-    raw = text_call(prompt, json_mode=True)
-    return json_repair.loads(_extract_json_block(raw))
+    hypothetical -- so on strict-parse failure the call is retried once (a
+    fresh sample often parses), and json_repair is the last resort. The
+    repair is then checked for serialization debris before being trusted:
+    json_repair never raises, and on structurally broken output it
+    silently glues raw JSON into string values (observed live: a filing
+    response salvaged into one note whose body contained the remaining
+    notes' JSON verbatim -- five notes lost inside one note file). Debris
+    raises instead: fail loud, the doc stays queued for retry."""
+    block: str | None = None
+    last_err: ValueError | None = None
+    for _ in range(2):
+        raw = text_call(prompt, json_mode=True)
+        block = _extract_json_block(raw)
+        try:
+            return json.loads(block)
+        except ValueError as e:
+            last_err = e
+    assert block is not None  # the loop always runs at least once
+    repaired = json_repair.loads(block)
+    if any(_JSON_DEBRIS_RE.search(s) for s in _string_leaves(repaired)):
+        raise ValueError(
+            f"JSON response unparseable even after repair "
+            f"(serialization debris in string values): {last_err}") from last_err
+    return repaired
 
 
 # gemini-embedding-001 confirmed live (2026-08-30): a real GA model (not

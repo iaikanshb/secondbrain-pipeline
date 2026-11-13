@@ -3,12 +3,12 @@
 via AnkiConnect, then triggers a sync to AnkiWeb so phone apps (AnkiDroid /
 AnkiMobile) pick them up on their own next sync.
 
-Meant to run on a timer, same pattern as the ingest timer: no-ops quietly
+Meant to run on a timer, same pattern as the backfill service: no-ops quietly
 if Anki isn't running (AnkiConnect only listens while the Anki GUI process
 is open) rather than erroring, since that's the expected common case.
 
 Only ever runs on whichever machine actually has Anki + AnkiConnect
-installed -- not part of the ingest/filing pipeline itself, and doesn't
+installed -- not part of the transcription/filing pipeline itself, and doesn't
 need to run on the same machine that produces the flashcards, only on
 whichever one you review from (Syncthing already keeps 06-Flashcards/ in
 sync between machines).
@@ -110,8 +110,8 @@ def sync_course(course: str, path: str, state: dict) -> int:
     # Every row got a definite outcome (added/duplicate/logged failure), so
     # the watermark can safely advance past all of them -- nothing here is
     # silently lost, a genuine failure is just printed rather than retried
-    # forever (matches ingest.py's own "one bad item logs, doesn't block
-    # the batch" pattern rather than a stricter never-happens-again retry).
+    # forever (matches the filing pipeline's own "one bad item logs, doesn't
+    # block the batch" pattern rather than a stricter never-happens-again retry).
     state[course] = len(rows)
     if duplicates:
         print(f"  [{course}] {duplicates} already present in Anki, skipped")

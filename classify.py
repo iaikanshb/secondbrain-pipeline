@@ -1,7 +1,8 @@
 """What kind of document was just dropped -- determines which filing path it
 takes. Only relevant for 00-Inbox-Lectures/: anything in 00-Inbox-Sources/
-always goes straight to local indexing regardless of content (see ingest.py)
--- which folder a file lands in is the classification, not a heuristic.
+always goes straight to local indexing regardless of content (see
+backfill/backfill.py) -- which folder a file lands in is the
+classification, not a heuristic.
 """
 import os
 import re

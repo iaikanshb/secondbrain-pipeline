@@ -158,8 +158,8 @@ def test_flash_replaces_empty_local_when_no_reference(monkeypatch):
                         lambda page, dpi=200, text_layer=None: glm_ocr.OcrResult(
                             text="", degraded=True, unverified=True,
                             reasons=["review: repeat-guard abort unresolved"]))
-    monkeypatch.setattr(backfill.zai_client, "chat",  # type: ignore[attr-defined]
-                        lambda prompt, image_b64=None: LONG_REF)
+    monkeypatch.setattr("providers.vision",
+                        lambda role, prompt, png: LONG_REF)
     monkeypatch.setattr(backfill, "_arbitrate_disagreement",
                         lambda png, a, b: "")  # arbiter off: testing the flash path
     a = backfill._page_transcript(docpage, 0)  # type: ignore[attr-defined]
@@ -188,8 +188,8 @@ def test_dual_model_agreement_verifies_when_no_text_layer(monkeypatch):
     monkeypatch.setattr(glm_ocr, "ocr_pdf_page",
                         lambda page, dpi=200, text_layer=None: glm_ocr.OcrResult(
                             text=LONG_REF, unverified=True, coverage=None))
-    monkeypatch.setattr(backfill.zai_client, "chat",  # type: ignore[attr-defined]
-                        lambda prompt, image_b64=None: LONG_REF)
+    monkeypatch.setattr("providers.vision",
+                        lambda role, prompt, png: LONG_REF)
     a = backfill._page_transcript(FakeDocPage(), 0)  # type: ignore[attr-defined]
     assert a["unverified"] is False
     assert any("dual-model agreement" in r for r in a["reasons"])
@@ -197,8 +197,8 @@ def test_dual_model_agreement_verifies_when_no_text_layer(monkeypatch):
 
     # flash disagrees (different content) -> stays unverified with review
     # flag (arbiter unavailable: we are testing the flag path, not Gemini)
-    monkeypatch.setattr(backfill.zai_client, "chat",  # type: ignore[attr-defined]
-                        lambda prompt, image_b64=None: LONG_REF[:len(LONG_REF) // 3])
+    monkeypatch.setattr("providers.vision",
+                        lambda role, prompt, png: LONG_REF[:len(LONG_REF) // 3])
     monkeypatch.setattr(backfill, "_arbitrate_disagreement",
                         lambda png, a, b: "")
     b = backfill._page_transcript(FakeDocPage(), 0)  # type: ignore[attr-defined]

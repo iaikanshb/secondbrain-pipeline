@@ -12,7 +12,7 @@ embedding provider is off or misconfigured.
 
 The index (EMBEDDINGS_DB) lives inside the vault on purpose, not next to
 this script, so it syncs the same way everything else does: written only
-by whichever machine runs ingest.py, read from any machine that has the
+by whichever machine runs the backfill, read from any machine that has the
 vault synced. Plain rollback-journal SQLite (not WAL, which needs
 sidecar -wal/-shm files copied atomically -- a real risk for a
 Syncthing-synced file, same reasoning as excluding .git from sync

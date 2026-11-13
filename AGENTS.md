@@ -6,7 +6,7 @@ what isn't broken.
 
 ## What this is
 
-Turns lecture PDFs dropped into `~/Documents/second-brain/00-Inbox-*` into
+Turns lecture PDFs archived in `~/Documents/second-brain/02-Resources/` into
 an Obsidian vault: topic notes, study maps, Anki flashcards. See README.md
 for full architecture and setup.
 
@@ -23,9 +23,9 @@ for full architecture and setup.
 
 ## Architecture conventions
 
-- Flat module layout: one script per concern (`ingest.py`, `ocr.py`,
-  `dedupe.py`, `filing.py`, ...). Follow it; don't introduce packages or
-  frameworks.
+- Flat module layout: one script per concern (`backfill/backfill.py` for
+transcription+filing, `dedupe.py`, `filing.py`, ...). Follow it; don't
+introduce packages or frameworks.
 - OCR is local-first: GLM-OCR via local Ollama is the primary backend
   (`glm_ocr.py`); `zai_client.py` arbitrates only suspicious pages. Filing/
   dedup/classification use Gemini free tier (`gemini_client.py`, with key
@@ -45,5 +45,6 @@ for full architecture and setup.
 - Cache expensive model outputs to disk when a script may be re-run —
   but scope one-off scripts to the minimum pages/items that answer the
   question (test one, then scale; don't batch the full corpus to "be safe").
-- The systemd timer runs `ingest.py` non-interactively: keep CLI flags
-  backward-compatible and don't require a TTY.
+- The systemd service (`backfill.service`) runs `backfill/backfill.py`
+non-interactively: keep CLI flags backward-compatible and don't require
+a TTY.
