@@ -30,6 +30,7 @@ The authentic `LEARNING_CONTRACT.md` has not been recovered; the consolidated ed
 | Full source-first assessment T3 | **Both initial and49unit contrast FAILED: falsePASS, each0/5 knownFAIL and0/9PARTIAL detected** | Bounded pilot closed; independent source review mandatory, no automatic/localreplacement approval; EML/Quiz unassessed |
 | Final local/cloud routing | **Provisional offline engineering constraints recorded; model-route adoption unvalidated** | H1 teaching parity and H2 source-first assessment before freezing policy |
 | Phase 0–6 implementation and live-vault migration | **Phase 0 gate criteria all met** (read-only, no live-vault write, no promotion): staged writes, the vault-side owned-output manifest and promotion journal, verified pre-promotion backups, atomic writes including the existing-target replace, conflict re-checks, crash recovery, the `pre-visual-<course>` tag rollback report, the spend ledger at the HTTP boundary, and the four known live-path defects repaired. The legacy live route is retained **by design** until one whole course passes. | Phase 1's own gate: the two-lecture slice reconciled with the H1/H2 results; the cost baseline stays **unknown** |
+| CMM course: notes, study maps, practice | **Measured: the 121 staged records are the plan's Phase 2 source index, not Phase 3 authored notes (the user therefore declined the promotion of the 135 proposals); the approved publication published the 7 study maps and the 7 practice files and retired the 7 legacy `CMM Lecture 2-8 MOC` maps with verified backups; the preview shows 14 published targets, 121 source-index records, 0 competing paths and the audit reports 0 problems** | Phase 3 authoring of the 121 concept targets per `docs/PHASE3_AUTHORING_COMMISSION.md` (the canonical Author contract), then source-first assessment against the independent expectation set, then a SEPARATE approval of the new promotion-ready diff |
 | Development quota supervision | **Free MiniMax primary now drives the existing controller; absolute five hour free-limit wait implemented and tested; Codex dispatch removed from the configuration** | Independent reproducible-skill forward evaluation; then product Phase 0 protected-route/ownership integration. Free allowance/reset still unknown; no paid fallback. See `docs/DEVELOPMENT_SUPERVISOR.md` |
 
 ### Evidence ledger — distinguish measured, reported, estimated
@@ -1034,3 +1035,32 @@ For every new session or coding agent:
 - Python-ingestion endpoint/quota entitlement for the user's Z.ai plan needs confirmation before billing assumptions.
 - Repository/component reconciliation is complete with documented exceptions; read-only ownership baseline is verified with empty trust and all legacy files protected; protected writer adoption remains unimplemented. The historical `LEARNING_CONTRACT.md` remains unavailable and must not be fabricated. `README.md`/`AGENTS.md` need factual status/testing refresh.
 - Actual existing-vault note ownership, incremental cache invariants and complete rollout remain unverified until implementation gates pass.
+
+### CMM course: the analysis records are not notes; the prose publication and the map retirement —22 October2026
+
+**Measured.** Every entry of the course area's `promotion-preview/promotion-preview.json` was classified by body kind
+over `stage/proposals/<id>/proposal.md`: **121 `json_record`, 14 `markdown_prose`**. The 121 records are the plan's
+Phase 2 deliverable (the source index and the analysis cache), not Phase 3 authored notes, and publishing them into
+`01-Notes/` would have replaced 11 curated legacy prose notes (aliases, curated tags, provenance keys) with JSON
+dumps. The promotion audit had been green because it checks mechanical properties only — note quality is out of its
+scope. **The user therefore declined the promotion of the 135 staged proposals** (`docs/PROMOTION_APPROVAL.json`,
+`promotion_decision`).
+
+**Published (approved).** The 7 study maps and the 7 practice files are prose: they were published through the
+accepted primitives (`stage_proposal`, `prepare_promotion`, `publish_new`, `publish_existing(approved=True)`), the
+publication intent and the vault-side owned-output manifest (`.secondbrain/owned-outputs.json`) were written, and the
+approved retirement of the 7 legacy `CMM Lecture 2-8 MOC` maps was executed with their verified backups as the
+rollback path. `CMM Lecture 0` and `CMM Lecture 1` have no counterpart in this course and were left untouched.
+**Premise correction:** the decision assumed the practice files replace nothing; 4 of them (`CMM L2 - L5 Practice`)
+do replace an existing legacy practice file — they were published as approved, each with a verified backup and an
+atomic replace, so the replacement is reversible.
+
+**Kept outside the notes.** The 121 analysis records stay in the stage as the authoritative read-only source index
+and are no longer promotion candidates; the preview now reports them separately (`source_index_records`).
+
+**Next (planned).** Phase 3 authoring of the 121 concept targets per the canonical Author contract
+(`docs/PHASE3_AUTHORING_COMMISSION.md`), then source-first assessment against the independent expectation set, then
+the preview and the audit again, then a **separate** approval of the new promotion-ready diff. Curated legacy tags,
+aliases, dates and provenance keys are preserved where a re-authored topic overlaps an existing note, and no note is
+created for a blank, title-page or decorative-only page. **No push, no merge, no install, no default-route change**;
+the legacy live route stays the default.

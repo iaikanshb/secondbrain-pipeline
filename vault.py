@@ -644,17 +644,24 @@ def stage_markdown(category: str, *, title: str, course: str,
     if not isinstance(tags, list) or not all(isinstance(t, str)
                                              for t in tags):
         raise MetadataError("tags must be a list of str")
-    if not isinstance(source, str):
-        raise MetadataError("source must be a string (trusted client "
-                            "filename label)")
+    if not isinstance(source, (str, list)) or (
+            isinstance(source, list)
+            and not all(isinstance(item, str) for item in source)):
+        raise MetadataError("source must be a string or a list of strings "
+                            "(trusted client filename labels)")
     # ONE shared source-field reader semantics for the incoming exact
     # label: an empty string means NO label, a nonempty whitespace-only
-    # label is invalid (it would become an invalid source array item), and
-    # a comma-bearing filename label stays ONE literal label (never split,
+    # label is invalid (it would become an invalid source array item), and a
+    # comma-bearing filename label stays ONE literal label (never split,
     # never stripped).  Validated BEFORE any read or stage write.
-    incoming_labels: list[str] = ([] if source == ""
-                                  else read_source_labels([source],
-                                                         path="<source>"))
+    # A MERGED topic note may be built from several source documents: every
+    # item is ONE exact filename label with the same semantics.
+    if isinstance(source, str):
+        incoming_labels: list[str] = ([] if source == ""
+                                      else read_source_labels([source],
+                                                             path="<source>"))
+    else:
+        incoming_labels = read_source_labels(source, path="<source>")
     for field, value in (("created", created), ("status", status),
                          ("body", body)):
         if not isinstance(value, str):
