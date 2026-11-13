@@ -24,17 +24,15 @@ import re
 import stat
 from typing import Any
 
-import slice_author
-
 import config
+from h1_request import GuardDenied, ReconcileRequired, RequestGuard
 import merge_topic_proposals as mtp
 import slice_assess
-from h1_request import GuardDenied, ReconcileRequired, RequestGuard
-
+import slice_author
 AREA = mtp.AREA
 STAGE = os.path.join(AREA, "stage")
 VAULT = os.path.join(AREA, "vault")
-MODEL = os.environ.get("PROSE_MODEL", "gemini-flash-latest")
+MODEL = os.environ.get("PROSE_MODEL", "gemini-3.8-flash")
 
 PROSE_PROMPT = """You are AUTHORING one teaching note from a verified analysis of a
 lecture page.  The analysis below is the source of truth for WHAT THE PAGE
@@ -498,14 +496,18 @@ def candidates(area: str = AREA) -> list[dict[str, Any]]:
         payload = proposal["payload"]
         if payload.get("non_note_proposal"):
             continue
-        with open(os.path.join(AREA, "stage", "proposals",
-                               proposal["id"], "proposal.md"),
-                  encoding="utf-8") as handle:
-            body = mtp.split_document(handle.read())[1]
+        try:
+            with open(os.path.join(area, "stage", "proposals",
+                                   proposal["id"], "proposal.md"),
+                      encoding="utf-8") as handle:
+                body = mtp.split_document(handle.read())[1]
+        except OSError:
+            continue
         if not body.strip().startswith("{"):
             continue
         out.append({"id": proposal["id"], "payload": payload,
-                    "relative_path": proposal["manifest"]["relative_path"]})
+                    "relative_path": proposal["manifest"]["relative_path"],
+                    "area": area})
     return out
 
 
@@ -626,10 +628,11 @@ def guarded_author_request(area: str, proposal_id: str, guard: RequestGuard,
 
 
 def author_one(candidate: dict[str, Any]) -> str | None:
+    cand_area = candidate.get("area") or AREA
     prompt = PROSE_PROMPT.format(
         analysis=_analysis_text(candidate["payload"]))
     prompt += _textbook_block(
-        _course_for(candidate["payload"], AREA), candidate["payload"])
+        _course_for(candidate["payload"], cand_area), candidate["payload"])
     text = _call(prompt)
     text = (text or "").strip()
     if len(text) < 120:
@@ -674,10 +677,11 @@ def run(area: str = AREA, limit: int = 4,
             done = json.load(handle)
     old = {name: getattr(config, name)
            for name in ("VAULT", "NOTES", "PRACTICE", "MOCS")}
-    config.VAULT = VAULT
-    config.NOTES = os.path.join(VAULT, "01-Notes")
-    config.PRACTICE = os.path.join(VAULT, "04-Practice")
-    config.MOCS = os.path.join(VAULT, "05-MOCs")
+    area_vault = os.path.join(area, "vault")
+    config.VAULT = area_vault
+    config.NOTES = os.path.join(area_vault, "01-Notes")
+    config.PRACTICE = os.path.join(area_vault, "04-Practice")
+    config.MOCS = os.path.join(area_vault, "05-MOCs")
     written: list[dict[str, Any]] = []
     try:
         for candidate in targets:
@@ -685,7 +689,16 @@ def run(area: str = AREA, limit: int = 4,
                 continue
             if len(written) >= limit:
                 break
-            prose = author_one(candidate)
+            try:
+                prose = author_one(candidate)
+            except RuntimeError as exc:
+                # A hard provider death (all lanes exhausted) must not
+                # abort the whole run: one bad note leaves the rest of
+                # the queue unwritten. Record and continue; the note is
+                # absent from `done`, so a later run retries it fresh.
+                print(f"author_failed {candidate['id']}: {str(exc)[:120]}",
+                      flush=True)
+                continue
             if not prose:
                 done[candidate["id"]] = {"status": "author_failed"}
                 continue
@@ -709,6 +722,7 @@ def run(area: str = AREA, limit: int = 4,
                             "words": len(prose.split())})
             done[candidate["id"]] = {"status": "authored",
                                      "proposal_id": proposal_id,
+                                     "relative_path": candidate["relative_path"],
                                      "words": len(prose.split())}
             with open(done_path, "w", encoding="utf-8") as handle:
                 json.dump(done, handle, indent=1, sort_keys=True)

@@ -148,7 +148,7 @@ class CatalogTests(unittest.TestCase):
         for course in ("CMM", "BDA", "CN", "EML", "EVS"):
             self.assertIn(course, catalog)
             self.assertTrue(catalog[course]["decks"])
-        self.assertIsNone(catalog["EVS"]["textbook"])
+        self.assertEqual(catalog["EVS"]["textbook"], "EVS_Intro_to_env.pdf")
         self.assertEqual(catalog["CMM"]["textbook"], "CMM_Book.pdf")
 
     def test_unknown_keys_rejected(self) -> None:

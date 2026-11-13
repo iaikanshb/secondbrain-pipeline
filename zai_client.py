@@ -217,17 +217,30 @@ def count_gemini_tokens(prompt: str, images: list[tuple[str, str]],
         raise ValueError("explicit Gemini model required")
     if not isinstance(api_key, str) or not api_key.strip():
         raise ValueError("explicit Gemini key required")
+    key_clean = api_key.strip()
     payload = {"contents": [{"role": "user", "parts":
         [{"text": prompt}] + [{"inlineData": {"mimeType": m, "data": b}}
                              for m, b in images]}]}
     try:
-        response = requests.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:countTokens",
-            headers={"x-goog-api-key": api_key.strip()}, json=payload,
-            timeout=timeout, allow_redirects=False)
+        if key_clean == getattr(config, "VERTEX_SENTINEL", "vertex:adc"):
+            import gemini_client
+            token = gemini_client.get_vertex_access_token(timeout=timeout)
+            v_url = gemini_client._vertex_endpoint(model, "countTokens")
+            response = requests.post(
+                v_url,
+                headers={"Authorization": f"Bearer {token}"},
+                json=payload,
+                timeout=timeout,
+                allow_redirects=False,
+            )
+        else:
+            response = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:countTokens",
+                headers={"x-goog-api-key": key_clean}, json=payload,
+                timeout=timeout, allow_redirects=False)
         status = response.status_code
         body = response.json() if status == 200 else None
-    except (requests.RequestException, ValueError):
+    except Exception:
         return {"status_code": None, "total_tokens": None}
     count = body.get("totalTokens") if isinstance(body, dict) else None
     if type(count) is not int or count <= 0:

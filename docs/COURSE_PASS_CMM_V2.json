@@ -1,0 +1,1228 @@
+{
+ "area": "/home/iaikansh/.local/state/secondbrain-development/v2-course-CMM",
+ "course": "CMM",
+ "date": "2026-10-28",
+ "gates": {
+  "contract": true,
+  "dangling_links": true,
+  "supported_pages": true
+ },
+ "policy": "docs/TEACHING_POLICY_V2.md",
+ "provider_call_attempts": 0,
+ "publication": {
+  "excluded": [],
+  "fresh_vault": "/home/iaikansh/Documents/second-brain-v2",
+  "published": 171,
+  "refused": 0,
+  "results": [
+   {
+    "pid": "CMM-v2pub-000-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-007-000-prose",
+    "target": "01-Notes/5XX Course Project Guidelines and Evaluation Criteria.md"
+   },
+   {
+    "pid": "CMM-v2pub-001-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "course-repair4-001-000-prose",
+    "target": "01-Notes/Action Potential.md"
+   },
+   {
+    "pid": "CMM-v2pub-002-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-a8bf667d-000-prose",
+    "target": "01-Notes/Active tension Contraction.md"
+   },
+   {
+    "pid": "CMM-v2pub-003-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-010-000-prose",
+    "target": "01-Notes/Activity Report presence of a circular stimulus.md"
+   },
+   {
+    "pid": "CMM-v2pub-004-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-018-000-prose",
+    "target": "01-Notes/Anatomy and Functional Specialization of the Cerebral Cortex.md"
+   },
+   {
+    "pid": "CMM-v2pub-005-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-019-000-prose-r1",
+    "target": "01-Notes/Anatomy and Organization of Spinal Nerves.md"
+   },
+   {
+    "pid": "CMM-v2pub-006-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-028-000-prose",
+    "target": "01-Notes/Anatomy and Structural Components of a Neuron.md"
+   },
+   {
+    "pid": "CMM-v2pub-007-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-017-000-prose-r1",
+    "target": "01-Notes/Angle-angle diagram.md"
+   },
+   {
+    "pid": "CMM-v2pub-008-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3361d1c1-027-000-prose",
+    "target": "01-Notes/Apraxia and British Tea Preparation.md"
+   },
+   {
+    "pid": "CMM-v2pub-009-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-6260d4cc-000-prose",
+    "target": "01-Notes/Apraxia.md"
+   },
+   {
+    "pid": "CMM-v2pub-010-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-006-000-prose-r1",
+    "target": "01-Notes/Assessment Plan (500-level).md"
+   },
+   {
+    "pid": "CMM-v2pub-011-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-005-000-prose",
+    "target": "01-Notes/Assessment Plan and Grading Breakdown.md"
+   },
+   {
+    "pid": "CMM-v2pub-012-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3c2abb30-002-000-prose",
+    "target": "01-Notes/Assignment 1 Instructions and Requirements.md"
+   },
+   {
+    "pid": "CMM-v2pub-013-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3361d1c1-007-000-prose",
+    "target": "01-Notes/Basal Ganglia.md"
+   },
+   {
+    "pid": "CMM-v2pub-014-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-2b0b47fc-014-000-prose-r1",
+    "target": "01-Notes/Basal ganglia.md"
+   },
+   {
+    "pid": "CMM-v2pub-015-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-027-000-prose",
+    "target": "01-Notes/Biological Neurons Overview.md"
+   },
+   {
+    "pid": "CMM-v2pub-016-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-013-000-prose",
+    "target": "01-Notes/Biological Neurons and Neural Networks.md"
+   },
+   {
+    "pid": "CMM-v2pub-017-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-012-000-prose",
+    "target": "01-Notes/Blank Lecture Slide.md"
+   },
+   {
+    "pid": "CMM-v2pub-018-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-016-000-prose",
+    "target": "01-Notes/Blank Page with Central Light Blue Circle.md"
+   },
+   {
+    "pid": "CMM-v2pub-019-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-015-000-prose",
+    "target": "01-Notes/Blank Slide with Central Light Blue Circle.md"
+   },
+   {
+    "pid": "CMM-v2pub-020-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-014-000-prose",
+    "target": "01-Notes/Blank Slide.md"
+   },
+   {
+    "pid": "CMM-v2pub-021-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-022-000-prose",
+    "target": "01-Notes/Brain & Spinal Cord.md"
+   },
+   {
+    "pid": "CMM-v2pub-022-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-2b0b47fc-012-000-prose",
+    "target": "01-Notes/Brain Regions in Motor Control.md"
+   },
+   {
+    "pid": "CMM-v2pub-023-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-7da666ec-003-000-prose",
+    "target": "01-Notes/Brain, Physiology, and Behaviour.md"
+   },
+   {
+    "pid": "CMM-v2pub-024-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-c0df1fd9-000-prose",
+    "target": "01-Notes/Cerebellum.md"
+   },
+   {
+    "pid": "CMM-v2pub-025-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-004-000-prose",
+    "target": "01-Notes/Cerebral Cortex.md"
+   },
+   {
+    "pid": "CMM-v2pub-026-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3361d1c1-016-000-prose",
+    "target": "01-Notes/Complex Movements Evoked by Microstimulation of Precentral Cortex.md"
+   },
+   {
+    "pid": "CMM-v2pub-027-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-012-000-prose",
+    "target": "01-Notes/Course Final Grading Policy.md"
+   },
+   {
+    "pid": "CMM-v2pub-028-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-002-000-prose",
+    "target": "01-Notes/Course Google Classroom Code.md"
+   },
+   {
+    "pid": "CMM-v2pub-029-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-003-000-prose",
+    "target": "01-Notes/Course Instructional Team and Office Hours.md"
+   },
+   {
+    "pid": "CMM-v2pub-030-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-010-000-prose",
+    "target": "01-Notes/Course Logistics Class Materials and Evaluation Policies.md"
+   },
+   {
+    "pid": "CMM-v2pub-031-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-004-000-prose",
+    "target": "01-Notes/Course Logistics Lecture Schedule and Materials.md"
+   },
+   {
+    "pid": "CMM-v2pub-032-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-014-000-prose",
+    "target": "01-Notes/Course Policy and Penalty Structure for Plagiarism.md"
+   },
+   {
+    "pid": "CMM-v2pub-033-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-001-000-prose",
+    "target": "01-Notes/Course Title Cognition of Motor Movement (PSY 308508).md"
+   },
+   {
+    "pid": "CMM-v2pub-034-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-022-000-prose",
+    "target": "01-Notes/Course Topics and Action Typologies.md"
+   },
+   {
+    "pid": "CMM-v2pub-035-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-020-000-prose",
+    "target": "01-Notes/Cranial Nerves.md"
+   },
+   {
+    "pid": "CMM-v2pub-036-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-010-000-prose",
+    "target": "01-Notes/Cycling Body Positioning and Center of Mass on Slopes.md"
+   },
+   {
+    "pid": "CMM-v2pub-037-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-ee92c5be-000-prose",
+    "target": "01-Notes/Degree Of Freedom.md"
+   },
+   {
+    "pid": "CMM-v2pub-038-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-e71b450c-000-prose",
+    "target": "01-Notes/EEG (Electroencephalography).md"
+   },
+   {
+    "pid": "CMM-v2pub-039-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-015-000-prose",
+    "target": "01-Notes/Energy consumption.md"
+   },
+   {
+    "pid": "CMM-v2pub-040-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "course-repair3-000-000-prose",
+    "target": "01-Notes/Extracellular Recording.md"
+   },
+   {
+    "pid": "CMM-v2pub-041-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-025-000-prose",
+    "target": "01-Notes/Extracellular recording.md"
+   },
+   {
+    "pid": "CMM-v2pub-042-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-7da666ec-010-000-prose",
+    "target": "01-Notes/Eye-Tracker Overview.md"
+   },
+   {
+    "pid": "CMM-v2pub-043-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-2c9ebfef-000-prose-r1",
+    "target": "01-Notes/Eye-Tracker Session.md"
+   },
+   {
+    "pid": "CMM-v2pub-044-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0aafdbce-010-000-prose",
+    "target": "01-Notes/Feedforward Control and Saccadic Suppression.md"
+   },
+   {
+    "pid": "CMM-v2pub-045-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-026-000-prose",
+    "target": "01-Notes/Fictive Locomotion and Central Pattern Generator.md"
+   },
+   {
+    "pid": "CMM-v2pub-046-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-017-000-prose",
+    "target": "01-Notes/Forebrain Lobes of the Cerebral Cortex.md"
+   },
+   {
+    "pid": "CMM-v2pub-047-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-002-000-prose",
+    "target": "01-Notes/GC Code.md"
+   },
+   {
+    "pid": "CMM-v2pub-048-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-009-000-prose",
+    "target": "01-Notes/Gait and Ways of Walking.md"
+   },
+   {
+    "pid": "CMM-v2pub-049-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-011-000-prose",
+    "target": "01-Notes/Gait patterns and speed of locomotion.md"
+   },
+   {
+    "pid": "CMM-v2pub-050-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-015-000-prose",
+    "target": "01-Notes/Gross Anatomical Organization of the Brain Major Divisions and Hemispheres.md"
+   },
+   {
+    "pid": "CMM-v2pub-051-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-7da666ec-014-000-prose",
+    "target": "01-Notes/Head Movement.md"
+   },
+   {
+    "pid": "CMM-v2pub-052-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-005-000-prose",
+    "target": "01-Notes/Hemi-spatial Neglect.md"
+   },
+   {
+    "pid": "CMM-v2pub-053-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-065a5267-000-prose",
+    "target": "01-Notes/Homunculus.md"
+   },
+   {
+    "pid": "CMM-v2pub-054-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-003-000-prose",
+    "target": "01-Notes/Human Motor Control and David Marr Tri-level Hypothesis.md"
+   },
+   {
+    "pid": "CMM-v2pub-055-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-017-000-prose",
+    "target": "01-Notes/Humanoid Robotics and the Absence of True Cognition.md"
+   },
+   {
+    "pid": "CMM-v2pub-056-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-2b0b47fc-015-000-prose",
+    "target": "01-Notes/Huntington\u2019s Disease Symptoms.md"
+   },
+   {
+    "pid": "CMM-v2pub-057-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-021-000-prose-r1",
+    "target": "01-Notes/Information Relay in the Nervous System.md"
+   },
+   {
+    "pid": "CMM-v2pub-058-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-024-000-prose",
+    "target": "01-Notes/Intersection of Mind, Behaviour, and Nervous System Studies.md"
+   },
+   {
+    "pid": "CMM-v2pub-059-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-7da666ec-005-000-prose",
+    "target": "01-Notes/Intracellular & Extracellular recording.md"
+   },
+   {
+    "pid": "CMM-v2pub-060-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-024-000-prose",
+    "target": "01-Notes/Intracellular recording for studying neuronal morphology.md"
+   },
+   {
+    "pid": "CMM-v2pub-061-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "course-repair2-004-000-prose",
+    "target": "01-Notes/Intracellular recording.md"
+   },
+   {
+    "pid": "CMM-v2pub-062-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-029-000-prose",
+    "target": "01-Notes/Introduction to Neural Networks and Investigating Neural Activities.md"
+   },
+   {
+    "pid": "CMM-v2pub-063-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-021-000-prose",
+    "target": "01-Notes/Invasive Methodologies.md"
+   },
+   {
+    "pid": "CMM-v2pub-064-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0aafdbce-019-000-prose",
+    "target": "01-Notes/Learning.md"
+   },
+   {
+    "pid": "CMM-v2pub-065-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-001-000-prose",
+    "target": "01-Notes/Lecture 1 Title  Cover Slide.md"
+   },
+   {
+    "pid": "CMM-v2pub-066-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-001-000-prose",
+    "target": "01-Notes/Lecture 2 Title Slide.md"
+   },
+   {
+    "pid": "CMM-v2pub-067-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-7da666ec-001-000-prose",
+    "target": "01-Notes/Lecture 3 Title Slide.md"
+   },
+   {
+    "pid": "CMM-v2pub-068-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0aafdbce-001-000-prose",
+    "target": "01-Notes/Lecture 4 Title Page.md"
+   },
+   {
+    "pid": "CMM-v2pub-069-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3c2abb30-001-000-prose",
+    "target": "01-Notes/Lecture 5 Title Slide.md"
+   },
+   {
+    "pid": "CMM-v2pub-070-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-2b0b47fc-001-000-prose",
+    "target": "01-Notes/Lecture 6 Title Page.md"
+   },
+   {
+    "pid": "CMM-v2pub-071-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3361d1c1-001-000-prose",
+    "target": "01-Notes/Lecture 7 Introduction.md"
+   },
+   {
+    "pid": "CMM-v2pub-072-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-001-000-prose",
+    "target": "01-Notes/Lecture 8 Title Slide.md"
+   },
+   {
+    "pid": "CMM-v2pub-073-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-020-000-prose",
+    "target": "01-Notes/Limb Neuroprosthetics.md"
+   },
+   {
+    "pid": "CMM-v2pub-074-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-016-000-prose",
+    "target": "01-Notes/Major Anatomical Divisions of the Brain Forebrain, Midbrain, and Hindbrain.md"
+   },
+   {
+    "pid": "CMM-v2pub-075-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-7da666ec-023-000-prose",
+    "target": "01-Notes/Mechanics & Efficiency.md"
+   },
+   {
+    "pid": "CMM-v2pub-076-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-026-000-prose",
+    "target": "01-Notes/Methodological Approaches to Studying the Brain Physiology and Behaviour.md"
+   },
+   {
+    "pid": "CMM-v2pub-077-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-7da666ec-015-000-prose",
+    "target": "01-Notes/Methodologies to measure brain signals.md"
+   },
+   {
+    "pid": "CMM-v2pub-078-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "course-repair4-000-000-prose",
+    "target": "01-Notes/Methodologies.md"
+   },
+   {
+    "pid": "CMM-v2pub-079-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-019-000-prose",
+    "target": "01-Notes/Methods for Studying the Brain Physiology, Behaviour, and Psychophysics.md"
+   },
+   {
+    "pid": "CMM-v2pub-080-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-006-000-prose",
+    "target": "01-Notes/Methods in Brain, Physiology, and Behaviour.md"
+   },
+   {
+    "pid": "CMM-v2pub-081-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3361d1c1-002-000-prose",
+    "target": "01-Notes/Mid-Semester Examination Structure and Details.md"
+   },
+   {
+    "pid": "CMM-v2pub-082-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0aafdbce-017-000-prose",
+    "target": "01-Notes/Mirror Neurons (Merino et al, 2005).md"
+   },
+   {
+    "pid": "CMM-v2pub-083-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0aafdbce-016-000-prose",
+    "target": "01-Notes/Mirror Neurons.md"
+   },
+   {
+    "pid": "CMM-v2pub-084-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-016-000-prose",
+    "target": "01-Notes/Motivation for Studying Motor Cognition.md"
+   },
+   {
+    "pid": "CMM-v2pub-085-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-005-000-prose",
+    "target": "01-Notes/Motivations for Studying Motor Cognition Robotics and Prosthetics.md"
+   },
+   {
+    "pid": "CMM-v2pub-086-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-002-000-prose",
+    "target": "01-Notes/Motor Cognition Anatomy of Movement and Timing.md"
+   },
+   {
+    "pid": "CMM-v2pub-087-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-007-000-prose",
+    "target": "01-Notes/Motor Cognition Anatomy of Movement.md"
+   },
+   {
+    "pid": "CMM-v2pub-088-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3361d1c1-025-000-prose",
+    "target": "01-Notes/Motor Cognition and Brain Anatomy of Movement.md"
+   },
+   {
+    "pid": "CMM-v2pub-089-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-d519db36-000-prose",
+    "target": "01-Notes/Motor Cortex.md"
+   },
+   {
+    "pid": "CMM-v2pub-090-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-7958fd41-000-prose-r2",
+    "target": "01-Notes/Motor Movement.md"
+   },
+   {
+    "pid": "CMM-v2pub-091-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3c2abb30-022-000-prose",
+    "target": "01-Notes/Motor Unit Size Principle.md"
+   },
+   {
+    "pid": "CMM-v2pub-092-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "course-repair2-003-000-prose",
+    "target": "01-Notes/Motor Unit.md"
+   },
+   {
+    "pid": "CMM-v2pub-093-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0aafdbce-013-000-prose",
+    "target": "01-Notes/Movement & Perception.md"
+   },
+   {
+    "pid": "CMM-v2pub-094-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0aafdbce-015-000-prose",
+    "target": "01-Notes/Movement Informs Perception.md"
+   },
+   {
+    "pid": "CMM-v2pub-095-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3361d1c1-020-000-prose",
+    "target": "01-Notes/Movement Preparation in the Premotor Cortex of the Monkey.md"
+   },
+   {
+    "pid": "CMM-v2pub-096-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0aafdbce-014-000-prose",
+    "target": "01-Notes/Movement enhances perception.md"
+   },
+   {
+    "pid": "CMM-v2pub-097-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0aafdbce-012-000-prose",
+    "target": "01-Notes/Movement executed without feedback Feedforward control.md"
+   },
+   {
+    "pid": "CMM-v2pub-098-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3361d1c1-023-000-prose",
+    "target": "01-Notes/Movement planning Lesions in supplementary motor area.md"
+   },
+   {
+    "pid": "CMM-v2pub-099-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3c2abb30-011-000-prose",
+    "target": "01-Notes/Muscle Length-Tension relation.md"
+   },
+   {
+    "pid": "CMM-v2pub-100-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3c2abb30-006-000-prose",
+    "target": "01-Notes/Muscles.md"
+   },
+   {
+    "pid": "CMM-v2pub-101-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-020-000-prose-r1",
+    "target": "01-Notes/Muscular activity during walking EMG Recording.md"
+   },
+   {
+    "pid": "CMM-v2pub-102-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-0c47b277-000-prose",
+    "target": "01-Notes/Nervous and Muscular System.md"
+   },
+   {
+    "pid": "CMM-v2pub-103-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-008-000-prose",
+    "target": "01-Notes/Neural Networks and Neural Activities.md"
+   },
+   {
+    "pid": "CMM-v2pub-104-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-018-000-prose",
+    "target": "01-Notes/Neural control of locomotion.md"
+   },
+   {
+    "pid": "CMM-v2pub-105-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3c2abb30-010-000-prose",
+    "target": "01-Notes/Neuromuscular Junction.md"
+   },
+   {
+    "pid": "CMM-v2pub-106-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-007-000-prose",
+    "target": "01-Notes/Neurons.md"
+   },
+   {
+    "pid": "CMM-v2pub-107-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-4ddc1b98-000-prose",
+    "target": "01-Notes/On the Relations Between the Direction of Two-Dimensional Arm Movements and Cell Discharge in Primate Motor Cortex.md"
+   },
+   {
+    "pid": "CMM-v2pub-108-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-006-000-prose",
+    "target": "01-Notes/Overview of Human Body Systems.md"
+   },
+   {
+    "pid": "CMM-v2pub-109-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-f1aca97c-000-prose",
+    "target": "01-Notes/Parietal Cortex.md"
+   },
+   {
+    "pid": "CMM-v2pub-110-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-2b0b47fc-016-000-prose",
+    "target": "01-Notes/Parkinson's Disease and Deep Brain Stimulation.md"
+   },
+   {
+    "pid": "CMM-v2pub-111-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-2b0b47fc-002-000-prose",
+    "target": "01-Notes/Passive Tension vs Active Tension in Muscle Mechanics.md"
+   },
+   {
+    "pid": "CMM-v2pub-112-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-7da666ec-024-000-prose",
+    "target": "01-Notes/Passive dynamic walker.md"
+   },
+   {
+    "pid": "CMM-v2pub-113-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "course-repair2-002-000-prose",
+    "target": "01-Notes/Passive tension Recoil tension.md"
+   },
+   {
+    "pid": "CMM-v2pub-114-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-016-000-prose",
+    "target": "01-Notes/Point Walker Stimuli.md"
+   },
+   {
+    "pid": "CMM-v2pub-115-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-011-000-prose",
+    "target": "01-Notes/Policy on Missing Quizzes and Semester Examinations.md"
+   },
+   {
+    "pid": "CMM-v2pub-116-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-f3f5b229-000-prose",
+    "target": "01-Notes/Population Coding.md"
+   },
+   {
+    "pid": "CMM-v2pub-117-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-c6b8d8b7-000-prose",
+    "target": "01-Notes/Premotor Cortex.md"
+   },
+   {
+    "pid": "CMM-v2pub-118-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-2b0b47fc-017-000-prose",
+    "target": "01-Notes/Primary Motor Cortex.md"
+   },
+   {
+    "pid": "CMM-v2pub-119-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-019-000-prose",
+    "target": "01-Notes/Principle of Reciprocity.md"
+   },
+   {
+    "pid": "CMM-v2pub-120-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-008-000-prose",
+    "target": "01-Notes/Project Requirements and Assessment Overview (3XX).md"
+   },
+   {
+    "pid": "CMM-v2pub-121-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "course-repair2-000-000-prose",
+    "target": "01-Notes/Proprioception and Kinesthesis.md"
+   },
+   {
+    "pid": "CMM-v2pub-122-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-018-000-prose",
+    "target": "01-Notes/Prosthetics in Biomechanics and Motor Control.md"
+   },
+   {
+    "pid": "CMM-v2pub-123-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3e1a854b-005-000-prose",
+    "target": "01-Notes/Psychology, Psychophysics, and Cognitive Science.md"
+   },
+   {
+    "pid": "CMM-v2pub-124-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-2b0b47fc-009-000-prose",
+    "target": "01-Notes/Reciprocal Connections Co-contraction and Reciprocal Inhibition.md"
+   },
+   {
+    "pid": "CMM-v2pub-125-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-2b0b47fc-010-000-prose",
+    "target": "01-Notes/Reciprocal Inhibition.md"
+   },
+   {
+    "pid": "CMM-v2pub-126-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-2b0b47fc-008-000-prose",
+    "target": "01-Notes/Recurrent connections.md"
+   },
+   {
+    "pid": "CMM-v2pub-127-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-e6e86a83-000-prose",
+    "target": "01-Notes/Reflex Action and Reflex Arc.md"
+   },
+   {
+    "pid": "CMM-v2pub-128-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-024-000-prose",
+    "target": "01-Notes/Reflex Arc and Rhythmic Activity Reflex Chain.md"
+   },
+   {
+    "pid": "CMM-v2pub-129-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-025-000-prose",
+    "target": "01-Notes/Reflex Arc, Severe Sensory feedback, Rhythmic activity, and Reflex Chain.md"
+   },
+   {
+    "pid": "CMM-v2pub-130-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "course-repair2-001-000-prose",
+    "target": "01-Notes/Relations Between Two-Dimensional Arm Movements and Cell Discharge in Primate Motor Cortex.md"
+   },
+   {
+    "pid": "CMM-v2pub-131-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-013-000-prose",
+    "target": "01-Notes/Relative Grading Policy Based on Mean and Standard Deviation.md"
+   },
+   {
+    "pid": "CMM-v2pub-132-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3c2abb30-003-000-prose",
+    "target": "01-Notes/Rubric and Evaluation Guidelines.md"
+   },
+   {
+    "pid": "CMM-v2pub-133-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-ec5a2928-000-prose",
+    "target": "01-Notes/SEQUENCING Coarticulation & Timing.md"
+   },
+   {
+    "pid": "CMM-v2pub-134-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0aafdbce-011-000-prose",
+    "target": "01-Notes/Saccadic suppression.md"
+   },
+   {
+    "pid": "CMM-v2pub-135-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-015-000-prose",
+    "target": "01-Notes/Scope and Diversity of Motor Movement.md"
+   },
+   {
+    "pid": "CMM-v2pub-136-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0aafdbce-009-000-prose",
+    "target": "01-Notes/Servo mechanism.md"
+   },
+   {
+    "pid": "CMM-v2pub-137-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3c2abb30-009-000-prose",
+    "target": "01-Notes/Skeletal muscle in action.md"
+   },
+   {
+    "pid": "CMM-v2pub-138-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3c2abb30-008-000-prose",
+    "target": "01-Notes/Skeletal muscle structure.md"
+   },
+   {
+    "pid": "CMM-v2pub-139-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "course-repair3-001-000-prose",
+    "target": "01-Notes/Source page 19 (CMM_L3.pdf).md"
+   },
+   {
+    "pid": "CMM-v2pub-140-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-019-000-prose",
+    "target": "01-Notes/Speech Neuroprosthetics System Architecture.md"
+   },
+   {
+    "pid": "CMM-v2pub-141-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-69e2b5d3-000-prose",
+    "target": "01-Notes/Spinal Cord.md"
+   },
+   {
+    "pid": "CMM-v2pub-142-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-023-000-prose",
+    "target": "01-Notes/Stages of Information Processing.md"
+   },
+   {
+    "pid": "CMM-v2pub-143-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-009-000-prose",
+    "target": "01-Notes/Structure of Mid and End Semester Examinations.md"
+   },
+   {
+    "pid": "CMM-v2pub-144-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3361d1c1-024-000-prose",
+    "target": "01-Notes/Supplementary Motor Area and Other Cortical Areas in Organization of Voluntary Movements in Man.md"
+   },
+   {
+    "pid": "CMM-v2pub-145-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3361d1c1-022-000-prose",
+    "target": "01-Notes/Supplementary Motor Cortex.md"
+   },
+   {
+    "pid": "CMM-v2pub-146-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-7da666ec-022-000-prose",
+    "target": "01-Notes/Synergies in Neuro-Motor Control.md"
+   },
+   {
+    "pid": "CMM-v2pub-147-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-0f8da220-000-prose",
+    "target": "01-Notes/Synergies.md"
+   },
+   {
+    "pid": "CMM-v2pub-148-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-1300104f-000-prose-r1",
+    "target": "01-Notes/The 3 R's of Animal Research.md"
+   },
+   {
+    "pid": "CMM-v2pub-149-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-012-000-prose",
+    "target": "01-Notes/The Brain Where Is Information Processed.md"
+   },
+   {
+    "pid": "CMM-v2pub-150-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-03e65887-000-prose",
+    "target": "01-Notes/The Degrees of Freedom Problem.md"
+   },
+   {
+    "pid": "CMM-v2pub-151-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-007-000-prose",
+    "target": "01-Notes/The Information Flow in Visuomotor Grasping.md"
+   },
+   {
+    "pid": "CMM-v2pub-152-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-022-000-prose",
+    "target": "01-Notes/The Motor Pathway Afferent and Efferent Information Flow.md"
+   },
+   {
+    "pid": "CMM-v2pub-153-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-008-000-prose",
+    "target": "01-Notes/The Motor Pathway Feed-Forward and Feedback Organization.md"
+   },
+   {
+    "pid": "CMM-v2pub-154-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0aafdbce-008-000-prose",
+    "target": "01-Notes/The Perceptual-Motor Integration Problem.md"
+   },
+   {
+    "pid": "CMM-v2pub-155-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3361d1c1-019-000-prose",
+    "target": "01-Notes/The Premotor Cortex of the Monkey (Weinrich and Wise, 1982).md"
+   },
+   {
+    "pid": "CMM-v2pub-156-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-7d465ea9-000-prose",
+    "target": "01-Notes/The Sequencing and Timing Problem.md"
+   },
+   {
+    "pid": "CMM-v2pub-157-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-023-000-prose",
+    "target": "01-Notes/The Spinal Cord.md"
+   },
+   {
+    "pid": "CMM-v2pub-158-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-ec6bcd7b-000-prose-r1",
+    "target": "01-Notes/The motor pathway.md"
+   },
+   {
+    "pid": "CMM-v2pub-159-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3c2abb30-019-000-prose-r1",
+    "target": "01-Notes/Total Tension and Sarcomere Overlap.md"
+   },
+   {
+    "pid": "CMM-v2pub-160-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-2b0b47fc-003-000-prose",
+    "target": "01-Notes/Total Tension in Human Forearm Flexors.md"
+   },
+   {
+    "pid": "CMM-v2pub-161-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3c2abb30-018-000-prose",
+    "target": "01-Notes/Total Tension.md"
+   },
+   {
+    "pid": "CMM-v2pub-162-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-0ff5b081-011-000-prose",
+    "target": "01-Notes/Tri-Level Framework for Human Motor Control.md"
+   },
+   {
+    "pid": "CMM-v2pub-163-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-010-000-prose",
+    "target": "01-Notes/Walking Phases.md"
+   },
+   {
+    "pid": "CMM-v2pub-164-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-014-000-prose-r1",
+    "target": "01-Notes/Walking Vs Running Vs Cycling Variability in center of mass.md"
+   },
+   {
+    "pid": "CMM-v2pub-165-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-012-000-prose",
+    "target": "01-Notes/Walking to running Physical constraints to the speed of locomotion and stance.md"
+   },
+   {
+    "pid": "CMM-v2pub-166-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-013-000-prose",
+    "target": "01-Notes/Walking to running.md"
+   },
+   {
+    "pid": "CMM-v2pub-167-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-ad15a52e-008-000-prose",
+    "target": "01-Notes/Walking.md"
+   },
+   {
+    "pid": "CMM-v2pub-168-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-002-000-prose",
+    "target": "01-Notes/Welcome Greeting.md"
+   },
+   {
+    "pid": "CMM-v2pub-169-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-3aac5365-021-000-prose",
+    "target": "01-Notes/Why Study Motor Cognition Technological and Clinical Applications.md"
+   },
+   {
+    "pid": "CMM-v2pub-170-000",
+    "receipt_state": "published",
+    "result": "published",
+    "source_pid": "CMM-merge-8b2293b5-000-prose",
+    "target": "01-Notes/fMRI (functional Magnetic Resonance Imaging).md"
+   }
+  ],
+  "seconds": 22.8
+ },
+ "schema": "secondbrain.course-pass-v2/1",
+ "stages": {},
+ "what_passed": {
+  "blank_pages": [],
+  "notes_excluded_incomplete": [],
+  "notes_published": 171,
+  "notes_refused": 0,
+  "taught_pages": 222,
+  "unsupported_pages": []
+ }
+}

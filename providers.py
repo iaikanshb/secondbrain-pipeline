@@ -141,9 +141,12 @@ def arbitrate(prompt: str, png: bytes) -> str:
 def _with_fallbacks(role: str, run):
     chain = [ROLES[role]] + FALLBACKS.get(role, [])
     last: Exception | None = None
-    for provider in chain:
+    for index, provider in enumerate(chain):
         try:
-            return run(provider)
+            result = run(provider)
+            if index:
+                print(f"  [fallback] {role}: served by {provider}", flush=True)
+            return result
         except Exception as e:  # noqa: BLE001
             last = e
             print(f"  [fallback] {role}: {provider} unavailable ({str(e)[:100]})")

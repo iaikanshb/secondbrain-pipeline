@@ -112,23 +112,16 @@ EMBEDDINGS_DB = os.path.join(VAULT, ".embeddings.db")
 # rotation -- so the tag is live and its bucket is a SEPARATE one. Keeping
 # one tag means every key is tried against the same bucket, and the
 # rotation is not diluted across tags whose buckets are already dry.
-GEMINI_MODEL = "gemini-flash-latest"
+GEMINI_MODEL = "gemini-3.8-flash"
 
 # Set at runtime by the authoring lane when the free keys live in the
 # rotation file instead of the environment. Declared here so the
 # assignment is a known module attribute.
 GEMINI_API_KEY = ""
 
-# The primary tag stays gemini-flash-latest and is tried FIRST on every
-# key.  The fallbacks only engage when that tag itself is unavailable --
-# measured live on 22 October: gemini-flash-latest answered 429
-# ("You exceeded your current quota") and 503 ("This model is currently
-# experiencing high demand") while gemini-3.5-flash answered 200 in 2.8s
-# from the same key pool.  Without a fallback the lane stalls on the
-# primary tag's bucket instead of using the rest of the key x model
-# matrix, which is exactly what the client's own rotation is for.  Still
-# no flash-lite tag anywhere in this lane.
-GEMINI_MODEL_FALLBACKS = ["gemini-3.5-flash", "gemini-3.7-flash"]
+# Strict model pinning: ONLY gemini-3.8-flash is permitted across both
+# AI Studio rotation keys and Vertex AI ADC spillover. No 3.5, no 3.7.
+GEMINI_MODEL_FALLBACKS: list[str] = []
 
 GEMINI_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -151,10 +144,38 @@ EXTRA_GEMINI_KEYS_FILES = (
     os.path.join(PROJECT_ROOT, "gemini_keys.txt"),
 )
 
+# Vertex AI ADC OAuth spillover configuration (money-saving free-first,
+# sticky-key, zero-thinking, $15.00 hard spend cap).
+VERTEX_ADC_PATH = os.path.expanduser(
+    os.environ.get(
+        "VERTEX_ADC_PATH",
+        "~/.config/gcloud/application_default_credentials.json",
+    )
+)
+VERTEX_PROJECT = os.environ.get(
+    "VERTEX_PROJECT", "project-5eec3106-c490-4fa0-98f"
+)
+VERTEX_LOCATION = os.environ.get("VERTEX_LOCATION", "global")
+VERTEX_SENTINEL = "vertex:adc"
+VERTEX_MODEL_MAP: dict[str, str] = {
+    "gemini-flash-latest": "gemini-3.8-flash",
+    "gemini-3.8-flash": "gemini-3.8-flash",
+    "gemini-flash-lite-latest": "gemini-3.8-flash",
+}
+VERTEX_SPEND_CAP_USD = float(os.environ.get("VERTEX_SPEND_CAP_USD", "15.0"))
 
-def load_gemini_keys() -> list[str]:
+
+def has_vertex_adc() -> bool:
+    """True when a valid Google Cloud ADC file exists on disk."""
+    if os.environ.get("SECONDBRAIN_DISABLE_VERTEX", "").strip() == "1":
+        return False
+    return os.path.isfile(VERTEX_ADC_PATH)
+
+
+def load_gemini_keys(include_vertex: bool = False) -> list[str]:
     """Load the primary key from the environment, plus the first available
-    local rotation-key file."""
+    local rotation-key file. When include_vertex=True and ADC credentials
+    exist, appends VERTEX_SENTINEL at the end so free keys are tried first."""
     keys = []
     primary_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if primary_key:
@@ -166,6 +187,9 @@ def load_gemini_keys() -> list[str]:
         with open(keys_file) as f:
             keys += [line.strip() for line in f if line.strip() and not line.startswith("#")]
         break
+
+    if include_vertex and has_vertex_adc():
+        keys.append(VERTEX_SENTINEL)
 
     keys = list(dict.fromkeys(keys))
     if not keys:

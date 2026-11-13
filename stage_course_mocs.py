@@ -28,7 +28,7 @@ AREA = os.environ.get(
     "/home/iaikansh/.local/state/secondbrain-development/whole-course")
 STAGE = os.path.join(AREA, "stage")
 VAULT = os.path.join(AREA, "vault")
-COURSE = "CMM"
+COURSE = os.environ.get("COURSE_NAME", "CMM")
 TODAY = "2026-01-01"
 
 

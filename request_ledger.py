@@ -70,14 +70,15 @@ def _append(record: Dict[str, Any], path: Optional[str] = None) -> None:
 
 
 def begin_attempt(*, provider: str, model: str, key_id: str,
-                  role: str = "", path: Optional[str] = None) -> str:
+                  role: str = "", path: str | None = None,
+                  reserved_usd: float = 0.0) -> str:
     """Record an attempt BEFORE the request is sent and return its id.
 
     The record is the consumption: an attempt that is sent costs budget
     even when its outcome is never known.
     """
     attempt_id = uuid.uuid4().hex
-    _append({
+    rec: dict[str, Any] = {
         "schema": SCHEMA,
         "event": "attempt",
         "id": attempt_id,
@@ -87,16 +88,21 @@ def begin_attempt(*, provider: str, model: str, key_id: str,
         "key_id": key_id,
         "role": role,
         "consumed": True,
-    }, path)
+    }
+    if reserved_usd > 0.0:
+        rec["reserved_usd"] = round(float(reserved_usd), 8)
+    _append(rec, path)
     return attempt_id
 
 
-def settle_attempt(attempt_id: str, *, outcome: str, status: Optional[int] = None,
-                   error: str = "", path: Optional[str] = None) -> None:
+def settle_attempt(attempt_id: str, *, outcome: str, status: int | None = None,
+                   error: str = "", path: str | None = None,
+                   prompt_tokens: int = 0, completion_tokens: int = 0,
+                   cost_usd: float | None = None) -> None:
     """Settle a recorded attempt with its real outcome."""
     if outcome not in ("ok", "failed", "unknown"):
         raise ValueError("outcome must be ok|failed|unknown")
-    _append({
+    rec: dict[str, Any] = {
         "schema": SCHEMA,
         "event": "result",
         "id": attempt_id,
@@ -104,7 +110,13 @@ def settle_attempt(attempt_id: str, *, outcome: str, status: Optional[int] = Non
         "outcome": outcome,
         "status": status,
         "error": (error or "")[:120],
-    }, path)
+    }
+    if prompt_tokens > 0 or completion_tokens > 0:
+        rec["prompt_tokens"] = int(prompt_tokens)
+        rec["completion_tokens"] = int(completion_tokens)
+    if cost_usd is not None:
+        rec["cost_usd"] = round(float(cost_usd), 8)
+    _append(rec, path)
 
 
 class BudgetExceeded(RuntimeError):
@@ -126,10 +138,101 @@ DEFAULT_LIMITS = {
     # One logical call can produce up to len(keys)+2 HTTP attempts (the
     # rotation retries), so the failed-attempt ceiling counts ATTEMPTS and
     # must leave room for the rotation to find a healthy key.
-    "max_failed": 60,
-    "max_held": 10,
-    "max_attempts": 400,
+    "max_failed": 250,
+    "max_held": 15,
+    "max_attempts": 1500,
 }
+
+# Hard cumulative spend cap for Vertex AI spillover (USD).
+VERTEX_SPEND_CAP_USD = 15.0
+VERTEX_RATES_PER_1K = {
+    "input": 0.00015,
+    "output": 0.00060,
+}
+
+
+def compute_vertex_cost(prompt_tokens: int, completion_tokens: int) -> float:
+    """Calculate USD cost for Vertex AI Flash calls."""
+    return (
+        (max(0, int(prompt_tokens)) / 1000.0) * VERTEX_RATES_PER_1K["input"]
+        + (max(0, int(completion_tokens)) / 1000.0) * VERTEX_RATES_PER_1K["output"]
+    )
+
+
+def vertex_spend_summary(path: str | None = None) -> dict[str, Any]:
+    """Cumulative all-time Vertex AI spend from the request ledger.
+
+    Held (unsettled) attempts retain their full reserved_usd; settled
+    attempts use their settled cost_usd (or 0.0 for verified 429/401/403
+    no-generation failures).
+    """
+    target = path or LEDGER_PATH
+    attempts: dict[str, float] = {}
+    settled: dict[str, float] = {}
+    prompt_total = 0
+    completion_total = 0
+    try:
+        with open(target, encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                ev = record.get("event")
+                aid = record.get("id")
+                if not isinstance(aid, str):
+                    continue
+                if ev == "attempt" and record.get("provider") == "vertex":
+                    res = record.get("reserved_usd", 0.005)
+                    attempts[aid] = float(res) if isinstance(res, (int, float)) else 0.005
+                elif ev == "result" and aid in attempts:
+                    c = record.get("cost_usd")
+                    if isinstance(c, (int, float)):
+                        settled[aid] = float(c)
+                    elif record.get("outcome") == "ok":
+                        pt = record.get("prompt_tokens", 0)
+                        ct = record.get("completion_tokens", 0)
+                        settled[aid] = compute_vertex_cost(pt, ct) if (pt or ct) else attempts[aid]
+                    else:
+                        settled[aid] = 0.0
+                    pt = record.get("prompt_tokens", 0)
+                    ct = record.get("completion_tokens", 0)
+                    if isinstance(pt, int) and pt > 0:
+                        prompt_total += pt
+                    if isinstance(ct, int) and ct > 0:
+                        completion_total += ct
+    except FileNotFoundError:
+        pass
+    settled_usd = sum(settled.values())
+    held_usd = sum(v for k, v in attempts.items() if k not in settled)
+    total_usd = settled_usd + held_usd
+    return {
+        "total_usd": round(total_usd, 6),
+        "settled_usd": round(settled_usd, 6),
+        "held_usd": round(held_usd, 6),
+        "cap_usd": VERTEX_SPEND_CAP_USD,
+        "remaining_usd": round(max(0.0, VERTEX_SPEND_CAP_USD - total_usd), 6),
+        "vertex_attempts": len(attempts),
+        "prompt_tokens": prompt_total,
+        "completion_tokens": completion_total,
+    }
+
+
+def enforce_vertex_budget(reserved_usd: float = 0.005,
+                          cap_usd: float | None = None,
+                          path: str | None = None) -> dict[str, Any]:
+    """Fail closed before sending a Vertex request if spend + reservation > cap ($15 USD)."""
+    limit = float(cap_usd if cap_usd is not None else VERTEX_SPEND_CAP_USD)
+    summary = vertex_spend_summary(path)
+    if summary["total_usd"] + reserved_usd > limit:
+        raise BudgetExceeded(
+            f"Vertex AI spend cap reached (${summary['total_usd']:.4f} + "
+            f"${reserved_usd:.4f} > ${limit:.2f} USD cap): refusing paid request"
+        )
+    return summary
 
 BUDGET_POLICY_PATH = os.environ.get(
     "REQUEST_BUDGET_PATH",

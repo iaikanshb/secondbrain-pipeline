@@ -198,6 +198,13 @@ def seed_area(src: str, dst: str) -> dict[str, Any]:
         except OSError as exc:
             raise RuntimeError(f"cannot list {src_props}: {exc}") from exc
         for name in names:
+            # v1 prose proposals are superseded: policy v2 re-authors and
+            # re-stages every '-prose' id, and a copied old proposal makes
+            # the new staging replay the OLD vault identity (the
+            # BaseConflictError incident of 26 Oct).  Page-analysis
+            # proposals are page-truth and stay seedable.
+            if name.endswith("-prose"):
+                continue
             s = os.path.join(src_props, name)
             d = os.path.join(dst_props, name)
             if os.path.isdir(s) and not os.path.exists(d):
@@ -251,6 +258,97 @@ def _pending_pages(area: str, pages: list[str] | None = None) -> list[str]:
 # --------------------------------------------------------------------------
 # the default (real) callers
 # --------------------------------------------------------------------------
+
+def ensure_slice_manifest(area: str) -> bool:
+    """Write slice-manifest.json from course-manifest.json when absent.
+
+    assess_prose_notes -> slice_assess reads the SLICE manifest shape
+    (sources[] with file/document_sha256/pages); the course area only
+    ever wrote course-manifest.json, so every page silently lost its
+    trusted image identity and assess dispatched zero calls. The course
+    sources already carry the exact slice fields -- write the view once
+    (pure file op) and leave an existing slice-manifest.json untouched.
+    """
+    slice_path = os.path.join(area, "slice-manifest.json")
+    if os.path.exists(slice_path):
+        return False
+    course = _load(os.path.join(area, "course-manifest.json"), {}) or {}
+    sources = course.get("sources") or []
+    if not sources:
+        return False
+    _dump(slice_path, {"schema": "secondbrain-slice-manifest/1",
+                       "name": course.get("name") or course.get("course") or "course",
+                       "sources": sources,
+                       "derived_from": "course-manifest.json"})
+    return True
+
+
+def backfill_relative_paths(area: str, anp: Any) -> int:
+    """Patch done entries written before relative_path joined the contract.
+
+    Older runs persisted {status, proposal_id, words}; _winners() and the
+    gates need value["relative_path"] for every authored entry. The
+    candidate list is the source of truth, so join on it here (pure file
+    ops, no provider calls). Returns the number of patched entries.
+    """
+    done_path = os.path.join(area, "prose-authored.json")
+    done = _load(done_path, {}) or {}
+    patched = 0
+    missing = [cid for cid, v in done.items()
+               if isinstance(v, dict) and v.get("status") == "authored"
+               and "relative_path" not in v]
+    if not missing:
+        return 0
+    by_id = {c["id"]: c.get("relative_path")
+             for c in (anp.candidates(area) or [])}
+    for cid in missing:
+        rel = by_id.get(cid)
+        if rel:
+            done[cid]["relative_path"] = rel
+            patched += 1
+    if patched:
+        _dump(done_path, done)
+    return patched
+
+
+def reconcile_prose_orphans(area: str) -> list[str]:
+    """Adopt orphaned '-prose' proposals into prose-authored.json.
+
+    A crash between vault.stage_markdown and the prose-authored.json write
+    leaves a staged proposal whose id is missing from the done ledger; the
+    next run would re-author it and then die on the deterministic
+    StagingError('proposed content differs').  The orphan IS a completed
+    v2 authoring (assess gates its quality later), so adopt it: cheapest
+    honest repair, preserves the spent authoring call.
+    """
+    done_path = os.path.join(area, "prose-authored.json")
+    try:
+        with open(done_path, encoding="utf-8") as handle:
+            done = json.load(handle)
+    except (OSError, ValueError):
+        done = {}
+    props_dir = os.path.join(area, "stage", "proposals")
+    adopted: list[str] = []
+    try:
+        names = os.listdir(props_dir)
+    except OSError:
+        return adopted
+    for name in names:
+        if not name.endswith("-prose"):
+            continue
+        cid = name[:-len("-prose")]
+        if cid in done:
+            continue
+        if not os.path.isfile(os.path.join(props_dir, name, "proposal.md")):
+            continue  # incomplete orphan: not adoptable, next run re-stages
+        done[cid] = {"proposal_id": name, "status": "authored",
+                     "reconciled": "orphan adopted (crash between staging "
+                                   "and done-write)"}
+        adopted.append(cid)
+    if adopted:
+        _dump(done_path, done)
+    return adopted
+
 
 def default_callers(area: str) -> dict[str, Callable[..., Any]]:
     """The real provider touchpoints, injectable one for one in tests."""
@@ -473,6 +571,12 @@ def gate_contract(area: str, winners: dict[str, str],
 
 def publish_winners(fresh_vault: str, area: str, winners: dict[str, str],
                     course: str) -> list[dict[str, Any]]:
+    return _publish_winners_inner(fresh_vault, area, winners, course)
+
+
+def _publish_winners_inner(fresh_vault: str, area: str,
+                           winners: dict[str, str],
+                           course: str) -> list[dict[str, Any]]:
     """Byte-exact re-stage of each winner into ONE fresh publish stage root
     bound to the CURRENT fresh vault, prepare_promotion (verified backup),
     then publish_new / publish_existing(approved=True).  Any refusal is
@@ -507,6 +611,19 @@ def publish_winners(fresh_vault: str, area: str, winners: dict[str, str],
             # never forced (the publish_whole_course.py pattern)
             entry["result"] = f"REFUSED: {type(exc).__name__}: {str(exc)[:160]}"
         results.append(entry)
+    # enrichment pass: real PDF page links, page-image embeds, wikilinks,
+    # MOCs -- idempotent, no model calls; a failure is recorded, never forced
+    published = [r for r in results if r.get("result") == "published"]
+    if published:
+        try:
+            import link_enrichment
+            stats = link_enrichment.enrich_vault(fresh_vault)
+            results.append({"target": "<enrichment>", "result": "enriched",
+                            **stats})
+        except Exception as exc:  # noqa: BLE001
+            results.append({"target": "<enrichment>",
+                            "result": f"REFUSED: {type(exc).__name__}: "
+                                      f"{str(exc)[:160]}"})
     return results
 
 
@@ -570,6 +687,9 @@ def run_course(course: str = "CMM",
             summary["stages"]["author"] = {"pending_before": 0,
                                            "result": "nothing to do"}
         mods = _modules(area)
+        summary["stages"]["prose_orphans_adopted"] = reconcile_prose_orphans(area)
+        summary["stages"]["relative_paths_backfilled"] = backfill_relative_paths(area, mods["apn"])
+        summary["stages"]["slice_manifest_written"] = ensure_slice_manifest(area)
         for stage_name in ("prose", "assess"):
             started = time.time()
             result = callers[stage_name](area=area)

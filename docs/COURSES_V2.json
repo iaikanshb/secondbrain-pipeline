@@ -1,102 +1,102 @@
 {
- "CMM": {
-  "decks": [
-   "L0 (CMM).pdf",
-   "L1 (CMM).pdf",
-   "CMM_L2.pdf",
-   "CMM_L3.pdf",
-   "CMM_L4.pdf",
-   "CMM_L5.pdf",
-   "CMM_L6.pdf",
-   "CMM_L7.pdf",
-   "CMM_L8.pdf"
-  ],
-  "textbook": "CMM_Book.pdf",
-  "readings": [
-   "Calvo-Merino 2005.pdf",
-   "Goodale & Milner 1992.pdf",
-   "Wittgenstein selections.pdf",
-   "Intro to Cognitive Neuroscience.pdf"
-  ],
-  "practice": []
- },
- "BDA": {
-  "decks": [
-   "BDA_Lecture1.pdf",
-   "BDA_Lecture2_Data_Difficulty_Revised.pdf",
-   "Lec3-mapreduce.pdf",
-   "BDA_L4.pdf",
-   "BDA_L5.pdf",
-   "BDA_L6.pdf",
-   "BDA_L7.pdf"
-  ],
-  "textbook": "MMDS.pdf",
-  "readings": [
-   "Map-Reduce_paper.pdf",
-   "HDFS-paper.pdf"
-  ],
-  "practice": [
-   "BDA_QUIZ1.pdf",
-   "BDA_Assignment1_MapReduce_Spark_DuckDB.pdf"
-  ]
- },
- "CN": {
-  "decks": [
-   "L1.pdf",
-   "L2.pdf",
-   "L3.pdf",
-   "L4_CN.pdf",
-   "L5_CN.pdf",
-   "CN_L6.pdf",
-   "CN_L7.pdf",
-   "CN_L8.pdf",
-   "CN_L9.pdf",
-   "CN_L10.pdf",
-   "CN_L11.pdf",
-   "CN_L12.pdf",
-   "CN_L13.pdf",
-   "CN_L14.pdf"
-  ],
-  "textbook": "Computer Networking A Top-Down Approach, 8th Edition by James F. Kurose, Keith W. Ross-Pearson-9780136681557.pdf",
-  "readings": [],
-  "practice": [
-   "CN_Tutorial1.pdf",
-   "CN_Tutorial2.pdf",
-   "CN_Tutorial3.pdf",
-   "CN_Tutorial4.pdf",
-   "CN_MIDSEM.pdf",
-   "CN_SEC_A__QUIZ_1_SOLUTION.pdf",
-   "CN_Assignment_1.pdf"
-  ]
- },
- "EML": {
-  "decks": [
-   "EML_Lecture1_GC.pdf",
-   "EML_Lectures2-3_GC.pdf",
-   "EML_Lecture4_GC.pdf",
-   "EML_Lectures5-7.pdf",
-   "EML_Lectures8-9.pdf",
-   "EML_Lectures10-11.pdf",
-   "EML_SCAD.pdf"
-  ],
-  "textbook": "Econometrics with Machine Learning.pdf",
-  "readings": [],
-  "practice": [
-   "EML_Assignment1.pdf",
-   "EML_mid-sem_2025.pdf"
-  ]
- },
- "EVS": {
-  "decks": [
-   "EVS_Intro_to_env.pdf",
-   "EVS_L0.pdf",
-   "EVS_L1.pdf",
-   "EVS_L2.pdf"
-  ],
-  "textbook": null,
-  "readings": [],
-  "practice": [
-   "EVS_A1.pdf"
-  ]
- }
+  "CMM": {
+    "decks": [
+      "L0 (CMM).pdf",
+      "L1 (CMM).pdf",
+      "CMM_L2.pdf",
+      "CMM_L3.pdf",
+      "CMM_L4.pdf",
+      "CMM_L5.pdf",
+      "CMM_L6.pdf",
+      "CMM_L7.pdf",
+      "CMM_L8.pdf"
+    ],
+    "textbook": "CMM_Book.pdf",
+    "readings": [
+      "CMM_bhi007 1243..1249 - Calvo-Merino, Glaser, Grezes, Passingham, & Haggard, 2005.pdf",
+      "CMM_goodalemilner_1992.pdf",
+      "wittgenstein - selections.pdf",
+      "Introduction to Cognitive Neuroscience - introduction-to-cognitive-neuroscience-1.pdf"
+    ],
+    "practice": []
+  },
+  "BDA": {
+    "decks": [
+      "BDA_Lecture1.pdf",
+      "BDA_Lecture2_Data_Difficulty_Revised.pdf",
+      "Lec3-mapreduce.pdf",
+      "BDA_L4.pdf",
+      "BDA_L5.pdf",
+      "BDA_L6.pdf",
+      "BDA_L7.pdf"
+    ],
+    "textbook": "MMDS.pdf",
+    "readings": [
+      "Map-Reduce_paper.pdf",
+      "HDFS-paper.pdf"
+    ],
+    "practice": [
+      "BDA_QUIZ1.pdf",
+      "BDA_Assignment1_MapReduce_Spark_DuckDB.pdf"
+    ]
+  },
+  "CN": {
+    "decks": [
+      "L1.pdf",
+      "L2.pdf",
+      "L3.pdf",
+      "L4_CN.pdf",
+      "L5_CN.pdf",
+      "CN_L6.pdf",
+      "CN_L7.pdf",
+      "CN_L8.pdf",
+      "CN_L9.pdf",
+      "CN_L10-1.pdf",
+      "CN_L10-2.pdf",
+      "CN_L11-RDT-bit error.pdf",
+      "CN_L12- RDT-loss, GBN.pdf",
+      "CN_L13.pdf",
+      "CN_L14.pdf"
+    ],
+    "textbook": "Computer Networking A Top-Down Approach, 8th Edition by James F. Kurose, Keith W. Ross-Pearson-9780136681557.pdf",
+    "readings": [],
+    "practice": [
+      "CN Section A Tutorial 1.pdf",
+      "CN TUTORIAL 2 25 August 2026.pdf",
+      "CN_Tutorial3.pdf",
+      "CN_Tutorial4.pdf",
+      "CN_MIDSEM.pdf",
+      "CN_SEC_A__QUIZ_1_SOLUTION.pdf",
+      "CN_Assignment_1.pdf"
+    ]
+  },
+  "EML": {
+    "decks": [
+      "EML_Lecture1_GC.pdf",
+      "EML_Lectures2-3_GC.pdf",
+      "EML_Lecture4_GC.pdf",
+      "EML_Lectures5-7.pdf",
+      "EML_Lectures8-9.pdf",
+      "EML_Lectures10-11.pdf",
+      "EML_SCAD.pdf"
+    ],
+    "textbook": "Econometrics with Machine Learning.pdf",
+    "readings": [],
+    "practice": [
+      "EML_Assignment1.pdf",
+      "EML_mid-sem_2025.pdf"
+    ]
+  },
+  "EVS": {
+    "decks": [
+      "EVS_L0.pdf",
+      "EVS_L1.pdf",
+      "EVS_L2.pdf"
+    ],
+    "textbook": "EVS_Intro_to_env.pdf",
+    "readings": [],
+    "practice": [
+      "EVS_A1.pdf"
+    ]
+  }
 }

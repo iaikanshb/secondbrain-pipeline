@@ -27,7 +27,7 @@ import practice
 AREA = mtp.AREA
 STAGE = os.path.join(AREA, "stage")
 VAULT = os.path.join(AREA, "vault")
-COURSE = "CMM"
+COURSE = os.environ.get("COURSE_NAME", "CMM")
 TODAY = "2026-01-01"
 
 

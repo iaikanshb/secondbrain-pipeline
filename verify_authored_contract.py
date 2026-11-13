@@ -27,9 +27,23 @@ AREA = mtp.AREA
 SECTIONS = ["Central question", "Explanation", "Figures", "Worked example",
             "Where each source item went", "Sources"]
 # a template placeholder: a {word} group that is NOT a LaTeX command
-# argument (\text{...}, \frac{...}) and a TODO marker
-PLACEHOLDER = re.compile(r"(?<![\\A-Za-z])\{\w+\}|\[TODO\]|\bTODO\b"
+# argument.  An argument group may follow the command (\text{...}), close
+# a previous argument (\frac{88.25}{105}: the {105} group), or be a
+# script argument (x^{12}, a_{ij}) -- all confirmed live on math-bearing
+# notes whose every "placeholder" hit was LaTeX, never a real template
+# token.  A TODO marker also counts.
+PLACEHOLDER = re.compile(r"(?<![\\A-Za-z}_^])\{\w+\}|\[TODO\]|\bTODO\b"
                           r"|<[a-z_]{2,20}>", re.I)
+# verbatim spans: inline code (`...`) and quoted tokens ("...").  Protocol
+# notation the slide itself uses -- `If-modified-since: <date>`,
+# `<CR><LF>`, "<file>" -- is carried verbatim under teaching policy V2 and
+# is NOT a template placeholder; a real template token would never be
+# typeset as literal code or quoted slide text.
+_VERBATIM_SPAN = re.compile(r"`[^`\n]*`|\"[^\"\n]*\"")
+
+
+def _without_verbatim_spans(text: str) -> str:
+    return _VERBATIM_SPAN.sub(" ", text)
 
 
 def check_note(area: str, proposal_id: str) -> Dict[str, Any]:
@@ -54,7 +68,7 @@ def check_note(area: str, proposal_id: str) -> Dict[str, Any]:
         problems.append("the contract sections are not in the contract order")
     if len(text.split()) < 120:
         problems.append("the note is shorter than 120 words")
-    if PLACEHOLDER.search(text):
+    if PLACEHOLDER.search(_without_verbatim_spans(text)):
         problems.append("a template placeholder is left in the body")
     if not re.search(r"\.(pdf|PDF)", text):
         problems.append("the note names no source document")

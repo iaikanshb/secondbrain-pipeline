@@ -292,8 +292,8 @@ class Allowance:
                              "this run to settle")
         with self._locked():
             state, problem = self._read_state()
-            if problem:
-                raise RuntimeError(f"settlement refused: {problem}")
+            if problem or state is None:
+                raise RuntimeError(f"settlement refused: {problem or 'missing state'}")
             unit = state["units"].get(proposal_id) or {}
             history = (unit.get("versions", {}).get(version) or [])
             entry = next((a for a in reversed(history)
@@ -549,10 +549,11 @@ def repair_one(area: str, proposal_id: str, omissions: List[str]) -> str:
                                       f"{base_id}-r{index}")):
         index += 1
     new_id = f"{base_id}-r{index}"
+    course_name = apn._course_for(payload, area)
     vault.stage_markdown(
         "note",
         title=payload.get("title"),
-        course="CMM",
+        course=course_name,
         tags=["whole-course"],
         source=payload.get("source_name") or "",
         created="2026-01-01",

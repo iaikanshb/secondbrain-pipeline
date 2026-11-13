@@ -459,27 +459,41 @@ def _guard(root: str, policy: dict[str, Any],
     except OSError as exc:
         raise RuntimeError(f"cannot create run dir {run_dir}: {exc}") \
             from exc
+    # Only v2-course-* build areas raise the ceiling to the $15.00 Vertex
+    # budget; slice and whole-course roots keep the policy's exact caps.
+    is_v2_course = os.path.basename(os.path.abspath(root)).startswith("v2-course-")
+    tok_cap = max(int(policy["caps"]["total_tokens"]), 20_000_000) if is_v2_course else policy["caps"]["total_tokens"]
+    usd_cap = max(float(policy["caps"]["spend_cap"]), 15.0) if is_v2_course else policy["caps"]["spend_cap"]
     return RequestGuard(
         state_dir=run_dir, rates=policy["rates_shadow"],
         max_attempts=policy["caps"]["max_cost_bearing_attempts"],
-        token_ceiling=policy["caps"]["total_tokens"],
-        spend_ceiling=policy["caps"]["spend_cap"],
+        token_ceiling=tok_cap,
+        spend_ceiling=usd_cap,
         source_manifest=source_manifest, entitlement=True)
 
 
 def load_keys() -> list[str]:
-    """The authorized free Gemini keys, read from the existing sources.
+    """The authorized free Gemini keys, plus the Vertex ADC spillover sentinel
+    when running inside a v2-course-* build area.
 
     The rotation-key file lives outside this checkout; it is read, never
     copied, and the keys are never printed, logged or stored.
     """
+    is_v2_course = os.path.basename(os.path.abspath(ACTIVE_ROOT)).startswith("v2-course-")
     old = config.EXTRA_GEMINI_KEYS_FILES
     try:
         config.EXTRA_GEMINI_KEYS_FILES = (
             *old, "/home/iaikansh/secondbrain-pipeline/gemini_keys.txt")
-        return config.load_gemini_keys()
+        keys = config.load_gemini_keys(include_vertex=is_v2_course)
     finally:
         config.EXTRA_GEMINI_KEYS_FILES = old
+    # user authorization 2026-10-27: when the free keys' quota is dry, the
+    # paid Vertex lane serves immediately instead of after a full dry cycle
+    if os.environ.get("SECONDBRAIN_VERTEX_FIRST") == "1":
+        sentinel = getattr(config, "VERTEX_SENTINEL", "vertex:adc")
+        keys = ([sentinel] + [k for k in keys if k != sentinel]
+                if sentinel in keys else keys)
+    return keys
 
 
 def _native_request(guard: RequestGuard, prompt: str, image: bytes,
@@ -591,8 +605,12 @@ def run(root: str = SLICE_ROOT, dispatch: bool = False,
                 # unchanged rerun (same version, bound already durable)
                 # reaches ZERO provider contact -- countTokens included --
                 # and the guard handles cache/unknown/caps before any send
-                count = zai_client.count_gemini_tokens(
-                    prompt, [("image/png", b64)], keys[0], model)
+                count = {"total_tokens": None}
+                for ck in keys:
+                    count = zai_client.count_gemini_tokens(
+                        prompt, [("image/png", b64)], ck, model)
+                    if isinstance(count.get("total_tokens"), int) and count["total_tokens"] > 0:
+                        break
                 native = count.get("total_tokens")
                 if not isinstance(native, int) or native <= 0:
                     record["status"] = "count_unavailable"

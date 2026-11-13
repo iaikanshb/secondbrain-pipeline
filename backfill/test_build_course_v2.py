@@ -152,8 +152,13 @@ class TestSeeding(DriverTestBase):
         done = _read_json(os.path.join(dst, "done.json"))
         self.assertEqual(done, {"keep": "me"})  # never overwritten
         self.assertIn("authored-sections.json", result["copied"])
-        self.assertTrue(os.path.isdir(os.path.join(
+        # v1 prose proposals are NOT seedable: policy v2 re-authors and
+        # re-stages every '-prose' id, and a copied old proposal makes the
+        # new staging replay the OLD vault identity (BaseConflictError)
+        self.assertFalse(os.path.exists(os.path.join(
             dst, "stage", "proposals", "CMM-a-001-000-prose")))
+        self.assertTrue(os.path.isdir(os.path.join(
+            dst, "stage", "proposals", "CMM-a-001-000")))
         # the fresh stage root is initialized and bound to the NEW vault
         marker = _read_json(os.path.join(
             dst, "stage", ".stage-root-marker.json"))
@@ -270,6 +275,60 @@ class TestGates(DriverTestBase):
 
 
 class TestRepair(DriverTestBase):
+
+    def test_reconcile_prose_orphans_adopts_orphan(self):
+        _staged_area(self.area)
+        done_path = os.path.join(self.area, "prose-authored.json")
+        done = _read_json(done_path)
+        orphan = next(iter(done))  # create the crash seam: staged, not recorded
+        del done[orphan]
+        _write(done_path, done)
+        adopted = drv.reconcile_prose_orphans(self.area)
+        self.assertIn(orphan, adopted)
+        done = _read_json(done_path)
+        self.assertEqual(done[orphan]["status"], "authored")
+        self.assertTrue(done[orphan]["proposal_id"].endswith("-prose"))
+        # idempotent: nothing left to adopt
+        self.assertEqual(drv.reconcile_prose_orphans(self.area), [])
+
+
+
+    def test_ensure_slice_manifest_writes_view_once(self):
+        _staged_area(self.area)
+        slice_path = os.path.join(self.area, "slice-manifest.json")
+        self.assertFalse(os.path.exists(slice_path))
+        self.assertTrue(drv.ensure_slice_manifest(self.area))
+        view = _read_json(slice_path)
+        self.assertTrue(view["sources"])
+        self.assertTrue(view.get("name"))  # slice_assess.run returns manifest["name"]
+        # idempotent: an existing slice manifest is never rewritten
+        self.assertFalse(drv.ensure_slice_manifest(self.area))
+
+    def test_backfill_relative_paths_patches_done_entries(self):
+        _staged_area(self.area)
+        done_path = os.path.join(self.area, "prose-authored.json")
+        done = _read_json(done_path)
+        first = next(iter(done))
+        saved_rel = done[first].get("relative_path")
+        del done[first]["relative_path"]
+        _write(done_path, done)
+        patched = drv.backfill_relative_paths(self.area, drv._modules(self.area)["apn"])
+        self.assertGreaterEqual(patched, 1)
+        done = _read_json(done_path)
+        self.assertTrue(done[first].get("relative_path"))
+        # idempotent
+        self.assertEqual(drv.backfill_relative_paths(self.area, drv._modules(self.area)["apn"]), 0)
+        if saved_rel:
+            self.assertEqual(done[first]["relative_path"], saved_rel)
+
+    def test_reconcile_skips_incomplete_orphan(self):
+        _staged_area(self.area)
+        props = os.path.join(self.area, "stage", "proposals")
+        partial = os.path.join(props, "CMM-c-003-000-prose")
+        os.makedirs(partial, exist_ok=True)  # no proposal.md -> not adoptable
+        adopted = drv.reconcile_prose_orphans(self.area)
+        self.assertNotIn("CMM-c-003-000", adopted)
+
     def test_repair_groups_by_note_and_records_replacement(self):
         _staged_area(self.area, verdicts={
             PAGE_SHORT: {"verdict": "UNSUPPORTED",
