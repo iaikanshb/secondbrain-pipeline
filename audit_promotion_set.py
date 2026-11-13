@@ -50,6 +50,15 @@ def _live_stage_proposals() -> Dict[str, Dict[str, Any]]:
 def run(area: str = AREA, vault: str = VAULT) -> Dict[str, Any]:
     proposals = mtp._proposals()
     candidates = mtp.candidate_proposals(area)
+    # ONE candidate per target path: the AUTHORED prose note wins over the
+    # analysis record of the same path (the record is the source index)
+    by_path: Dict[str, Dict[str, Any]] = {}
+    for proposal in candidates:
+        relative = proposal["manifest"]["relative_path"]
+        existing = by_path.get(relative)
+        if existing is None or proposal["id"].endswith("-prose"):
+            by_path[relative] = proposal
+    candidates = list(by_path.values())
     live_stage = _live_stage_proposals()
     problems: List[Dict[str, Any]] = []
     by_path: Dict[str, List[str]] = {}

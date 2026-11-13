@@ -50,6 +50,16 @@ def _proposal_body(stage_root: str, proposal_id: str) -> Dict[str, Any]:
     return json.loads(body.strip())
 
 
+def _markdown_body(course_stage: str, proposal_id: str) -> bool:
+    """True when the staged proposal body is markdown (an authored note)."""
+    path = os.path.join(course_stage, "proposals", proposal_id, "proposal.md")
+    if not os.path.exists(path):
+        return False
+    _frontmatter, body = mtp.split_document(
+        open(path, encoding="utf-8").read())
+    return not body.strip().startswith("{")
+
+
 def run(area: str = AREA, live_vault: str = LIVE_VAULT,
         live_stage: str = LIVE_STAGE) -> Dict[str, Any]:
     course_stage = _course_stage(area)
@@ -95,6 +105,31 @@ def run(area: str = AREA, live_vault: str = LIVE_VAULT,
                          "status": meta.get("status") or "clean",
                          "body": body.strip()},
                         source_name=label, stage_root=live_stage,
+                        proposal_id=proposal_id)
+                elif _markdown_body(course_stage, proposal_id):
+                    # an AUTHORED prose note: the body is markdown and its own
+                    # frontmatter carries the metadata, so the curated legacy
+                    # tags/aliases/dates of an existing target are preserved
+                    # by the accepted adapter
+                    import yaml
+                    frontmatter, note_body = mtp.split_document(
+                        open(os.path.join(course_stage, "proposals",
+                                           proposal_id, "proposal.md"),
+                             encoding="utf-8").read())
+                    meta = yaml.safe_load(frontmatter) or {}
+                    labels = meta.get("source") or []
+                    label = (labels[0] if isinstance(labels, list) and labels
+                             else labels if isinstance(labels, str) else "")
+                    vault.stage_markdown(
+                        "note",
+                        title=meta.get("title") or payload.get("title"),
+                        course="CMM",
+                        tags=meta.get("tags") or ["whole-course"],
+                        source=label,
+                        created=meta.get("created") or "2026-01-01",
+                        status=meta.get("status") or "clean",
+                        body=note_body.strip(),
+                        stage_root=live_stage,
                         proposal_id=proposal_id)
                 else:
                     vault.stage_markdown(

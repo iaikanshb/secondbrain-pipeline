@@ -67,3 +67,13 @@ carry, in this order:
 - The practice files: **published** (7).
 - The legacy maps for lectures 2-8: **retired**, with verified backups.
 - The concept notes: **not authored yet** - this commission is the work.
+
+## First batch (measured)
+
+`author_prose_notes.py` implements the contract: it builds the prompt from the
+analysis record, calls the native Gemini endpoint with the free keys (loaded
+through the client's own reader, never printed) and stages the prose note as a
+protected proposal in the isolated course area.  The first batch authored 3
+notes (193, 323 and 472 words) with 0 failures; the run is resumable through
+`prose-authored.json`, so the next session continues with `--limit N`.
+
