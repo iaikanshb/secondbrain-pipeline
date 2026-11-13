@@ -1,0 +1,236 @@
+{
+  "operation": "phase0-promotion-preflight-0bcc",
+  "kind": "source-only Phase0 protection/promotion preflight: no code edits outside this report, no tests run, no model/endpoint/count calls, no live or frozen vault scan/write, no Git mutation, no agents, no installs",
+  "question": "the smallest source-backed contract for the remaining Phase0 safety integration: verified pre-promotion backup, conflict check, idempotent journal/rollback and the ownership facts to recheck at a promotion boundary",
+  "evidence": [
+    {
+      "path": "vault_staging.py",
+      "functions": [
+        "initialize_stage",
+        "stage_proposal",
+        "_publish_verified",
+        "_replay_verified",
+        "_recover_gated",
+        "_snapshot_target",
+        "_recheck_target",
+        "_require_marker",
+        "_validate_manifest",
+        "_validate_intent"
+      ],
+      "lines": [
+        216,
+        567,
+        807,
+        892,
+        949,
+        300,
+        337,
+        262,
+        465,
+        493
+      ],
+      "observed": "The public API is ONLY initialize_stage (216) and stage_proposal (567): there is NO public reader for staged artifacts. Each proposal directory holds intent.json (800), proposal.md (819), base.md (830) or base.absent.json (839) and manifest.json (887). The manifest states verbatim 'staged proposal only; no promotion, no ownership granted, before-bytes are a snapshot not a verified backup' (881-882) with target_state protected|new-proposal (877-879). _replay_verified (892) already demands intent AND manifest with every binding field compared, and _recover_gated (949) recovers ONLY from a fully verified matching intent with an unchanged current base."
+    },
+    {
+      "path": "vault_ownership.py",
+      "functions": [
+        "validate_trusted",
+        "classify_file",
+        "scan_vault",
+        "write_report"
+      ],
+      "lines": [
+        98,
+        203,
+        255,
+        383
+      ],
+      "observed": "Conservative default: with no trusted commits supplied every file is 'protected' (221-223); no commit history is 'protected' (225-226). Ownership requires the last commit to be a trusted pipeline version (228-230), the snapshot bytes to equal that commit's blob exactly (238-240) and the final dir_fd-relative lstat identity to equal the snapshot identity (243-250); anything unreadable or changed is protected-unknown (209-220, 244-250). write_report (383) is the existing precedent for a safe OUTSIDE-the-vault atomic write: unique mkstemp name in the output's own directory plus os.replace, never a predictable name a preexisting symlink could hijack."
+    },
+    {
+      "path": "vault.py / filing.py / practice.py / moc.py",
+      "functions": [
+        "stage_markdown",
+        "stage_transcript",
+        "stage_practice",
+        "stage_lecture_moc",
+        "stage_course_moc",
+        "prepare_candidates",
+        "prepare_candidate",
+        "prepare_lecture_candidate",
+        "prepare_course_moc"
+      ],
+      "lines": [
+        585,
+        343,
+        117,
+        144,
+        332,
+        298,
+        58,
+        78,
+        213
+      ],
+      "observed": "The explicit cached staging surface returns MANIFESTS (vault.stage_markdown 585 -> manifest dict; the producers return receipts). The legacy routes still return real str paths and keep their side effects (filing.file_transcript 308, practice.file_practice 103, moc.build_lecture_moc 127, moc.build_course_moc 192). Cached producer wrappers call vault.stage_markdown; no operational entry dispatches them. There is no accepted target-changing promotion API."
+    },
+    {
+      "path": "backfill/backfill.py",
+      "functions": [
+        "_process_doc",
+        "main",
+        "wipe",
+        "_mark_done"
+      ],
+      "lines": [
+        640,
+        819,
+        754,
+        506
+      ],
+      "observed": "The legacy batch live route (other direct writers also exist): live writes (660-729), live re-read for coverage (669-674), coverage recovery (691-695), lecture/course MOCs (700-705), flashcards (708-711), vault.git_commit (732) and _mark_done (734) -- the checkpoint makes later runs skip the document (842-843). wipe() is an unconditional fail-loud guard (754-770). The driver has no stage mode and no promotion step."
+    },
+    {
+      "path": "gemini_client.py",
+      "functions": [
+        "_mark_cooldown",
+        "_load_cooldowns",
+        "text_call",
+        "json_call"
+      ],
+      "lines": [
+        73,
+        46,
+        252,
+        367
+      ],
+      "observed": "Ordinary Gemini transport uses per-key/model cooldown state and has no integrated per-run HTTP-boundary failed-request/spend ledger. Opt-in guarded research helpers/ledgers exist separately; cached-stage preparation still invokes ordinary existing model clients."
+    },
+    {
+      "path": "docs/PHASE0_STAGING_ACCEPTANCE.json",
+      "functions": [
+        "limits"
+      ],
+      "lines": [
+        1
+      ],
+      "observed": "Accepted staging scope explicitly excludes 'No promotion or atomic rollback journal/actual pre-promotion backup', 'Stage artifacts confer no trusted ownership or source provenance' and 'No Phase0/whole-course/live format/production gate acceptance'."
+    },
+    {
+      "path": "docs/PHASE0_DRIVER_BASELINE.json",
+      "functions": [
+        "cases"
+      ],
+      "lines": [
+        1
+      ],
+      "observed": "The default route still carries two characterized legacy defects marked 'repair pending': the coverage-recovery omission and the embedded-exercise extraction failure that nevertheless commits and marks the document done."
+    }
+  ],
+  "verified_existing_behaviors": [
+    "Staging is verified and idempotent: intent binds the proposal sha/size, the base block (state/sha256/size/identity) and both root identities; the manifest is published exactly once and only after a fresh literal recheck of the vault root, the target, the stage root and the proposal path (807-889).",
+    "A verified replay exists and requires BOTH intent and manifest with every binding field compared (892-948); a changed candidate or a changed base is an explicit failure that preserves the staged evidence.",
+    "The base bytes of a present target are already captured as base.md with the sha/size bound in the intent (828-835) and an absent target is recorded as base.absent.json (836-841).",
+    "Current-target reads are already fd/nofollow based and identity-checked (_snapshot_target 300, _recheck_target 337) and the stage-root marker gate already exists (_require_marker 262).",
+    "Ownership is conservative by default and evidence-based (vault_ownership 203-252); stage artifacts grant no ownership.",
+    "Live-effect ordering of the legacy route is characterized and reviewed (docs/PHASE0_DRIVER_BASELINE.json)."
+  ],
+  "gaps": [
+    "No promotion preparation exists; implement it inside vault_staging to reuse its private validators/loaders without adding another parser or public reader.",
+    "No verified pre-promotion backup of the CURRENT target: base.md is the snapshot taken AT STAGING TIME, and the manifest itself calls those before-bytes 'a snapshot not a verified backup' (881-882). A target that changed after staging has no backup of its current bytes anywhere.",
+    "No promotion journal exists. Existing proposal intents/manifests are not promotion records; a small immutable per-proposal preparation record is the next bounded journal increment.",
+    "No rollback primitive: nothing can restore a target from captured bytes; the legacy writers (_write_markdown 341, write_moc 417 overwrite=True) still regenerate live files unconditionally.",
+    "No promotion boundary exists, therefore no ownership recheck happens at one: the conservative facts (trusted last commit, blob-bytes equality, final identity equality) are only produced by an explicit ownership scan, never automatically.",
+    "No integrated failed-request accounting on ordinary staged-generation clients; opt-in guarded research ledgers are separate and remain preserved."
+  ],
+  "ownership_facts_to_recheck_at_the_promotion_boundary": [
+    "the target's current bytes and full identity must equal the bytes/identity recorded in the staged intent base block, else the promotion is a conflict (base block 875, recheck 337-360, 847-863);",
+    "the target's ownership class per the conservative rule: last commit trusted, blob bytes equal, final lstat identity unchanged (vault_ownership 203-252); anything protected-unknown or protected blocks the write;",
+    "the vault root and stage root identities must still match the intent (intent vault_root_id/stage_root_id 733-745, checks 847-855), and the stage-root marker must still be valid (_require_marker 262);",
+    "never infer ownership from a title, tag, author field or message text, and never from the existence of a staged proposal; only the explicit trusted-commit/blob/identity facts count."
+  ],
+  "how_protected_proposals_stay_blocked_without_specific_authority": [
+    "No target-changing promotion API exists. Preparation must not create one or grant ownership/authority.",
+    "A future target-changing boundary must enforce fresh trusted ownership/explicit authority and current base/root checks; documentation labels alone do not enforce safety.",
+    "Cached legacy empty-trust inventory remains allprotected; no title/tag/author/message heuristics, new live scan or trust adoption are authorized.",
+    "Legacy direct writers remain operationally separate and unsafe for V2 default adoption; their calls must be guarded in the later integration gate."
+  ],
+  "smallest_missing_function_and_state": {
+    "missing_function": "a PREPARE-ONLY, outside-the-vault backup+journal helper that verifies an already staged proposal and captures the CURRENT target bytes (and an explicit absent marker) plus an idempotent journal entry, without touching the target, without Git, without a model call and without any ownership inference",
+    "missing_state": "one new durable state, 'prepared-backup' (journal entry written + backup bytes present + target provably unchanged). The later 'promoted' and 'rolled-back' states must NOT be invented now: they belong to the following fixture-only promotion/rollback implementation.",
+    "why_this_order": "the accepted staging evidence already proves the proposal binding and the base at staging time; what is missing is a verified capture of the CURRENT target bytes at promotion-preparation time. Preparing that capture outside the vault first keeps every target-changing function out of the first patch, exactly like the accepted staging primitive did."
+  },
+  "next_one_bounded_implementation": {
+    "owned_paths": [
+      "vault_staging.py: ONE additive prepare_promotion plus minimal private reuse of existing fd/marker/lock/artifact helpers",
+      "test_vault_promotion_preparation.py: NEW offline temp fixtures"
+    ],
+    "api_signature": "prepare_promotion(vault_root: str, stage_root: str, proposal_id: str) -> dict",
+    "durable_states": [
+      "prepared-backup only; no promoted/rolled-back/ownership or authorization state granted"
+    ],
+    "implementation_notes": [
+      "Trusted explicit vault_root required; roots/marker/ID/relativepath exclusions validated, no paths from untrusted metadata adopted.",
+      "Load ONLY an existing ready proposal intent AND manifest under bounded cooperating stage lock. Reuse validators, _load_structures/_replay_verified and fd/nofollow reads; never call stage_proposal to create or repair a missing proposal.",
+      "Compare actual fresh target presence/fullidentity/sha/size with staged base. On mismatch conflict before preparation publication; no target mutation or backups of a different revision silently rebound.",
+      "Create preparation artifacts below bound stage root, e.g. preparations/<proposal_id>/intent.json,backup.md OR backup.absent.json,manifest.json. One immutable intent binds vault/stage IDs,proposalID/path, source intent+manifest identities/hashes, proposal hash/size, and fresh current base identity/hash/size.",
+      "Backup freshly captured exact bytes including untracked targets; absent target gets explicit absence record. Unique atomic nofollow writes/fsync and final artifact/root/path/target rechecks precede manifest publication. Existing stage before-bytes remain proposal evidence.",
+      "The prepared-backup manifest is a durable per-proposal journal record with explicit no ownership/promotion authority. No extra JSONL log, backup_root, new framework/module/public reader needed.",
+      "Replay verifies all bound inputs/records/backups and current base; no rewrites or duplicated successful operations. Matching interrupted intent may finish only after full validation; mismatched/corrupt/orphan artifacts fail closed and evidence is retained.",
+      "Descriptor ownership via ExitStack, bounded lock/concurrency, cleanup no evidence deletion; preserve existing staging semantics/tests. No Git/ownership scan/client/config/embedding/cards/done/default route calls."
+    ],
+    "test_cases": [
+      "Exact present/untracked raw-byte backup and absent marker; target bytes/mtime and staged input artifacts unchanged",
+      "Identical replay same record and unchanged artifact bytes/mtimes; wrong binding/hash/ID rejected",
+      "Corrupt/missing intent/manifest/proposal/base, root marker or target drift fail closed before readiness",
+      "Literal nofollow roots/ancestors/artifacts/lock, exclusions and stage-inside-vault rejected; no outside reads/writes",
+      "Actual interrupted post-intent/pre-ready preparation and concurrent same-ID preparation converge or fail safely, no duplicate publication/rebind/fd leaks",
+      "Hard deniers: no models/Git/live writers/ownership scan/embeddings/cards/done; preparations do not authorize protected promotion"
+    ],
+    "acceptance_checks": [
+      "Strict current250unique+124subtest runner plus newtarget with fresh tempnetwork/write/process guards unchanged",
+      "Actual changedfiles Pyright0 and gitdiffcheck; independently review fd/artifact/intent/crash boundaries before acceptance",
+      "No CLI/driver/live adoption or completePhase0 claim; target-changing promotion/rollback remains a later fixture-only implementation with fresh ownership/authority and journal gates"
+    ],
+    "after_acceptance": "Then review fixture-only target-changing promotion/rollback/owned-output manifest and fresh ownership authorization. No automatic live execution; all other Phase0 defect/default/accounting gates stay open."
+  },
+  "integration_budget_and_default_route_blockers": [
+    "staged generation still spends model calls in the preparation step (filing.prepare_candidates 298, practice.prepare_candidate 58, moc.prepare_lecture_candidate 78) with no integrated ordinary-route per-run or per-proposal budget: an explicit limit and the integrated failed-request ledger are prerequisites before any wiring;",
+    "the legacy batch route remains the driver (backfill/backfill.py 640-734) with its live writes, coverage recovery, MOCs, cards, git commit and done checkpoint; staged generation is not wired anywhere today, so a future wiring must be explicit and opt-in, never a silent default;",
+    "the legacy driver defects (coverage-recovery omission; embedded-exercise extraction failure that still commits and marks done) must be repaired before the default route may change;",
+    "the destructive-wipe guard stays unconditional (backfill.py 754-770) until a protected staging/rollback path is accepted end to end;",
+    "Producer wrappers call the shared stage adapter, but operational entries do not dispatch cached producers. Keep no auto-promotion/auto-initialization/ownership grants; separate live writers remain integration blockers."
+  ],
+  "remaining_gate_dependencies": [
+    "the full Phase0 gate is not only staging: the accepted staging limits exclude promotion, a rollback journal and a real pre-promotion backup, and the Phase0 driver defects and the integrated failed-request accounting are still open (docs/PHASE0_STAGING_ACCEPTANCE.json limits; docs/PHASE0_DRIVER_BASELINE.json cases);",
+    "protected ownership and default-route integration remain separate decisions; backups, conflict handling, promotion journal, rollback and integrated accounting are Phase0 gates, not staging sub-tasks;",
+    "Phase1-6, the education gates, the no-live/no-push/no-merge/no-backfill/no-install gates all bind and are untouched by this preflight."
+  ],
+  "limits": [
+    "this report is source-backed inspection only: no file other than this report was created or modified, no test was run, no model/endpoint/count call was made, no live or frozen vault was scanned or written, and no Git mutation was performed",
+    "no claim is made about the runtime behaviour of the proposed prepare_promotion: it is a contract for the next bounded implementation, not an accepted feature",
+    "the exact line numbers are those observed at the inspected HEAD; the parent owns commits, so they must be re-checked against the committed tree before implementation"
+  ],
+  "primary_review": {
+    "verdict": "accepted source preflight with primary corrections; raw worker proposal retained privately",
+    "corrections": [
+      {
+        "claim": "No non-test source calls any stage_* API; the driver is the only live route",
+        "correction": "Staged producer wrappers do call vault.stage_markdown. No operational entry dispatches these cached producers today. rebuild._rewrite_note and bin/regen_mocs.py are separate live-effect paths, as already recorded in docs/PHASE0_PROTECTED_ROUTE_PREFLIGHT.json; every operational writer needs later protection."
+      },
+      {
+        "claim": "Only cooldown request accounting exists",
+        "correction": "Opt-in H1/Gemini/H2 guarded research ledgers already exist and retain unknown liabilities; they are not an integrated ledger on the ordinary Gemini/legacy driver path. Reuse their accepted boundary patterns rather than duplicate accounting."
+      },
+      {
+        "claim": "prepare_promotion(stage_root,proposal_id,*,backup_root), plus public artifact reader, new module and append-onlyJSONL",
+        "correction": "Vault root must be supplied explicitly by trusted caller; do not derive it from staged metadata. Smallest next API: vault_staging.prepare_promotion(vault_root,stage_root,proposal_id)->dict. Use existing initialized outside-vault stage root and per-proposal preparation records; no separate backup root/module/public reader or JSONL append-tail recovery is needed for this bounded step."
+      },
+      {
+        "claim": "A manifest note prevents accidental proposal promotion",
+        "correction": "Notes and ownership labels are informational, not enforcement. No promotion entry currently exists; future target-changing code must enforce fresh ownership/authorization and conflicts. Preparation must explicitly confer no authority, and legacy direct writers remain unsafe for V2 default adoption."
+      }
+    ],
+    "tests": "Not rerun for source-only report; prior250unique+124subtests baseline remains historical accepted evidence.",
+    "next_gate": "Review actual next prepare-only source/tests before acceptance; source inspection does not demonstrate the unimplemented API."
+  }
+}

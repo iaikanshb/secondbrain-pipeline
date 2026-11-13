@@ -79,8 +79,37 @@ VALID_STATES = {
 }
 _OK_AGENT_STATUS = {"idle", "done"}
 
+# Free MiniMax lane (primary and the one optional coding worker).
+# A verified free-allowance refusal waits an absolute five hours before ONE
+# bounded saved-session continuation; a still-limited lane waits another
+# five hours.  There is no permanent shutdown for quota exhaustion and no
+# paid fallback.
+FREE_LIMIT_MIN_DELAY_S = 18000
+FREE_LIMIT_STATUS = 429
+NON_QUOTA_BACKOFF_S = (600, 1200, 2400)
+
+# Operation states whose checkpoint receipt must still be inspected.  The
+# free-lane wait states are included: a checkpoint written before the
+# allowance refusal must never be ignored (that would repeat finished work).
+RECEIPT_ACTIVE_STATUSES = ("dispatched", "dispatch_intent", "receipt_pending",
+                           "free_limit_wait", "continuation_pending")
+
+# The free MiniMax primary (the saved-session orchestrator that replaced
+# Codex).  Same free route, exact ``high`` variant.
+PRIMARY_AGENT_ID = "sb-orchestrator"
+PRIMARY_MODEL_REF = "opencode/minimax-m3.1-flash-free#high"
+PRIMARY_MAX_STEPS = 128
+
 
 def scheduling_providers(config):
+    """Providers whose *account* windows still gate this lane.
+
+    The free MiniMax primary owns no metered account window: Codex dispatch
+    is durably stopped and Z.ai is exhausted, so neither window may gate the
+    new primary.  The free allowance is handled natively (absolute deadline).
+    """
+    if config.get("primary_backend") == "opencode":
+        return ()
     return ("codex",) if config.get("worker_backend") == "opencode" else PROVIDERS
 
 
@@ -378,8 +407,100 @@ class HerdrTransport:
             raise RuntimeError("herdr agent list: result.agents not a list")
         return agents
 
+    def _opencode_primary_entry(self):
+        """Locate the owned free-MiniMax primary pane by exact native argv.
+
+        The installed Mini UI does not report reliable session hooks, so the
+        foreground process itself is the identity: exact saved session id,
+        exact free model route with the ``high`` variant, exact agent and the
+        expected working directory.  A different occupant is a hard failure.
+        """
+        cfg = self.config
+        sid = cfg.get("primary_session")
+        if not sid:
+            return None
+        entries = [a for a in self.list_agents() if a.get("agent") == "opencode"
+                   and a.get("pane_id") == cfg.get("pane")]
+        if len(entries) != 1:
+            return None
+        r = self._herdr("pane", "process-info", "--pane", cfg["pane"])
+        if r.returncode:
+            raise RuntimeError("cannot verify owned OpenCode process")
+        processes = json.loads(r.stdout)["result"]["process_info"]["foreground_processes"]
+        wanted = (("--session", sid),
+                  ("--model", cfg.get("primary_model", PRIMARY_MODEL_REF)),
+                  ("--agent", cfg.get("primary_agent", PRIMARY_AGENT_ID)))
+        matches = []
+        for proc in processes:
+            argv = proc.get("argv") or []
+            if not argv or "opencode" not in os.path.basename(argv[0]):
+                continue
+            if proc.get("cwd") != cfg.get("expected_cwd"):
+                continue
+            if all(argv.count(flag) == 1 and
+                   argv[argv.index(flag) + 1:][:1] == [value]
+                   for flag, value in wanted):
+                matches.append(proc)
+        if len(matches) != 1:
+            raise RuntimeError("OpenCode primary pane occupant differs from the saved session")
+        return entries[0]
+
+    def _validate_opencode_primary(self, session=None, pane=None, cwd=None):
+        cfg = self.config
+        sid = cfg.get("primary_session")
+        if not sid or not cfg.get("pane"):
+            return {"ok": False, "reason": "primary session/pane not configured"}
+        if not re.fullmatch(r"ses_[A-Za-z0-9]+", str(sid)):
+            return {"ok": False, "reason": "primary session id malformed"}
+        try:
+            entry = self._opencode_primary_entry()
+        except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as e:
+            return {"ok": False, "reason": f"agent list failed: {e}"}
+        if entry is None:
+            return {"ok": False, "reason": "saved primary agent_session missing"}
+        status = str(entry.get("agent_status", "unknown")).lower()
+        if status not in _OK_AGENT_STATUS:
+            return {"ok": False,
+                    "reason": f"agent_status {status!r} not dispatchable"}
+        if entry.get("cwd") != cfg.get("expected_cwd"):
+            return {"ok": False, "reason": "controlled thread cwd changed"}
+        if session is not None and session != cfg.get("session"):
+            return {"ok": False, "reason": "session identity mismatch"}
+        try:
+            import opencode_worker as oc
+            meta = oc.validate(sid, cfg["expected_cwd"],
+                                agent_id=cfg.get("primary_agent", PRIMARY_AGENT_ID),
+                                max_steps=cfg.get("primary_max_steps", PRIMARY_MAX_STEPS),
+                                variant="high")
+        except Exception as e:  # oc.WorkerError, OSError, ValueError
+            return {"ok": False, "reason": f"native identity check failed: {e}"}
+        if meta.get("id") != sid:
+            return {"ok": False, "reason": "native session identity mismatch"}
+        native_model = meta.get("model") or {}
+        if native_model.get("id") != "minimax-m3.1-flash-free" or \
+                native_model.get("providerID") != "opencode":
+            return {"ok": False, "reason": "native session model mismatch"}
+        if meta.get("agent") != cfg.get("primary_agent", PRIMARY_AGENT_ID):
+            return {"ok": False, "reason": "native session agent mismatch"}
+        try:
+            import opencode_worker as oc
+            if oc.session_is_active(sid, cfg["expected_cwd"]):
+                # The pane reports a stale idle flag; the native service is
+                # the authority.  Never dispatch into a running turn.
+                return {"ok": False,
+                        "reason": "agent_status 'working' not dispatchable "
+                                  "(native session is running)"}
+        except Exception as e:  # oc.WorkerError, OSError, ValueError
+            return {"ok": False, "reason": f"native state unknown: {e}"}
+        return {"ok": True, "session": cfg.get("session"), "pane": cfg["pane"],
+                "agent_status": status,
+                "state_change_seq": entry.get("state_change_seq", 0),
+                "agent_session": sid, "native": meta}
+
     def observe(self):
         """Find the saved thread, even when HERDR changed its pane ID."""
+        if self.config.get("primary_backend") == "opencode":
+            return self._opencode_primary_entry()
         agents = self.list_agents()
         matches = [a for a in agents if a.get("agent") == "codex" and
                    isinstance(a.get("agent_session"), dict) and
@@ -398,6 +519,8 @@ class HerdrTransport:
 
     def validate_target(self, session=None, pane=None, cwd=None):
         cfg = self.config
+        if cfg.get("primary_backend") == "opencode":
+            return self._validate_opencode_primary(session=session, pane=pane, cwd=cwd)
         if not cfg.get("session") or not cfg.get("pane"):
             return {"ok": False, "reason": "session/pane not configured"}
         expected_uuid = cfg.get("codex_uuid")
@@ -444,6 +567,14 @@ class HerdrTransport:
     def interrupt(self, pane=None):
         """Bounded steering interrupt of an OWNED pane only (Esc preferred
         over text steering). Never called for unmanaged sessions."""
+        if self.config.get("primary_backend") == "opencode":
+            try:
+                import opencode_worker as oc
+                oc.api("session.interrupt", params={
+                    "sessionID": self.config["primary_session"], "resume": "false"})
+                return {"ok": True}
+            except Exception as e:  # oc.WorkerError, OSError, ValueError
+                return {"ok": False, "stderr": str(e)[:200]}
         entry = self.observe()
         if not entry or entry["pane_id"] != pane:
             return {"ok": False, "stderr": "owned thread/pane not found"}
@@ -564,10 +695,52 @@ class HerdrTransport:
         return {"ok": r.returncode == 0, "rc": r.returncode,
                 "stderr": r.stderr.strip()[:200]}
 
+    def restore_primary_opencode(self):
+        """Restart the free-MiniMax primary in its own verified pane.
+
+        The saved session id, the exact free model route and the exact agent
+        are reused; no new session and no other occupant is ever targeted.
+        """
+        cfg = self.config
+        sid = cfg.get("primary_session")
+        pane = cfg.get("pane")
+        if not sid or not pane:
+            return {"ok": False, "reason": "primary identity not configured"}
+        if not cfg.get("restore_enabled"):
+            return {"ok": False, "reason": "restore disabled (fail closed)"}
+        r = self._herdr("pane", "process-info", "--pane", pane)
+        if r.returncode:
+            return {"ok": False, "reason": "cannot inspect recovery pane"}
+        info = json.loads(r.stdout)["result"]["process_info"]
+        shell = info.get("shell_pid")
+        if not shell or info.get("foreground_process_group_id") != shell:
+            return {"ok": False, "reason": "recovery pane is not at its shell prompt"}
+        procs = info.get("foreground_processes", [])
+        if not any(p.get("pid") == shell and p.get("name") in
+                   ("bash", "zsh", "fish", "sh") for p in procs):
+            return {"ok": False, "reason": "unrecognized recovery shell"}
+        r = self._herdr("agent", "start", "sb-primary", "--kind", "opencode",
+                        "--pane", pane, "--", "mini", "--session", sid,
+                        "--model", cfg.get("primary_model", PRIMARY_MODEL_REF),
+                        "--agent", cfg.get("primary_agent", PRIMARY_AGENT_ID), timeout=40)
+        if r.returncode == 0:
+            self._herdr("pane", "report-agent-session", pane, "--source",
+                        "herdr:opencode", "--agent", "opencode",
+                        "--agent-session-id", sid, "--session-start-source", "resume")
+        return {"ok": r.returncode == 0, "rc": r.returncode,
+                "stderr": r.stderr.strip()[:200]}
+
     def restore(self):
         """One bounded recovery attempt. Called only with verified quota headroom."""
         if not self.config.get("restore_enabled"):
             return {"ok": False, "reason": "restore disabled"}
+        if self.config.get("primary_backend") == "opencode":
+            try:
+                if self._opencode_primary_entry():
+                    return {"ok": True}
+            except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired):
+                pass
+            return self.restore_primary_opencode()
         try:
             agents = self.list_agents()
         except (OSError, RuntimeError, subprocess.TimeoutExpired):
@@ -657,11 +830,14 @@ class FakeTransport:
 
 class Supervisor:
     def __init__(self, state_dir=DEFAULT_STATE_DIR, usage_dir=DEFAULT_USAGE_DIR,
-                 config=None, transport=None):
+                 config=None, transport=None, primary_view=None):
         self.state_dir = state_dir
         self.usage_dir = usage_dir
         self.config = config or {}
         self.transport = transport or HerdrTransport(self.config)
+        # Optional read-only override for the native primary observation.
+        # Tests inject a deterministic fake; production uses the native CLI.
+        self.primary_view = primary_view
         ensure_dir(state_dir)
         self.state_path = os.path.join(state_dir, "state.json")
         self.config_path = os.path.join(state_dir, "config.json")
@@ -735,7 +911,15 @@ class Supervisor:
                     "Inspect Git, cached results, receipts and worker sessions FIRST. "
                     "Never repeat a successful commit, inference or delivered worker prompt. "
                     if op.get("recovery_count") else "")
-        return (f"[dev-supervisor {op['id']} attempt {op['attempt']}]\n{recovery}"
+        continuation = ""
+        if op.get("continuation") == "free_limit":
+            continuation = ("FREE-ALLOWANCE CONTINUATION: this session stopped at a verified "
+                            "free MiniMax allowance refusal. Continue ONLY the unfinished work "
+                            "of THIS saved session. Inspect the existing files, receipts, Git and "
+                            "worker evidence first; never repeat a successful or ambiguous action. "
+                            "If everything is already done, write the checkpoint receipt and stop. "
+                            "Do not start a second orchestrator.\n")
+        return (f"[dev-supervisor {op['id']} attempt {op['attempt']}]\n{recovery}{continuation}"
                 f"Goal: {op['goal']}\nAuthorization: {op['scope']}\n"
                 f"Branch/base: {op['branch']} / {op['base_commit']}\n"
                 f"Milestone: {op['milestone']}\nRead task instructions at {op['prompt_path']}.\n"
@@ -756,9 +940,11 @@ class Supervisor:
     def _dispatch(self, st):
         op = st["operation"]
         ident = st.get("identity") or {}
+        text = self._build_prompt(st)
+        op.pop("continuation", None)
         sent = self.transport.send_prompt(
             session=ident.get("session"), pane=ident.get("pane"),
-            text=self._build_prompt(st))
+            text=text)
         op["status"] = "dispatched"
         op["active_prompt_id"] = sent["prompt_id"]
         op["receipt_path"] = os.path.join(
@@ -1027,23 +1213,41 @@ class Supervisor:
                 view = oc.inspect(job["session_path"], self.config["expected_cwd"], job.get("cursor", 0))
                 job["cursor"] = view["cursor"]
                 job["last_state"] = view["state"]
-                if job.get("last_error", "").startswith("OpenCode observation unavailable:"):
+                if str(job.get("last_error") or "").startswith("OpenCode observation unavailable:"):
                     job.pop("last_error", None)
                 circuit = st.setdefault("opencode_circuit", {})
                 if view["state"] in ("retry", "error") and not (job["status"] == "paused" and view["state"] == "error"):
+                    free_limit = oc.is_free_allowance_limit(view.get("error"))
                     # Persist BEFORE interrupt; a crash cannot repeat the attempt.
                     if job["status"] not in ("paused", "resume_intent"):
-                        circuit["failures"] = circuit.get("failures", 0) + 1
-                        circuit["retry_at"] = max(view.get("retry_at") or 0,
-                            now.timestamp() + min(3600, 600 * 2 ** min(circuit["failures"] - 1, 3)))
+                        if free_limit:
+                            # Verified free-allowance refusal: absolute five
+                            # hour wait, no paid fallback and NO permanent
+                            # shutdown for repeated quota exhaustion.
+                            circuit["retry_at"] = max(
+                                view.get("retry_at") or 0,
+                                now.timestamp() + FREE_LIMIT_MIN_DELAY_S)
+                            circuit["kind"] = "free_allowance"
+                            circuit["quota_failures"] = circuit.get("quota_failures", 0) + 1
+                        else:
+                            circuit["failures"] = circuit.get("failures", 0) + 1
+                            circuit["retry_at"] = max(
+                                view.get("retry_at") or 0,
+                                now.timestamp() + min(3600, 600 * 2 ** min(circuit["failures"] - 1, 3)))
+                            circuit["kind"] = "native_error"
                         circuit["reason"] = view.get("error") or view["state"]
                         job["status"] = "paused"
+                        if free_limit:
+                            job["last_error"] = None
+                            job["next_safe_action"] = (
+                                "await the absolute free-lane deadline; one bounded "
+                                "saved-session continuation afterwards")
                         self.save(st)
                         self.transport.interrupt_worker(job)
-                    if circuit.get("failures", 0) >= 3:
+                    if not free_limit and circuit.get("failures", 0) >= 3:
                         job["last_error"] = "three failed free-provider attempts; retained for review"
                         job["status"] = "needs_review"
-                        job["next_safe_action"] = "Codex reviews final/partial evidence before any further assignment"
+                        job["next_safe_action"] = "primary reviews final/partial evidence before any further assignment"
                     continue
                 if view["state"] == "working":
                     started = job.get("dispatched_at")
@@ -1065,7 +1269,8 @@ class Supervisor:
                     continue
                 if job["status"] != "paused" or job.get("last_error") or now.timestamp() < circuit.get("retry_at", 0):
                     continue
-                if job.get("resume_count", 0) >= 3:
+                quota_mode = circuit.get("kind") == "free_allowance"
+                if not quota_mode and job.get("resume_count", 0) >= 3:
                     job["last_error"] = "worker resume ceiling reached"
                     continue
                 if sha256_file(job["prompt_path"]) != job["prompt_sha256"]:
@@ -1086,7 +1291,12 @@ class Supervisor:
                 if entry.get("agent_status") not in _OK_AGENT_STATUS:
                     continue
                 job["status"] = "resume_intent"
-                job["resume_count"] = job.get("resume_count", 0) + 1
+                if quota_mode:
+                    # A quota-driven continuation is not a failed attempt: it
+                    # must never exhaust the worker's bounded retry ceiling.
+                    job["quota_resume_count"] = job.get("quota_resume_count", 0) + 1
+                else:
+                    job["resume_count"] = job.get("resume_count", 0) + 1
                 job["dispatched_at"] = iso(now)
                 self.save(st)
                 r = self.transport._herdr("agent", "prompt", entry["pane_id"],
@@ -1130,7 +1340,7 @@ class Supervisor:
 
         # Receipts take priority over a timeout, stale quota or a dead frontend.
         # Already successful work must not be repeated after a reboot.
-        if active:
+        if op["status"] in RECEIPT_ACTIVE_STATUSES:
             receipt_status, detail = self._check_receipt(st)
             if receipt_status == "complete":
                 return self._accept(st, cast(dict, detail), now)
@@ -1159,6 +1369,43 @@ class Supervisor:
                 st["operation"] = op = nxt
                 active = False
             self._transition(st, "RECOVERING" if active else "RUNNING", "explicit gate approval")
+
+        # Free MiniMax primary lane: the native session owns the allowance
+        # decision.  A verified refusal becomes an ABSOLUTE persisted deadline
+        # (five hours, or a later native retry deadline).  Nothing is sent
+        # before that deadline; at expiry exactly one bounded continuation of
+        # the SAME saved session is sent.  Quota exhaustion never shuts the
+        # lane down permanently and never has a paid fallback.
+        if self.config.get("primary_backend") == "opencode":
+            lane = self._primary_limit_state(st, now)
+            st["primary_limit"] = lane
+            if lane.get("observed"):
+                append_log(self.state_dir, {
+                    "event": "primary_limit_observed",
+                    "kind": lane.get("kind"), "retry_at": lane.get("retry_at"),
+                    "waits": lane.get("waits")})
+            if lane.get("armed") and lane.get("kind"):
+                if now.timestamp() < lane["retry_at"]:
+                    op["status"] = "free_limit_wait"
+                    op["not_before"] = lane["retry_at"]
+                    op["next_safe_action"] = (
+                        "verified free-lane limit (" + str(lane.get("kind")) +
+                        "): absolute deadline " + iso(datetime.datetime.fromtimestamp(
+                            lane["retry_at"], datetime.timezone.utc)) +
+                        "; no request before it")
+                    self._transition(st, "WAITING_FOR_TASK_RETRY",
+                                     "verified free-lane limit; absolute deadline")
+                    self.save(st)
+                    return self.save(st)
+                if lane.get("dispatched_for_arm"):
+                    op["status"] = "free_limit_wait"
+                    op["next_safe_action"] = ("bounded continuation already sent for this "
+                                               "window; await a fresh native observation")
+                    self._transition(st, "WAITING_FOR_TASK_RETRY",
+                                     "free-lane continuation already sent")
+                    self.save(st)
+                    return self.save(st)
+                return self._dispatch_primary_continuation(st, lane, now)
 
         providers = scheduling_providers(self.config)
         q = quota_state(self.usage_dir, providers=providers, now=now)
@@ -1293,7 +1540,13 @@ class Supervisor:
             # Ambiguous delivery / a completed turn without a receipt gets a
             # DIFFERENT, bounded recovery review. Never repeat the original prompt.
             since = op.get("dispatched_at") or op.get("dispatch_intent_at")
-            if op["status"] == "dispatched" and since and (now - parse_ts(since)).total_seconds() < 30:
+            # A synthetic prompt ID means HERDR did not acknowledge lifecycle
+            # tracking. Its idle flag can remain stale during a live review;
+            # retain the bounded lease instead of sending another review early.
+            idle_grace = (CHECKPOINT_DEADLINE_S
+                          if str(op.get("active_prompt_id", "")).startswith("unreported-")
+                          else 30)
+            if op["status"] == "dispatched" and since and (now - parse_ts(since)).total_seconds() < idle_grace:
                 return self.save(st)
             op["status"] = "receipt_pending"
             self._transition(st, "RECOVERING", "idle without verified checkpoint")
@@ -1332,6 +1585,132 @@ class Supervisor:
             op["status"] = "receipt_pending"
             op["dispatch_error"] = str(error)
             self._transition(st, "RECOVERING", "ambiguous dispatch; never resubmit blindly")
+            self.save(st)
+        return st
+
+    # -- free MiniMax lane: native allowance handling -------------------
+
+    def _primary_native_view(self):
+        """Read-only native view of the saved free-MiniMax primary session."""
+        cfg = self.config
+        if cfg.get("primary_backend") != "opencode":
+            return None
+        if self.primary_view is not None:
+            return self.primary_view()
+        sid = cfg.get("primary_session")
+        if not sid:
+            return None
+        import opencode_worker as oc
+        return oc.inspect(sid, cfg["expected_cwd"], 0,
+                          agent_id=cfg.get("primary_agent", PRIMARY_AGENT_ID),
+                          max_steps=cfg.get("primary_max_steps", PRIMARY_MAX_STEPS),
+                          variant="high")
+
+    @staticmethod
+    def _free_limit_lane(previous, kind, native_retry_at, now):
+        """Fold a native refusal into an absolute persisted deadline.
+
+        A verified free-allowance refusal waits ``FREE_LIMIT_MIN_DELAY_S``
+        (five hours, absolute, never moved while waiting) or a later native
+        retry deadline, whichever is later.  Any other native failure keeps
+        the bounded non-quota ladder.  The deadline is only re-armed after a
+        bounded continuation was actually sent, so repeated refusals wait
+        another five hours instead of looping.
+        """
+        lane = dict(previous or {})
+        lane.setdefault("kind", None)
+        lane.setdefault("armed", False)
+        lane.setdefault("retry_at", 0.0)
+        lane.setdefault("native_retry_at", 0.0)
+        lane.setdefault("dispatched_for_arm", False)
+        lane.setdefault("waits", 0)
+        lane.setdefault("failures", 0)
+        lane.setdefault("reason", "")
+        same = (lane["armed"] and lane["kind"] == kind and
+                lane["native_retry_at"] == native_retry_at)
+        if same and not lane["dispatched_for_arm"]:
+            # Still waiting out the armed deadline: never extend it.
+            return lane
+        delay = (FREE_LIMIT_MIN_DELAY_S if kind == "free_allowance"
+                 else NON_QUOTA_BACKOFF_S[min(lane["failures"],
+                                              len(NON_QUOTA_BACKOFF_S) - 1)])
+        lane.update({"kind": kind, "armed": True,
+                     "retry_at": max(now.timestamp() + delay, native_retry_at),
+                     "native_retry_at": native_retry_at,
+                     "dispatched_for_arm": False,
+                     "waits": lane["waits"] + 1})
+        if kind != "free_allowance":
+            lane["failures"] = lane["failures"] + 1
+        return lane
+
+    def _primary_limit_state(self, st, now):
+        """Observe the native primary session and persist the lane state."""
+        lane = dict(st.get("primary_limit") or {})
+        try:
+            view = self._primary_native_view()
+        except Exception as e:  # native observation unavailable: fail closed
+            lane["state"] = "unknown"
+            lane["reason"] = "native observation unavailable"
+            lane["observed"] = False
+            lane["error"] = str(e)[:200]
+            return lane
+        if view is None:
+            lane["state"] = "unknown"
+            lane["observed"] = False
+            return lane
+        lane["state"] = view.get("state")
+        lane["observed"] = False
+        lane["error"] = view.get("error")
+        if view.get("state") not in ("retry", "error"):
+            lane["kind"] = None
+            return lane
+        import opencode_worker as oc
+        error = view.get("error")
+        kind = ("free_allowance" if oc.is_free_allowance_limit(error)
+                else "native_error")
+        native_retry_at = float(view.get("retry_at") or 0.0)
+        updated = self._free_limit_lane(lane, kind, native_retry_at, now)
+        updated["observed"] = (updated.get("retry_at") != lane.get("retry_at")
+                               or updated.get("kind") != lane.get("kind"))
+        updated["reason"] = error or kind
+        return updated
+
+    def _dispatch_primary_continuation(self, st, lane, now):
+        """Send exactly ONE bounded continuation of the same saved session."""
+        op = st["operation"]
+        ident = self.transport.validate_target(cwd=self.config.get("expected_cwd"))
+        if not ident.get("ok"):
+            op["status"] = "free_limit_wait"
+            op["next_safe_action"] = ("await the primary's idle boundary before the "
+                                       "bounded continuation: " +
+                                       str(ident.get("reason", "unknown")))
+            self._transition(st, "WAITING_FOR_TASK_RETRY", "primary not dispatchable yet")
+            self.save(st)
+            return self.save(st)
+        reason = self._git_guard(op)
+        if reason:
+            op["status"] = "free_limit_wait"
+            op["next_safe_action"] = reason
+            self._transition(st, "RECOVERING", reason)
+            self.save(st)
+            return self.save(st)
+        lane["dispatched_for_arm"] = True
+        lane["dispatched_at"] = iso(now)
+        st["primary_limit"] = lane
+        op["status"] = "continuation_pending"
+        op["continuation"] = "free_limit"
+        st["identity"] = ident
+        op["session"] = ident.get("session")
+        op["pane"] = ident.get("pane")
+        self._dispatch_intent(st)
+        try:
+            self._dispatch(st)
+        except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+            # Intent was persisted before the send: never resubmit blindly.
+            op["status"] = "receipt_pending"
+            op["dispatch_error"] = str(error)
+            self._transition(st, "RECOVERING",
+                             "ambiguous continuation dispatch; never resubmit blindly")
             self.save(st)
         return st
 
@@ -1578,6 +1957,9 @@ def run_loop(state_dir, usage_dir, config, interval=DEFAULT_TICK_INTERVAL_S,
     refresh_after = 0.0
     failures = 0
     last_wall = time.time()
+    # The free MiniMax lane has no metered account window; the collector is
+    # only needed for providers whose windows still gate allocation.
+    collector = collector and bool(scheduling_providers(config))
     try:
         with RunOwnerLock(state_dir):
             append_log(state_dir, {"event": "run_started"})
@@ -1631,6 +2013,10 @@ def run_loop(state_dir, usage_dir, config, interval=DEFAULT_TICK_INTERVAL_S,
                         worker_deadline = (latest.get("opencode_circuit") or {}).get("retry_at")
                         if worker_deadline:
                             deadline = min(deadline, worker_deadline) if deadline else worker_deadline
+                        primary_deadline = (latest.get("primary_limit") or {}).get("retry_at")
+                        if primary_deadline:
+                            deadline = (min(deadline, primary_deadline) if deadline
+                                        else primary_deadline)
                         if isinstance(deadline, (int, float)) and not isinstance(deadline, bool) \
                                 and math.isfinite(deadline):
                             refresh_after = min(refresh_after, time.monotonic() + max(
@@ -1643,8 +2029,26 @@ def run_loop(state_dir, usage_dir, config, interval=DEFAULT_TICK_INTERVAL_S,
                                         refresh_after = min(refresh_after, time.monotonic() + max(30, until + 5))
                 if os.path.exists(os.path.join(state_dir, "stop.flag")):
                     break
+                wait = max(0.1, interval)
+                # A long absolute wait (five hour free-lane deadline, manual
+                # pause) must not be polled every few seconds.
+                try:
+                    with open(os.path.join(state_dir, "state.json")) as handle:
+                        latest = json.load(handle)
+                except (OSError, ValueError):
+                    latest = None
+                if latest and latest.get("state") in ("WAITING_FOR_TASK_RETRY",
+                                                      "WAITING_FOR_WORKER", "PAUSED"):
+                    dl = (latest.get("primary_limit") or {}).get("retry_at")
+                    if not dl:
+                        dl = (latest.get("operation") or {}).get("not_before")
+                    if not dl:
+                        dl = (latest.get("opencode_circuit") or {}).get("retry_at")
+                    if isinstance(dl, (int, float)) and not isinstance(dl, bool) \
+                            and math.isfinite(dl):
+                        wait = max(wait, min(900, dl - time.time()))
                 if sleep_fn is time.sleep:
-                    wake.wait(max(0.1, interval))
+                    wake.wait(wait)
                 else:
                     sleep_fn(interval)
             with StateLock(state_dir):
@@ -1717,7 +2121,8 @@ def main(argv=None):
     p.add_argument("--base", dest="base_commit", required=True)
     p.add_argument("--milestone", required=True)
     p.add_argument("--prompt-path", required=True)
-    p.add_argument("--provider", default="codex", choices=PROVIDERS)
+    p.add_argument("--provider", default="codex",
+                   choices=tuple(PROVIDERS) + ("opencode",))
     p.add_argument("--approval-gate", action="store_true")
 
     sub.add_parser("status")
@@ -1756,13 +2161,24 @@ def main(argv=None):
     p.add_argument("--base", dest="base_commit", required=True)
     p.add_argument("--milestone", required=True)
     p.add_argument("--prompt-path", required=True)
-    p.add_argument("--provider", default="codex", choices=PROVIDERS)
+    p.add_argument("--provider", default="codex",
+                   choices=tuple(PROVIDERS) + ("opencode",))
     p.add_argument("--approval-gate", action="store_true")
     p.add_argument("--depends-on", nargs="*", default=[])
 
     p = sub.add_parser("codex-uuid")
     p.add_argument("--uuid", required=True)
     p.add_argument("--pane", default=None)
+
+    p = sub.add_parser("primary-session")
+    p.add_argument("--session", required=True,
+                   help="exact saved OpenCode session id of the free MiniMax primary")
+    p.add_argument("--pane", required=True)
+    p.add_argument("--model", default=PRIMARY_MODEL_REF)
+    p.add_argument("--agent", default=PRIMARY_AGENT_ID)
+    p.add_argument("--backend", default="opencode", choices=("opencode",))
+    p.add_argument("--max-steps", type=int, default=PRIMARY_MAX_STEPS)
+    p.add_argument("--enable-restore", action="store_true")
 
     p = sub.add_parser("delegate")
     p.add_argument("--op-id", required=True)
@@ -1810,6 +2226,31 @@ def main(argv=None):
         ensure_dir(state_dir)
         atomic_write_json(cfg_path, cfg)
         print(json.dumps({"ok": True, "codex_uuid": a.uuid}))
+        return 0
+
+    if a.cmd == "primary-session":
+        # Persist the exact free-MiniMax primary identity used by
+        # validate_target / restore.  No inference and no provider call.
+        cfg = {}
+        cfg_path = os.path.join(state_dir, "config.json")
+        try:
+            with open(cfg_path) as f:
+                cfg = json.load(f)
+        except (OSError, ValueError):
+            cfg = {}
+        cfg["primary_backend"] = a.backend
+        cfg["primary_session"] = a.session
+        cfg["pane"] = a.pane
+        cfg["primary_model"] = a.model
+        cfg["primary_agent"] = a.agent
+        cfg["primary_max_steps"] = a.max_steps
+        if a.enable_restore:
+            cfg["restore_enabled"] = True
+        ensure_dir(state_dir)
+        atomic_write_json(cfg_path, cfg)
+        print(json.dumps({"ok": True, "primary_backend": a.backend,
+                          "primary_session": a.session, "pane": a.pane,
+                          "model": a.model, "agent": a.agent}))
         return 0
 
     if a.cmd == "init":
@@ -1940,6 +2381,9 @@ def main(argv=None):
             "quota_observed_at": st.get("quota_observed_at"),
             "worker_backend": cli_config.get("worker_backend", "pi"),
             "worker_cooldown": st.get("opencode_circuit", {}),
+            "primary_backend": cli_config.get("primary_backend", "codex"),
+            "primary_session": cli_config.get("primary_session"),
+            "primary_limit": st.get("primary_limit", {}),
             "disabled_worker_providers": cli_config.get("disabled_worker_providers", {}),
             "last_accepted_milestone": st.get("last_accepted_milestone"),
             "next_safe_operation": st.get("next_safe_operation"),

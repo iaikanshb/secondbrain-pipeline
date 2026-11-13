@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import subprocess
 from typing import Any, Dict, List, Mapping, Optional, TypeGuard
 
@@ -44,6 +45,13 @@ TARGET_PROVIDER_ID = "opencode"
 AGENT_ID = "sb-worker"
 MAX_AGENT_STEPS = 12
 
+# The free MiniMax *primary* role (the saved-session orchestrator that
+# replaced Codex).  Same free route, same zero prices, larger bounded step
+# budget and the exact ``high`` variant.
+PRIMARY_AGENT_ID = "sb-orchestrator"
+PRIMARY_MAX_AGENT_STEPS = 128
+PRIMARY_VARIANT = "high"
+
 STATE_IDLE = "idle"
 STATE_WORKING = "working"
 STATE_RETRY = "retry"
@@ -51,6 +59,10 @@ STATE_ERROR = "error"
 
 SAFE_NATIVE_FAILURE = "native failure"
 IDLE_OUTCOMES = ("succeeded", "failed", "interrupted")
+
+# Provider status that proves a refused request (rate/allowance).  The free
+# lane's own policy turns this into an absolute five hour wait.
+FREE_LIMIT_STATUS = 429
 
 
 class WorkerError(RuntimeError):
@@ -146,10 +158,15 @@ def _session_data(sessionID: str, cwd: Optional[str]) -> Dict[str, Any]:
     return data
 
 
-def _validate_agent(cwd: Optional[str]) -> None:
+def _validate_agent(
+    cwd: Optional[str],
+    agent_id: str = AGENT_ID,
+    max_steps: int = MAX_AGENT_STEPS,
+    variant: Optional[str] = None,
+) -> None:
     payload = api(
         "agent.get",
-        {"agentID": AGENT_ID, "location[directory]": cwd},
+        {"agentID": agent_id, "location[directory]": cwd},
         cwd=cwd,
     )
     document = _mapping(payload)
@@ -158,15 +175,17 @@ def _validate_agent(cwd: Optional[str]) -> None:
     data = _mapping(document.get("data"))
     if data is None:
         raise ValidationError("agent.get returned no agent data")
-    if data.get("id") != AGENT_ID:
+    if data.get("id") != agent_id:
         raise ValidationError("agent id mismatch")
     model = _mapping(data.get("model"))
     if model is None:
         raise ValidationError("agent model missing")
     if model.get("id") != TARGET_MODEL_ID or model.get("providerID") != TARGET_PROVIDER_ID:
         raise ValidationError("agent model mismatch")
+    if variant is not None and model.get("variant") != variant:
+        raise ValidationError("agent model variant mismatch")
     steps = data.get("steps")
-    if not _is_int(steps) or steps <= 0 or steps > MAX_AGENT_STEPS:
+    if not _is_int(steps) or steps <= 0 or steps > max_steps:
         raise ValidationError("agent steps out of range")
     for location in (document.get("location"), data.get("location")):
         echoed = _mapping(location)
@@ -222,6 +241,9 @@ def _validated_metadata(
     sessionID: str,
     cwd: Optional[str],
     session_data: Mapping[str, Any],
+    agent_id: str = AGENT_ID,
+    max_steps: int = MAX_AGENT_STEPS,
+    variant: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Validate one session payload and project the selected metadata."""
     if not isinstance(sessionID, str) or not sessionID:
@@ -235,7 +257,9 @@ def _validated_metadata(
         raise ValidationError("session model missing")
     if model.get("id") != TARGET_MODEL_ID or model.get("providerID") != TARGET_PROVIDER_ID:
         raise ValidationError("unexpected session model")
-    if session_data.get("agent") != AGENT_ID:
+    if variant is not None and model.get("variant") != variant:
+        raise ValidationError("unexpected session model variant")
+    if session_data.get("agent") != agent_id:
         raise ValidationError("unexpected session agent")
     location = _mapping(session_data.get("location"))
     if location is None or location.get("directory") != cwd:
@@ -254,13 +278,13 @@ def _validated_metadata(
     if outcome is not None and outcome not in IDLE_OUTCOMES:
         raise ValidationError("unknown session outcome")
 
-    _validate_agent(cwd)
+    _validate_agent(cwd, agent_id, max_steps, variant)
     _validate_target_model(cwd)
 
     return {
         "id": sessionID,
         "model": {"id": model["id"], "providerID": model["providerID"]},
-        "agent": AGENT_ID,
+        "agent": agent_id,
         "location": {"directory": cwd},
         "cost": cost,
         "outcome": outcome,
@@ -268,14 +292,20 @@ def _validated_metadata(
     }
 
 
-def validate(sessionID: str, cwd: str) -> Dict[str, Any]:
-    """Validate the bounded worker session and return the selected metadata.
+def validate(
+    sessionID: str,
+    cwd: str,
+    agent_id: str = AGENT_ID,
+    max_steps: int = MAX_AGENT_STEPS,
+    variant: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Validate the bounded native session and return the selected metadata.
 
     The returned mapping has exactly the keys ``id``, ``model``, ``agent``,
     ``location``, ``cost``, ``outcome`` and ``time``.
     """
     session_data = _session_data(sessionID, cwd)
-    return _validated_metadata(sessionID, cwd, session_data)
+    return _validated_metadata(sessionID, cwd, session_data, agent_id, max_steps, variant)
 
 
 # --------------------------------------------------------------------------
@@ -365,12 +395,14 @@ def _idle_outcome(message: Mapping[str, Any]) -> Optional[str]:
     return outcome
 
 
-def _assistant_model_ok(message: Mapping[str, Any]) -> None:
+def _assistant_model_ok(message: Mapping[str, Any], variant: Optional[str] = None) -> None:
     model = _mapping(message.get("model"))
     if model is None:
         raise ValidationError("native assistant model missing")
     if model.get("id") != TARGET_MODEL_ID or model.get("providerID") != TARGET_PROVIDER_ID:
         raise ValidationError("native assistant model mismatch")
+    if variant is not None and model.get("variant") != variant:
+        raise ValidationError("native assistant model variant mismatch")
 
 
 def _retry_record(message: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
@@ -421,8 +453,42 @@ def _tokens_are_zero(tokens: Any) -> bool:
     return all(value == 0 for value in values)
 
 
-def inspect(sessionID: str, cwd: str, after: Any = 0) -> Dict[str, Any]:
-    """Return the bounded worker state for one session.
+def session_is_active(sessionID: str, cwd: Optional[str] = None) -> bool:
+    """True when the native session currently runs a turn.
+
+    The installed Mini UI does not report reliable lifecycle hooks to the
+    pane, so the native service is the authority.  Unknown native state
+    raises instead of guessing.
+    """
+    return _session_is_active(sessionID, cwd)
+
+
+def provider_status(error: Any) -> Optional[int]:
+    """Numeric provider status from a safe error summary, or ``None``.
+
+    Only the projected ``provider status N`` summary is parsed; native text,
+    reasoning, tool output and provider bodies are never exposed.
+    """
+    if not isinstance(error, str):
+        return None
+    match = re.fullmatch(r"provider status (\d{3})", error.strip())
+    return int(match.group(1)) if match else None
+
+
+def is_free_allowance_limit(error: Any) -> bool:
+    """True when the safe summary proves a provider rate/allowance refusal."""
+    return provider_status(error) == FREE_LIMIT_STATUS
+
+
+def inspect(
+    sessionID: str,
+    cwd: str,
+    after: Any = 0,
+    agent_id: str = AGENT_ID,
+    max_steps: int = MAX_AGENT_STEPS,
+    variant: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Return the bounded native state for one session.
 
     The result has exactly the keys ``state``, ``cursor``, ``retry_at``,
     ``error`` and ``metadata``:
@@ -441,7 +507,7 @@ def inspect(sessionID: str, cwd: str, after: Any = 0) -> Dict[str, Any]:
     """
     cursor = _cursor_value(after)
     session_data = _session_data(sessionID, cwd)
-    metadata = _validated_metadata(sessionID, cwd, session_data)
+    metadata = _validated_metadata(sessionID, cwd, session_data, agent_id, max_steps, variant)
 
     active = _session_is_active(sessionID, cwd)
     messages = _message_list(sessionID, cwd)
@@ -458,7 +524,7 @@ def inspect(sessionID: str, cwd: str, after: Any = 0) -> Dict[str, Any]:
     assistant_error = assistant_message.get("error") if assistant_message is not None else None
 
     if assistant_message is not None:
-        _assistant_model_ok(assistant_message)
+        _assistant_model_ok(assistant_message, variant)
 
     # A retry only counts when the newest assistant message belongs to the
     # current turn: a newer completed idle message closes that turn.
@@ -493,13 +559,17 @@ def inspect(sessionID: str, cwd: str, after: Any = 0) -> Dict[str, Any]:
             state = STATE_ERROR
             error = SAFE_NATIVE_FAILURE
         elif session_outcome is None:
-            if _tokens_are_zero(session_data.get("tokens")):
+            if agent_id == AGENT_ID and _tokens_are_zero(session_data.get("tokens")):
                 state = STATE_IDLE
             elif idle_outcome in ("succeeded", "interrupted"):
                 state = STATE_IDLE
             elif idle_outcome == "failed":
                 state = STATE_ERROR
                 error = _safe_error(idle_error)
+            elif agent_id != AGENT_ID:
+                # A long-lived primary session has no completed turn yet and
+                # legitimately carries token usage; it is idle, not failed.
+                state = STATE_IDLE
             else:
                 raise ValidationError("inconsistent session outcome")
         elif session_failed:

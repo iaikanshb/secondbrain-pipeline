@@ -60,25 +60,57 @@ class AlternateWorkerTests(unittest.TestCase):
         self.sup._watch_workers(st, {}, now)
         return self.sup.load()
     def test_native_retry_is_durable_and_no_early_resume_after_crash(self):
+        # User policy (free-limit-policy.json): a verified free-allowance
+        # refusal waits an ABSOLUTE five hours, not the old 600/1200/2400
+        # ladder.  The deadline is durable across a crash and never resumes
+        # early.
         st = self.watch()
-        self.assertEqual(st["opencode_circuit"]["retry_at"], f.NOW.timestamp()+1200)
+        self.assertEqual(st["opencode_circuit"]["retry_at"], f.NOW.timestamp()+18000)
+        self.assertEqual(st["opencode_circuit"]["kind"], "free_allowance")
         self.assertEqual(self.native.calls, ["interrupt"])
         self.view["state"] = "idle"
         self.sup = TestSupervisor(self.state, self.usage, self.config, self.native)
-        self.watch(f.NOW + datetime.timedelta(seconds=1199))
+        self.watch(f.NOW + datetime.timedelta(seconds=17999))
         self.assertEqual(self.native.calls, ["interrupt"])
-        self.watch(f.NOW + datetime.timedelta(seconds=1200))
+        self.watch(f.NOW + datetime.timedelta(seconds=18000))
         self.assertEqual(len(self.native.calls), 2)
-        self.watch(f.NOW + datetime.timedelta(seconds=1201))
+        self.watch(f.NOW + datetime.timedelta(seconds=18001))
         self.assertEqual(len(self.native.calls), 2)  # no duplicate inference
+
+    def test_repeated_quota_refusals_never_shut_the_lane_down(self):
+        # Quota exhaustion is not a failed attempt: the lane keeps waiting and
+        # re-arms the absolute five hour deadline.  No paid fallback, no
+        # permanent needs_review.
+        result = self.sup.load()
+        for n in range(4):
+            st=self.sup.load(); st["operation"]["workers"][0]["status"]="active"; self.sup.save(st)
+            result=self.watch(f.NOW+datetime.timedelta(hours=5*n))
+            self.assertNotEqual(result["operation"]["workers"][0]["status"], "needs_review")
+            self.assertEqual(result["opencode_circuit"]["kind"], "free_allowance")
+            self.assertGreaterEqual(result["opencode_circuit"]["retry_at"],
+                                    (f.NOW+datetime.timedelta(hours=5*n)).timestamp())
+        self.assertEqual(result["operation"]["workers"][0]["status"], "paused")
+
+    def test_non_quota_failures_still_stop_after_three_bounded_attempts(self):
+        self.view["error"] = "provider status 500"
+        self.view["retry_at"] = f.NOW.timestamp() + 600
+        result = self.sup.load()
+        for n in range(3):
+            st=self.sup.load(); st["operation"]["workers"][0]["status"]="active"; self.sup.save(st)
+            result=self.watch(f.NOW+datetime.timedelta(hours=n))
+        self.assertEqual(result["operation"]["workers"][0]["status"], "needs_review")
+        self.assertEqual(len(self.native.calls), 3)
     def test_real_tick_waits_for_native_deadline_then_resumes_without_codex_call(self):
         f.write_usage(self.usage,"codex",f.fresh(f.CODEX_FIXTURE))
         with patch.object(self.native,"validate_target",return_value={"ok":False,"reason":"agent working"}):
             self.assertEqual(self.sup.tick(f.NOW)["state"],"WAITING_FOR_WORKER")
             self.sup=TestSupervisor(self.state,self.usage,self.config,self.native)
             self.view["state"]="idle"
-            due=f.NOW+datetime.timedelta(seconds=1200)
+            due=f.NOW+datetime.timedelta(seconds=18000)
             fresh=f.fresh(f.CODEX_FIXTURE); fresh["updatedAt"]=ds.iso(due)
+            for window in fresh["limits"]:
+                if "5h" in window["label"]:
+                    window["resetsAt"] = ds.iso(due + datetime.timedelta(hours=1))
             f.write_usage(self.usage,"codex",fresh)
             result=self.sup.tick(due)
         self.assertEqual(result["state"],"RUNNING")
@@ -156,13 +188,6 @@ class AlternateWorkerTests(unittest.TestCase):
         self.assertEqual(saved[0]["backend"], "opencode")
         self.assertIsNone(saved[0]["reserved"])
         self.assertEqual(len(self.native.calls), 1)
-    def test_repeated_provider_failures_stop_after_three_bounded_attempts(self):
-        result = self.sup.load()
-        for n in range(3):
-            st=self.sup.load(); st["operation"]["workers"][0]["status"]="active"; self.sup.save(st)
-            result=self.watch(f.NOW+datetime.timedelta(hours=n))
-        self.assertEqual(result["operation"]["workers"][0]["status"], "needs_review")
-        self.assertEqual(self.native.calls, ["interrupt"]*3)
     def test_paid_or_mismatched_model_validation_failure_is_closed(self):
         with patch("opencode_worker.inspect", side_effect=RuntimeError("model/price changed")):
             result=self.watch()

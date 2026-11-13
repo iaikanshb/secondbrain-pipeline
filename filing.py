@@ -9,14 +9,17 @@ notation/treatment taught), falling back to the model's general knowledge
 -- clearly flagged as such -- only when no textbook covers that course.
 """
 import datetime
+import os
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 
+import config
 import dedupe
 import embeddings
 import gemini_client
 import textbook_index
 import vault
+import vault_staging as vs
 
 FILING_PROMPT_TEMPLATE = """You are filing new source material into an existing Zettelkasten-style \
 note vault. The vault has no folders-per-topic and no hub pages -- notes connect purely through \
@@ -168,7 +171,21 @@ def _expand_if_needed(note: dict, existing_desc: str) -> tuple[str, bool]:
     return flagged_body, True
 
 
-def file_transcript(transcript: str, source_name: str, review_flags: Sequence[int | str]) -> list[str]:
+def _iter_candidates(transcript: str, source_name: str,
+                     review_flags: Sequence[int | str]) -> Iterator[dict]:
+    """Shared preparation for the note pipeline: the ONE model pass, the
+    expansion pass, title resolution, link remapping, the review flags and
+    the run date.
+
+    Returns the fully prepared candidate records: each record is exactly the
+    kwargs the note writer needs (title, course, tags, source, created,
+    status, body).  The body is FINAL here -- links are already remapped and
+    defused and the review flag note is already prepended -- so every
+    consumer (legacy live write, staged proposal) works on the same bytes.
+    Model call order, expansion order, dedupe pool growth, title
+    resolution, flag semantics and date logic are UNCHANGED; this is a pure
+    extraction of the existing preparation, not a new pipeline.
+    """
     existing = vault.existing_notes()
     existing_desc = "\n".join(
         f"- {n['title']} -- {', '.join(n['tags']) if n['tags'] else '(no tags)'}"
@@ -251,7 +268,6 @@ def file_transcript(transcript: str, source_name: str, review_flags: Sequence[in
     # actually produce (not the titles it merely proposed -- see title_map).
     valid_titles = {n["title"] for n in existing} | set(title_map.values())
 
-    written_paths = []
     for note, body, llm_expanded, title in resolved:
         body = vault.remap_links(body, title_map)
         body = vault.defuse_invalid_links(body, valid_titles)
@@ -266,14 +282,48 @@ def file_transcript(transcript: str, source_name: str, review_flags: Sequence[in
             )
             body = flag_note + body
 
+        yield {
+            "title": title,
+            "course": note.get("course", ""),
+            "tags": note.get("tags", []),
+            # trusted client filename label, carried verbatim (never split,
+            # never a page id)
+            "source": source_name,
+            "created": today,
+            "status": _status(review_flagged, llm_expanded),
+            "body": body,
+        }
+
+
+def prepare_candidates(transcript: str, source_name: str,
+                       review_flags: Sequence[int | str]) -> list[dict]:
+    """Prepare complete candidate records for caller-managed caching.
+
+    Uses existing model clients; do not call this to replay cached stages.
+    The private iterator also preserves legacy per-note failure ordering.
+    """
+    return list(_iter_candidates(transcript, source_name, review_flags))
+
+
+def file_transcript(transcript: str, source_name: str, review_flags: Sequence[int | str]) -> list[str]:
+    """Legacy live route: prepare the candidates, write every note to the
+    live vault and re-index it for embeddings.
+
+    Returns the list of REAL live paths (never receipts, never fake paths):
+    the driver re-reads those files for coverage, MOC building and Git.
+    """
+    candidates = _iter_candidates(transcript, source_name, review_flags)
+
+    written_paths = []
+    for candidate in candidates:
         path = vault.write_note(
-            title=title,
-            course=note.get("course", ""),
-            tags=note.get("tags", []),
-            source=source_name,
-            created=today,
-            status=_status(review_flagged, llm_expanded),
-            body=body,
+            title=candidate["title"],
+            course=candidate["course"],
+            tags=candidate["tags"],
+            source=candidate["source"],
+            created=candidate["created"],
+            status=candidate["status"],
+            body=candidate["body"],
         )
         written_paths.append(path)
 
@@ -283,8 +333,138 @@ def file_transcript(transcript: str, source_name: str, review_flags: Sequence[in
         # just proposed. No-ops entirely if embeddings aren't configured.
         try:
             with open(path, encoding="utf-8") as f:
-                embeddings.reindex_note(title, f.read())
+                embeddings.reindex_note(candidate["title"], f.read())
         except OSError:
             pass  # embedding is best-effort; the note itself is already written
 
     return written_paths
+
+
+def stage_transcript(candidates: Sequence[dict], *, source_name: str,
+                     stage_root: str, proposal_namespace: str) -> list[dict]:
+    """Stage prepared note candidates as Phase0 proposals (STAGES ONLY).
+
+    INPUT IS CACHED/PREPARED DATA, NOT a transcript: this function consumes
+    the records produced by :func:`prepare_candidates` (or an equivalent
+    cached run) and performs NO modeling, NO ingestion and NO expansion of
+    its own.  It makes ZERO model/preparation/embedding/reconcile/legacy
+    writer/cloud/Git/done calls -- the only writer it touches is
+    vault.stage_markdown, and the only reads are the accepted staging
+    helpers' own.
+
+    The trusted client ``source_name`` OVERRIDES any source/provenance
+    field carried by a candidate: a cached candidate can never smuggle its
+    own provenance into the staged document.  A source label is a client
+    FILENAME label -- never a stable page id.
+
+    Returns the list of staging receipts (dicts) from vault.stage_markdown.
+    It never promotes, never writes the live vault and grants no ownership.
+
+    Preconditions, all checked BEFORE the first artifact mutation: caller
+    input shapes, the exact source-label semantics of the shared reader, the
+    proposal namespace and every derived proposal id, and the literal root
+    binding plus the stage-root marker gate of the accepted primitive (the
+    stage root is never auto-initialized).  A failure AFTER an earlier
+    candidate was staged never deletes the already ready proposals: their
+    evidence is preserved.
+    """
+    if not isinstance(source_name, str):
+        raise TypeError("source_name must be a str (trusted client filename "
+                        "label)")
+    if source_name:
+        # exact shared source-label semantics: an empty label means no
+        # label at all, a nonempty whitespace-only label is invalid, and a
+        # comma-bearing filename label stays ONE literal label
+        vault.read_source_labels([source_name], path="<source>")
+    if not isinstance(stage_root, str) or not stage_root:
+        raise TypeError("stage_root must be a non-empty str")
+    if not os.path.isabs(stage_root):
+        raise ValueError("stage_root must be an absolute path")
+    if not isinstance(proposal_namespace, str) or not proposal_namespace:
+        raise TypeError("proposal_namespace must be a non-empty str")
+    if not isinstance(candidates, (list, tuple)):
+        raise TypeError("candidates must be a list/tuple of prepared "
+                        "candidate records")
+
+    vs._validate_proposal_id(proposal_namespace)
+    prepared = []
+    for index, record in enumerate(candidates):
+        if not isinstance(record, dict):
+            raise TypeError(f"candidate {index}: must be a dict")
+        title = record.get("title")
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError(f"candidate {index}: title must be a non-empty str")
+        sanitized_title = vault.sanitize_title(title)
+        if not sanitized_title:
+            raise ValueError(f"candidate {index}: title sanitizes to empty")
+        vs._validate_relative_path(os.path.relpath(
+            os.path.join(config.NOTES, sanitized_title + ".md"), config.VAULT))
+        course = record.get("course", "")
+        if not isinstance(course, str):
+            raise TypeError(f"candidate {index}: course must be a str")
+        tags = record.get("tags", [])
+        if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+            raise TypeError(f"candidate {index}: tags must be a list of str")
+        created = record.get("created")
+        if not isinstance(created, str):
+            raise TypeError(f"candidate {index}: created must be a str")
+        status = record.get("status")
+        if not isinstance(status, str):
+            raise TypeError(f"candidate {index}: status must be a str")
+        body = record.get("body")
+        if not isinstance(body, str):
+            raise TypeError(f"candidate {index}: body must be a str")
+        if not body.strip():
+            raise ValueError(f"candidate {index}: body must not be empty")
+        # NOTE: any "source"/provenance field of the cached record is
+        # deliberately NOT read -- the trusted client source wins.
+        prepared.append({
+            "title": title,
+            "course": course,
+            "tags": list(tags),
+            "created": created,
+            "status": status,
+            "body": body,
+        })
+
+    # Stable, bounded proposal ids derived ONLY from the caller-provided
+    # namespace and the candidate index (no global prefix tracker): the
+    # same cached run replays against the same ids.
+    proposal_ids = []
+    for index in range(len(prepared)):
+        proposal_id = f"{proposal_namespace}-{index:03d}"
+        vs._validate_proposal_id(proposal_id)  # accepted shape + length gate
+        proposal_ids.append(proposal_id)
+
+    # Literal root binding + marker gate BEFORE the first artifact: a
+    # misconfigured, uninitialized or wrongly bound stage root fails here,
+    # not after the first candidate was published.
+    v_fd, v_id, s_fd, s_id = vs._validate_roots(config.VAULT, stage_root)
+    try:
+        vs._require_marker(s_fd, s_id, stage_root, v_id, config.VAULT)
+    finally:
+        os.close(v_fd)
+        os.close(s_fd)
+
+    if not prepared:
+        # explicit empty-batch policy: nothing to stage, nothing written,
+        # no artifact created (the root/marker preconditions above still
+        # hold, so a broken stage root is still reported).
+        return []
+
+    receipts = []
+    for index, candidate in enumerate(prepared):
+        receipts.append(vault.stage_markdown(
+            "note",
+            title=candidate["title"],
+            course=candidate["course"],
+            tags=candidate["tags"],
+            # trusted client label overrides any cached candidate identity
+            source=source_name,
+            created=candidate["created"],
+            status=candidate["status"],
+            body=candidate["body"],
+            stage_root=stage_root,
+            proposal_id=proposal_ids[index],
+        ))
+    return receipts

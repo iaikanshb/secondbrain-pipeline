@@ -1,5 +1,66 @@
 # SecondBrain development supervision — operational record
 
+## Free MiniMax primary lane —21 October2026
+
+The primary role is executed by the **existing** deterministic controller, not by a second
+framework. `dev_supervisor.py` has one additive primary backend (`primary_backend:
+"opencode"`): the saved native session `ses_ea1b32f09ffekEYL0AbeDCzO77`, agent
+`sb-orchestrator`, exact free route `opencode/minimax-m3.1-flash-free#high`, HERDR pane
+`default/w6:pC` (named `sb-primary`). No second daemon, no usage tracker, no new state
+store: the same `state.json`, receipts, locks, `log.jsonl` and ownership records are used.
+
+**Identity is checked twice, read-only.** The pane's own idle flag is unreliable (the
+installed Mini UI reports no lifecycle hooks), so the controller verifies the *exact
+foreground argv* — one `--session`, one `--model …#high`, one `--agent sb-orchestrator`,
+the expected working directory — and then validates the native session/agent/model through
+the shared OpenCode service, including **zero input/output/cache prices**. A different
+occupant, a wrong variant or agent, a changed price, or a **running native turn** all
+fail closed; the controller never dispatches into a turn that is already running.
+
+**Free allowance handling (primary and the single optional worker).** A verified
+`provider status 429` becomes an **absolute persisted deadline**
+`max(observed_at + 18000s, native retry_at)`. Nothing is sent before that deadline. At the
+deadline exactly **one** bounded continuation of the *same* saved session is sent; a
+still-limited lane waits another five hours. Manual pause/stop and approval gates prevent
+every dispatch. Quota exhaustion never produces a permanent shutdown and never has a paid
+fallback; other native failures keep the bounded 600/1200/2400 ladder and the
+three-attempt human-review ceiling. The free allowance and its reset stay **unknown** —
+the controller never invents a percentage or a reset time.
+
+**Codex dispatch is durably removed**, not merely paused: `codex_uuid` is gone from the
+configuration, so no Codex identity exists to dispatch to, on any quota reset. The
+Codex-era state was preserved (`previous-codex-state-20261021.json`), not deleted.
+
+Controls are unchanged and cover the new lane:
+
+```bash
+python dev_supervisor.py status    # state, op, primary_limit, worker_cooldown
+python dev_supervisor.py pause     # durable pause; interrupt only owned work
+python dev_supervisor.py stop      # durable stop; daemon exits
+python dev_supervisor.py start     # clear manual flags and start/resume service
+```
+
+**Verification.** 17 new offline mocked tests plus the unchanged suites: 145 existing
+(74 core, 15 alternate backend, 6 deferral, 6 idle lease, 42 native adapter, 2
+process-level) — all green with zero provider quota consumed. The native identity was
+verified read-only against the live session. Changed-file Pyright keeps only the two
+pre-existing controller diagnostics. No real provider refusal, reboot or process crash
+was forced. This is development tooling: it accepts **no** Phase 0 gate and **no** product
+feature.
+
+## Immediate primary transfer —21 October2026
+
+User explicitly requests immediate takeover by `opencode/minimax-m3.1-flash-free#high`, superseding the95percentweekly trigger. Old Codex automatic dispatch is durably stopped; original controller state/config/queue and exact worker evidence remain preserved in private `handover-immediate/`. New native session/agent/model/high/free catalog checks passed; the fresh `sb-orchestrator` primary profile has128steps, inherited canonical-plan/review/localcommit authority and unchanged real approval boundaries. Native frontend launch/actual activity must be verified in the private handoff before claiming active takeover. New deterministic primary continuation/crash/backoff support is still the first task, not yet a verified feature. No automatic return to Codex on reset.
+
+
+## Reproducible skill baseline —21 October2026
+
+The existing `~/.codex/skills/herdr-quota-supervision/` now contains a concise entrypoint, installed-workflow/reproduction references, a stdlib committed-allowlist exporter and a self-contained source/test snapshot under `assets/supervisor/`. Its manifest pins canonical commit `2d8e49ffd00112889ddf6d2ad9c73223b72890f2`; source changes remain maintained in this repository. Distribution is not a second running supervisor. Credentials, runtime/account/usage state, personal session history, vault/raw benchmark data and the unaccepted wakeup preview are excluded; test UUIDs are synthetic.
+
+Actual standalone reproduction initially exposed16 Git-context setup errors. The corrected test command copies the verified bundle into a disposable Git checkout with explicit fixture identity and isolated config/hooks. **144 exported offline tests pass**, plus **5 exporter integrity tests** (including its own synthetic Git test), and skill validation passes. Hashes and exact logs are in private `skill-reproduction-verification-8555.json`. No provider inference, active runtime change or service installation occurred during those checks. Independent skill forward evaluation remains pending; do not claim the full requested packaging milestone accepted yet. The snapshot documents current limits: weekly usage is informational and alternate-primary takeover is not implemented.
+
+The private completion-wait preview remains unaccepted. The installed OpenCode cursor echoes caller state; it is not a native completion sequence. A repair must bind the actual registered prompt identity to native final-message metadata and preserve real quota/deadline/manual/approval gates before deployment. No preview source is in the distributed baseline.
+
 ## Active coding backend — 21 October 2026
 
 Latest project checkpoint (`op-bfe6bc7c6f54`): the preserved Pi adapter was reviewed and rejected, then repaired through the registered OpenCode worker and primary completion. The explicit staged adapter now passes186unique tests plus124subtests and four-file Pyright. Both task identities and rejected/accepted evidence remain durable; no worker is still assigned that repair. Continue with protected writer integration, preserving original rollout gates. See `docs/PHASE0_MARKDOWN_STAGING_ACCEPTANCE.json`.
@@ -174,3 +235,6 @@ Worker-recovery correction (21 October, operation d3c0): registered Z.ai restore
 
 
 Actual quota continuation (21 October, op-f231): deterministic service held the queued review while Codex was87percent, with Z.ai56percent. Both assigned Pi tasks finished during the Codex wait (03:04 and03:11UTC). Fresh widget readings showed Codex0percent and Z.ai still56percent; exact pending operation dispatched03:42:17UTC without another provider reset or an LLM wake-up decision. No forced allowance exhaustion or service restart. Private evidence: quota-recovery-f231.json.
+
+
+Review-lease correction (21 October, operation8566): HERDR can return a synthetic `unreported-` prompt ID while its idle flag remains stale during an active Codex review. Such dispatched operations now retain their full600-second checkpoint lease before idle recovery, instead of30seconds. A valid receipt is accepted immediately; manual/quota/stale/approval gates and normal reported-ID recovery remain unchanged. Six new offline lease/restart/deadline/receipt/manual/cutoff checks plus the maintained suites pass144tests. New test Pyright is clean; two pre-existing controller weekly-display diagnostics remain unchanged. Owned monitor main-only restart loaded the fix while preserving worker/state; unitRestartSec30s and new PID841731 verified. Actual current operation retained attempt1 beyond the former early-retry boundary. See private controller-lease-acceptance.json/deploy/full-final logs.

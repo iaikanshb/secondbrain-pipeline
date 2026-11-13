@@ -1,0 +1,469 @@
+{
+  "operation": "protection-integration-preflight-5194",
+  "kind": "SOURCE-ONLY preflight: one bounded report, no implementation, no tests, no type check, no model/endpoint/count calls, no live or frozen vault scan/write, no Git mutation, no secrets read",
+  "repo_head_observed": "0924e337782d55878bbdd1a3cb8d5f338ad24b56",
+  "method": "source reads only (rg + sed/head over the active repository); no module was imported and no script was executed that loads config or secrets",
+  "inspected_source_hashes_sha256": {
+    "vault.py": "0be294b814ed8b1e11ba47e22e4d6878c2d5cb7f81cb84156a64a9889aa5488e",
+    "vault_staging.py": "af5d46b9d3ae16f5713a3f241dc2a8632dc70fbae7ef371860755bd705cf044b",
+    "vault_ownership.py": "473c43c7c543ba71255fc95aaa315e911fe1ed64252fa79526fd3a21926c8219",
+    "filing.py": "fa0fa32b624463df521c6e3e6e6eb046ce3a26a7a409a4ea8a4a76b26fb040bf",
+    "practice.py": "7f480357416996523c320f9b3bb2136ba771b9170b0edf465ceaffed47d68cd2",
+    "moc.py": "13065d8ad18ba449cb5b69aa4c7a31e6159b58a63e6ecd466666dbc77c85d160",
+    "backfill/backfill.py": "2279166065cffa46f6852617eb7d00fc4689fe6647fe3106b30a5a51c7c66a7b",
+    "rebuild.py": "496062075f8d3ecee8acd219622d62faf3b62d5b8cbb8384c3dd7114f2c25877",
+    "bin/regen_mocs.py": "024adb5bb2ebbccd28df255271df5266a9184d4354fb2247e5227413f4fd959d",
+    "bin/repair_disagreements.py": "8b3cfb972e3e3e287845e3832d6ffa9f22c9fb39c6906ec600ee579d244bb694",
+    "bin/flag_audit.py": "a4d40ca22c349b0db844f475c4ba784e1d1633ac182f4b400a9a97fb707e2426",
+    "flashcards.py": "f9b70826f41095b1fa7344a65f5386857436f4d32e827aaa139e7aae701c61ac",
+    "anki_sync.py": "f523e669e87b17e0ef941cbccad6966d04fc56bc941491a778b1cffa3fd1aa77",
+    "gemini_client.py": "5fc7296a22c08ab057133260b5f1d1668f374f9209b1756b7817a3171cb8ae08",
+    "zai_client.py": "9d7ef3b46236b45e22b8adf56f8ab010cee3c7c429965c23c888d08fe7aa1d42",
+    "h1_request.py": "9e82bb227dec02c8226a759490fc035000c6b03564b60911f36cdd61c48d02f9",
+    "opencode_worker.py": "4535b56bc0a59fe15360f2a3eb555f292dbd08b25447716b3d6b111caf692d2b",
+    "providers.py": "d7bf72c9b66b5b6844626bfec38dcb9e0cfc2ad8ffd709f65baeebb881e3cf31",
+    "backfill/h2_cmm_dispatch.py": "b43af3b8aa4e680b585186733a6d490a04ba49b7ba7490c6282dd3dbe4b14aa4",
+    "bin/secondbrain-ingest": "b3cf04b9c28e38655b0ae050b554bcaf936fd07605f090690d72b4eae8aa3943",
+    "bin/overnight_finish.sh": "21158eff282acce3206e9542ecf943d6ec7252b36744349fc869767126e35f56",
+    "textbook_index.py": "58875ace4be2994d8143a44b58321de7f1e29ff044ba8990e5f5cda4a67982e6",
+    "embeddings.py": "7343b0508fab7b8fa8ebfee03f1dd63e781f4396b1dffee71926b34cdef58e6f",
+    "config.py": "ab382c5fde24b9a35bbec180658ed12b4c71a06f882ec922ae8399431367fcb3"
+  },
+  "writer_caller_matrix": [
+    {
+      "path": "vault.py",
+      "function": "_write_markdown",
+      "line": 341,
+      "kind": "LIVE note writer",
+      "evidence": "vault.py:395 open(path,'w') writes the live file; vault.py:355-362 merges an existing same-title target through gemini_client.text_call; vault.py:376 courses_mod.reconcile(course, body) may spend one more model call; returns the live path (str)"
+    },
+    {
+      "path": "vault.py",
+      "function": "write_note / write_practice",
+      "line": 402,
+      "kind": "LIVE note writers",
+      "evidence": "both delegate to _write_markdown(config.NOTES|config.PRACTICE, ...) and return a live path"
+    },
+    {
+      "path": "vault.py",
+      "function": "write_moc (overwrite=True)",
+      "line": 417,
+      "kind": "LIVE MOC writer (full regeneration)",
+      "evidence": "vault.py:452 open(path,'w'); status hard-coded 'clean', source [source], courses_mod.reconcile at vault.py:440; the overwrite metadata/reconciliation semantics are deliberately unchanged by the accepted work"
+    },
+    {
+      "path": "filing.py",
+      "function": "file_transcript",
+      "line": 308,
+      "kind": "LIVE producer",
+      "evidence": "filing.py:174-296 _iter_candidates calls model/grounding/dedupe before each write; file_transcript:319 writes via vault.write_note, then332-333 re-reads the real live path for embeddings.reindex_note; returns list[str]. Cached stage_transcript:343 consumes prepared candidates without model calls."
+    },
+    {
+      "path": "practice.py",
+      "function": "file_practice",
+      "line": 103,
+      "kind": "LIVE producer",
+      "evidence": "practice.py:74 json_call before the write; practice.py:106 vault.write_practice -> returns a live path"
+    },
+    {
+      "path": "moc.py",
+      "function": "build_lecture_moc",
+      "line": 127,
+      "kind": "LIVE producer",
+      "evidence": "moc.py:95 text_call before the write; moc.py:136 vault.write_moc -> returns a live path or None"
+    },
+    {
+      "path": "moc.py",
+      "function": "build_course_moc",
+      "line": 192,
+      "kind": "LIVE deterministic candidate producer",
+      "evidence": "moc.py:192-210 builds deterministic candidate then vault.write_moc(overwrite=True); vault.py:442 may still call courses_mod.reconcile for nonempty course. Stage_course_moc consumes cached candidate without model calls."
+    },
+    {
+      "path": "bin/regen_mocs.py",
+      "function": "main",
+      "line": 66,
+      "kind": "LIVE writer BYPASS",
+      "evidence": "bin/regen_mocs.py:66 calls moc.build_lecture_moc(...) -> a live MOC write outside the driver; it is an executable tool, not an archived script"
+    },
+    {
+      "path": "rebuild.py",
+      "function": "_rewrite_note",
+      "line": 46,
+      "kind": "LIVE writer BYPASS",
+      "evidence": "rebuild.py:49 open(path,'w') rewrites a live note directly, bypassing vault.write_note; rebuild.py:184 calls it and rebuild.py:189 vault.git_commit"
+    },
+    {
+      "path": "backfill/backfill.py",
+      "function": "_process_doc",
+      "line": 637,
+      "kind": "actual core legacy driver (also invoked by bin wrapper/shell)",
+      "evidence": "practice.file_practice (660), filing.file_transcript (665) and its coverage recovery (691), moc.build_lecture_moc (700), moc.build_course_moc (703), flashcards.append_flashcards (708), practice.file_practice for embedded exercises (727), vault.git_commit (732), _mark_done (734 -> backfill/done.json, later runs skip the document)"
+    },
+    {
+      "path": "flashcards.py",
+      "function": "append_flashcards",
+      "line": 32,
+      "kind": "LIVE write outside the markdown surface",
+      "evidence": "flashcards.py:35-37 appends to config.FLASHCARDS/<course>.tsv and returns that path; the driver adds it to the committed paths"
+    },
+    {
+      "path": "anki_sync.py",
+      "function": "main / sync_course",
+      "line": 125,
+      "kind": "ENDPOINT consumer (not a note writer)",
+      "evidence": "reads config.FLASHCARDS/*.tsv and pushes to Anki over urllib (anki_sync.py:37/68); the only local write is the project state file .anki_sync_state.json (anki_sync.py:52)"
+    },
+    {
+      "path": "bin/repair_disagreements.py, bin/flag_audit.py",
+      "function": "repair loop",
+      "line": 102,
+      "kind": "STATE writers (NOT note writers)",
+      "evidence": "both write a review cache JSON and requeue documents for re-filing; they never touch the vault markdown files"
+    },
+    {
+      "path": "vault.py, vault_staging.py",
+      "function": "stage_markdown / stage_proposal / prepare_promotion / publish_new / rollback_new",
+      "line": 585,
+      "kind": "Isolated proposal/preparation journals plus explicit target-changing fixture primitives",
+      "evidence": "vault.stage_markdown:585 and vault_staging.stage_proposal/prepare_promotion write stage artifacts only. publish_new:2098 creates an absent target using no-overwrite hard link; rollback_new:2427 moves an exact new published target into retained capture. These primitives have no ordinary producer/driver caller. Fixture-only acceptance restricts execution; it does not remove their write capability."
+    },
+    {
+      "path": "vault.py",
+      "function": "stage_resource",
+      "line": 482,
+      "kind": "Resource archive writer, separate from Markdown protection",
+      "evidence": "SHA-256 exact source bytes and collision naming, then shutil.copy2 at520; no shown in-repo production caller in current source search; this legacy helper is not atomic V2 promotion/ownership authority."
+    },
+    {
+      "path": "vault.py",
+      "function": "git_commit",
+      "line": 524,
+      "kind": "Explicit Git index/commit mutation",
+      "evidence": "Requested literal paths only, unrelated index preserved by accepted tests; actual backfill:732/rebuild:189 callers. No implicit permission to push or mutate live Git in this preflight."
+    },
+    {
+      "path": "bin/secondbrain-ingest",
+      "function": "shell entry",
+      "line": 7,
+      "kind": "Core driver wrapper",
+      "evidence": "Executes .venv/bin/python -u backfill/backfill.py with forwarded arguments; no separate implemented ingest.py."
+    },
+    {
+      "path": "bin/overnight_finish.sh",
+      "function": "historical shell workflow",
+      "line": 6,
+      "kind": "Dormant dangerous legacy entry; not invoked or authorized",
+      "evidence": "Hardcoded frozen checkout at6; restarts backfill.service at21/34/42, clears done.json at33, re-files and writes live MORNING_REPORT.md at48. Source existence proves capability, not a currently running service; never execute it under this authorization."
+    },
+    {
+      "path": "textbook_index.py",
+      "function": "_connect/_save_manifest/_migrate_legacy_db/index_textbook",
+      "line": 20,
+      "kind": "Vault auxiliary index/manifest and legacy-cache mutation",
+      "evidence": "sqlite3.connect(config.TEXTBOOK_DB) at21; manifest write56-59; legacy DB removal/move71-84. config.py:67-68 places .textbook_index.db/.textbook_manifest.json in vault. Not covered by Markdown stage APIs."
+    },
+    {
+      "path": "embeddings.py",
+      "function": "_db/reindex_note",
+      "line": 68,
+      "kind": "Optional index writer and embedding inference",
+      "evidence": "SQLite connect at70; reindex_note:92 follows live filing write; embedding endpoint at53 when enabled. No new embedding system proposed; cache/index effects remain separately scoped."
+    }
+  ],
+  "ownership_gate_status": {
+    "fact": "there is NO ownership gate on any live writer: rg finds vault_ownership imported only by vault_staging.py:57 (for the identity/secret helpers) and used by its own CLI; no producer, driver or writer consults it",
+    "inspector_contract": {
+      "path": "vault_ownership.py",
+      "anchors": {
+        "validate_trusted": 98,
+        "classify_file": 203,
+        "scan_vault": 255,
+        "write_report": 383,
+        "main": 400
+      },
+      "trust_root": "explicitly supplied trusted commits (validate_trusted:98-110 requires existing 40-hex ids) PLUS exact byte equality with that commit's blob AND the final dir_fd-relative identity (classify_file:203-252)",
+      "empty_trust_behaviour": "with an empty trust list every file is 'protected' (classify_file:221-223) and untracked files are protected too (225-226); ambiguous/unreadable files are 'protected-unknown'",
+      "not_authority": "a cached inventory/report is a read-only snapshot, never write authority; pipeline commits must NOT be identified by author, message or title heuristics"
+    },
+    "hard_limitation": "publish_new only handles an ABSENT base (an existing/protected legacy target can never be published or rolled back), so an existing-target write still has no authorized path; staging/metadata preservation does NOT authorize an overwrite"
+  },
+  "accepted_primitives_reusable": [
+    "vault_staging.stage_proposal / vault.stage_markdown: bound-root, marker-gated, intent-bound proposals outside vault; use actual function anchors from source search rather than stale historical offsets.",
+    "vault_staging.prepare_promotion / publish_new / rollback_new: verified backup preparation, atomic no-overwrite publication of a NEW output, reversible capture",
+    "the producers' prepare_candidate(s) + stage_* functions (filing.py:298/343, practice.py:58/117, moc.py:78/144/213/332): cached candidate preparation and stage-only routes that keep the legacy live routes untouched",
+    "vault_ownership.classify_file/scan_vault/write_report: the existing read-only inspector and its outside-the-vault atomic report writer"
+  ],
+  "next_patch": {
+    "title": "One fresh read-only trusted-Git ownership snapshot for a named target, no write authority",
+    "existing_file": "vault_staging.py additive API; reuse its literal root/path helpers and imported vault_ownership classifier, avoiding circular imports or duplicate walker/framework",
+    "proposed_api": "inspect_target_ownership(vault_root: str, relative_path: str, trusted_commits: list[str]) -> dict",
+    "scope_and_contract": [
+      "Inspect exactly one literal relative path below an explicit absolute trusted root; no whole-vault scan, default root, config import, model call, writes or Git mutation.",
+      "Return snapshot classification absent/owned/protected/protected-unknown with reason, exact path/root identity, normalized explicit trusted commits, byte SHA/size/full file identity where readable, and HEAD observations. This is freshness evidence only, never a transferable permission to overwrite.",
+      "Reuse _component_open/_validate_relative_path/nofollow descriptor helpers and vault_ownership.validate_trusted/classify_file/_root_identity_matches; existing full scanner/CLI and legacy writers unchanged.",
+      "Only explicit full trusted Git commit IDs plus current last-touch commit and exact blob-byte/current identity agreement can yield owned. No author/message/title inference, caller receipt dicts or cached inventory authority.",
+      "Root/parent/file/HEAD changes, symlinks/FIFOs/nonregulars/excluded credentials/config/Git internals and malformed paths fail closed before unsafe reads or owned classification. No credential-looking target read/hash.",
+      "Absent is an observed state, not ownership; untracked/unknown/edited notes stay protected. A missing parent may be reported absent only after a trusted-root nofollow walk and fresh recheck.",
+      "Future mutation must take another identity/HEAD/root/content conflict check bound to this snapshot. Future new-output ownership must validate actual accepted publication/source/prepared records under trusted initialized stage roots, including rollback/conflict status, as a separate patch. Plain dict consistency cannot grant authority."
+    ],
+    "preconditions": [
+      "Explicit absolute literal root, validated relative target, explicitly supplied trusted commits (empty list valid)",
+      "No top-level reverse import from vault_ownership to vault_staging; no new module or dependencies"
+    ],
+    "failure_states": [
+      "Malformed input or invalid explicit trusted commit raises a clear boundary error; no caller fallback to live write",
+      "Unsafe/unreadable/changed/ambiguous evidence returns or raises fail-closed per established helper convention, never owned"
+    ],
+    "no_model_no_write_on_protected_or_ambiguous_input": "The query itself has no inference or mutation on any path. Existing producer preparation may already consume inference before target titles are known; this additive query does not change those callers or claim to prevent their spending.",
+    "composition": "Future protected staging/promotion callers can use this bound single-target snapshot, then recheck at mutation. Current stage adapters remain proposal-only and preserve edited base bytes. Legacy path return types/order remain unchanged; no operational writer adoption in this patch.",
+    "backwards_compatibility": "Existing scanner/CLI/classifier behavior, legacy producer paths, publication/rollback APIs unchanged; no existing-target promotion, CLI, flags or live/default integration.",
+    "acceptance_tests_proposed": [
+      "Empty trust and untracked files protected; absent observed without granting ownership",
+      "Explicit trusted latest commit and exact bytes/current identity yield owned; edited bytes or later untrusted touch do not",
+      "HEAD/root/parent/file replacement mid-read demotes/refuses owned",
+      "Symlink ancestors/final symlink/FIFO/config/secret/Git paths never followed/read/hashed; commas/spaces in literal filenames preserved",
+      "Malformed/absolute/traversal relative paths and bad commit IDs fail closed",
+      "No model/write/Git mutation under hard deniers; exact-root/temp Git fixture isolation",
+      "All355accepted tests+124subtests and changed-file typecheck remain green"
+    ],
+    "outside_this_patch": [
+      "No published receipt dict input or automatic legacy adoption",
+      "No existing-target writer/promotion, default live route, course/Anki/resource changes, provider accounting or new scans"
+    ],
+    "future_integration_requirement": "Every future protected mutation route, including any model merge, must obey fresh ownership/protected-file checks; this is an established safety requirement. Legacy fallback is preserved separately until original rollout gates pass, so additive query alone does not close Phase0."
+  },
+  "accounting_evidence": {
+    "implemented": {
+      "h1_request.py": "a durable ledger with a reservation BEFORE each send, an ambiguous in-flight state, attempt caps, token/spend ceilings, a pinned policy, a cache replay that makes ZERO sends, fail-closed on unknown/malformed states and an explicit reconcile() (h1_request.py:7-23, 42-43, 131-166, 174-202, 236-320)",
+      "gemini_client.py": "per key/model COOLDOWN state only (COOLDOWN_FILE:25, _load_cooldowns:46, _mark_cooldown:73, _retry_delay:85) with a bounded retry and key/model rotation (107-215): no token, spend or budget accounting",
+      "zai_client.py": "Shared chat_detailed single-send transport (no retry/fallback/rotation internally), actual pre_send hook/endpoint binding, redirect option and safe retry metadata; legacy providers.py creation fallback and arbitration use it, guarded Gemini notes also use it with explicit endpoint/key/model. Separate native Gemini count_tokens helper. No built-in run accounting; entitlement is not established by this source.",
+      "backfill/h2_cmm_dispatch.py": "Imports RequestGuard at27; opt-in closed research execute() uses fixed manifest/count/source identities, durable receipts, pre_send actual full-payload binding and aggregate prior/current ledger checks. This is real research integration, not ordinary production integration."
+    },
+    "not_integrated": "Ordinary producers call gemini_client -> providers.py routing -> Gemini _post or Z.ai fallback with no RequestGuard run policy. RequestGuard IS imported outside tests by backfill/h2_cmm_dispatch.py for opt-in research. Its existing ledger/replay/unknown liabilities/rotation/defer semantics should be reused/adapted, not duplicated, when ordinary HTTP-boundary integration is implemented.",
+    "no_limit_assumptions_supported_by_source": "the ordinary clients bound a retry delay and rotate keys, but nothing bounds tokens, spend or attempts per run; only the opt-in h1_request ledger has ceilings, and it is unused by production",
+    "note": "this report closes no accounting or Phase0 gate and proposes no model experiment or new endpoint call",
+    "remaining": "Ordinary text/vision/embedding sends, provider fallback/retry/rotation, failed/unknown attempts and HTTP reservations need integrated run-level ceilings and identities; existing cooldowns are not budgets. Guarded Gemini request path has verified per-key429 rotation and persistent>=600s all-key cooldown, pinned caps, retained ambiguous liabilities and replay. General client paths do not inherit that merely by importing clients."
+  },
+  "remaining_phase0_gates": [
+    "the ownership gate integration (this patch provides only the read-only decision; no writer consumes it yet)",
+    "existing-target promotion/overwrite authority (publish_new is absent-target only; staging and metadata preservation authorize nothing)",
+    "the legacy writer defects already characterised (coverage-recovery omission; embedded-exercise extraction failure that still commits and marks done)",
+    "integrated failed-request accounting for the ordinary route (existing opt-in research ledger is not wired into ordinary routes)",
+    "bin/regen_mocs.py, rebuild.py and the bin/ repair tools keep their own write paths and need the same future ownership and protection contracts (ARCHITECTURE.md:38)",
+    "backups, promotion journal, rollback integration, integrated accounting and the Phase1-6 gates stay open"
+  ],
+  "non_goals": [
+    "no second ledger or manifest framework (the accepted stage/prepare/publish/rollback records suffice)",
+    "no model route, package, database, dependency or CLI",
+    "no default or live route adoption and no change to any live writer in this patch",
+    "no existing-target promotion smuggled into a read-only ownership gate",
+    "no pipeline commit identified by author, message or title heuristics"
+  ],
+  "limits": [
+    "source-only: no test, type check, model, endpoint or count call was made, and no claim is made that any test was run",
+    "no live or frozen vault scan/write, no secrets/auth/key read or hash, no install, no agent and no Git mutation",
+    "line numbers are those observed at the inspected HEAD and must be re-checked against the committed tree",
+    "No future protected route may bypass fresh protection for a model merge; exact operational adoption remains a later patch, preserving original phase gates and legacy fallback."
+  ],
+  "review_status": "Primary accepted corrected source-only report; original worker report preserved privately. No implementation or Phase0 gate accepted.",
+  "primary_corrections": [
+    "Rejected plain caller-supplied publication dicts as ownership authority; current patch narrowed to fresh trusted-Git single-target snapshot only, no write permission. Future publication ownership must verify actual initialized trusted stage-root artifacts and current receipt/path identity.",
+    "Corrected accounting search: backfill/h2_cmm_dispatch.py imports RequestGuard and uses it for closed opt-in research; ordinary clients remain unintegrated.",
+    "Corrected staging row: stage/prepare are stage-only; publish_new creates target and rollback_new moves it, fixture-only acceptance is not absence of filesystem effects.",
+    "Added omitted resource copy, explicit Git mutation, textbook/embedding caches and dormant legacy overnight shell hazard; corrected real producer model/re-read anchors.",
+    "Clarified Z.ai transport serves ordinary provider fallback and guarded Gemini compatibility transport as well as arbitration; source itself is not proof of entitlement or current availability.",
+    "Protection before existing-target merge is mandatory for future protected routes, not an approval decision left open by this report. Read-only query does not protect unchanged legacy writers."
+  ],
+  "verified_function_anchors": {
+    "vault_staging.py": {
+      "StagingError": 68,
+      "UnsafePathError": 72,
+      "BaseConflictError": 76,
+      "IncompleteProposalError": 80,
+      "_sha": 85,
+      "_dir_id": 89,
+      "_is_str_hex64": 95,
+      "_is_strict_int": 100,
+      "_is_within": 104,
+      "_component_open": 108,
+      "_validate_roots": 132,
+      "_validate_relative_path": 160,
+      "_validate_proposal_id": 183,
+      "_marker_dict": 195,
+      "_validate_marker": 206,
+      "initialize_stage": 226,
+      "_require_marker": 272,
+      "_read_exact": 290,
+      "_snapshot_target": 310,
+      "_recheck_target": 347,
+      "_open_dir_in": 373,
+      "_path_exists_in": 388,
+      "_read_file_in": 399,
+      "_atomic_write_in": 417,
+      "_parse_json_bytes": 435,
+      "_load_json_in": 448,
+      "_validate_base_block": 455,
+      "_validate_root_id": 474,
+      "_validate_manifest": 481,
+      "_validate_intent": 509,
+      "_rewalk_stage": 530,
+      "_validate_expected_base": 561,
+      "stage_proposal": 583,
+      "_stage_locked": 668,
+      "_load_structures": 729,
+      "_bind_intent": 749,
+      "_fresh_stage": 764,
+      "_publish_verified": 823,
+      "_replay_verified": 908,
+      "_recover_gated": 965,
+      "_preparation_intent": 1006,
+      "_rewalk_preparation": 1026,
+      "_verify_preparation_backup": 1061,
+      "_final_readiness": 1084,
+      "_verify_preparation_manifest": 1140,
+      "_prepare_locked": 1151,
+      "prepare_promotion": 1346,
+      "_open_parent_dir": 1437,
+      "_stable_id": 1464,
+      "_verify_source_records": 1470,
+      "_load_preparation_records": 1503,
+      "_open_parent_dir_literal": 1574,
+      "_recheck_parent": 1585,
+      "_rewalk_publication": 1597,
+      "_revalidate_records": 1629,
+      "_publication_gate": 1661,
+      "_verify_published_target": 1695,
+      "_publish_locked": 1726,
+      "publish_new": 2098,
+      "_rename_noreplace": 2195,
+      "_unlock_stage_lock": 2223,
+      "_acquire_stage_lock": 2230,
+      "_rewalk_rollback": 2260,
+      "_load_publication_records": 2292,
+      "_verify_capture": 2368,
+      "_assert_target_absent": 2398,
+      "_restore_capture": 2412,
+      "rollback_new": 2427
+    },
+    "vault_ownership.py": {
+      "OwnershipError": 68,
+      "_git_bytes": 72,
+      "_git": 93,
+      "validate_trusted": 98,
+      "_head": 116,
+      "_last_commits": 123,
+      "_snapshot_fd": 132,
+      "_identity": 163,
+      "_root_identity_matches": 169,
+      "_trusted_blob_bytes": 190,
+      "classify_file": 203,
+      "scan_vault": 255,
+      "write_report": 383,
+      "main": 400
+    },
+    "vault.py": {
+      "sanitize_title": 15,
+      "existing_notes": 25,
+      "known_courses": 58,
+      "MetadataError": 94,
+      "SourceAmbiguityError": 103,
+      "read_source_labels": 109,
+      "_preserved_metadata": 144,
+      "remap_links": 153,
+      "defuse_invalid_links": 173,
+      "_read_markdown": 188,
+      "_parse_markdown_text": 209,
+      "_raise_malformed": 248,
+      "_check_dup_keys": 255,
+      "_validate_consumed_fields": 286,
+      "_merge_status": 335,
+      "_write_markdown": 341,
+      "write_note": 402,
+      "write_practice": 407,
+      "note_course": 412,
+      "write_moc": 417,
+      "_sha256": 460,
+      "_content_hash": 472,
+      "stage_resource": 482,
+      "git_commit": 524,
+      "stage_markdown": 585
+    },
+    "filing.py": {
+      "_status": 127,
+      "_expand_if_needed": 136,
+      "_iter_candidates": 174,
+      "prepare_candidates": 298,
+      "file_transcript": 308,
+      "stage_transcript": 343
+    },
+    "moc.py": {
+      "_opening_line": 45,
+      "_validate_opening_projection": 57,
+      "prepare_lecture_candidate": 78,
+      "build_lecture_moc": 127,
+      "stage_lecture_moc": 144,
+      "_collect_lecture_mocs": 153,
+      "_course_moc_candidate": 173,
+      "build_course_moc": 192,
+      "prepare_course_moc": 213,
+      "_stage_moc_candidate": 250,
+      "stage_course_moc": 332
+    },
+    "practice.py": {
+      "prepare_candidate": 58,
+      "file_practice": 103,
+      "stage_practice": 117
+    },
+    "providers.py": {
+      "_vision_zai": 38,
+      "_vision_gemini": 44,
+      "_vision_ollama_cloud": 49,
+      "_text_gemini": 54,
+      "_text_zai": 62,
+      "_text_ollama_cloud": 67,
+      "_log_failover": 104,
+      "vision": 115,
+      "text": 128,
+      "arbitrate": 133,
+      "_with_fallbacks": 138
+    },
+    "h1_request.py": {
+      "_is_number": 49,
+      "_fail": 56,
+      "GuardError": 60,
+      "ReconcileRequired": 64,
+      "GuardDenied": 68,
+      "_canonical": 72,
+      "identity": 76,
+      "_parse_usage": 98,
+      "_sanitize": 119,
+      "RequestGuard": 127
+    },
+    "backfill/h2_cmm_dispatch.py": {
+      "resolve_profile": 73,
+      "_normalize_manifest": 83,
+      "DispatchError": 122,
+      "_read_text": 126,
+      "_read_bytes": 134,
+      "_read_json": 142,
+      "_sha": 150,
+      "_repo": 158,
+      "_fsync_dir": 162,
+      "_immutable_save": 173,
+      "load_manifest": 197,
+      "validate_count_receipt": 236,
+      "build_logical_payload": 282,
+      "_reopen_prior": 300,
+      "_sum_ledgers": 329,
+      "_check_global": 376,
+      "_all_pins_ok": 382,
+      "_rate_expiry_ok": 392,
+      "ReceiptedClient": 404,
+      "_load_own": 507,
+      "execute": 513,
+      "load_keys": 639,
+      "main": 649
+    }
+  }
+}

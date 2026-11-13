@@ -1,0 +1,43 @@
+{
+  "operation": "op-242b49abea4e",
+  "worker": "220b682fc31fdb97",
+  "session": "ses_ea3555494ffe4A3mbdtRHVF7yG",
+  "pane": "w6:p1",
+  "native_final": "idle",
+  "verdict": "REJECTED; snapshot API remains unaccepted",
+  "actual_tests": {
+    "collected": 381,
+    "passed": 377,
+    "failed": 4,
+    "subtests_passed": 133,
+    "unexpected_denials": 0
+  },
+  "confirmed_failures": [
+    "Returns absent from a detached old vault root despite current path containing a target",
+    "Owned class can disagree with returned final HEAD observation",
+    "Git trust validation runs before literal nofollow root validation",
+    "Missing HEAD evidence can still yield owned"
+  ],
+  "primary_test_correction": "Initial parent appearing-target test patched an unused helper and did not exercise intended race; corrected to actual os.stat boundary. Corrected original7parent tests pass,4additional actual failures reproduced. No code failure attributed to original bad hook.",
+  "source_review": "Duplicate _open_target_parent walker introduced despite reuse requirement; absent branches rewalk held fd only, not fresh literal root. snapshot formatter re-queries HEAD after ownership decision; None==None permits owned without HEAD evidence.",
+  "evidence": {
+    "delivery": "/home/iaikansh/.local/state/secondbrain-development/target-ownership-242b/delivery",
+    "actual_failures": "/home/iaikansh/.local/state/secondbrain-development/target-ownership-242b/parent-boundaries.log",
+    "initial_bad_test_hook": "/home/iaikansh/.local/state/secondbrain-development/target-ownership-242b/parent-review.log",
+    "parent_runner": "/home/iaikansh/.local/state/secondbrain-development/target-ownership-242b/run_parent_reviewed.py"
+  },
+  "initial_changedfile_pyright": {
+    "filesAnalyzed": 3,
+    "errorCount": 0,
+    "warningCount": 0,
+    "informationCount": 0,
+    "timeInSec": 0.883
+  },
+  "source_hashes": {
+    "vault_staging.py": "a2da469e27701f78d411d82404369a23463b7453777fb124a95048d0b4e46668",
+    "test_target_ownership.py": "2be102b58b4d12a6d159592ff7671d6f835db5c1b603bd19d5b99c79dd64a0a6",
+    "test_target_ownership_independent.py": "b1fd100c1bb29949d8dda5c2df3f99f25d6d39fb974020719c720df1529831d6"
+  },
+  "last_accepted_implementation": "0924e33 rollback,355baseline; report f55f47e is source-only, no later API accepted",
+  "boundaries": "All executions strict temporary Git/filesystem fixtures; no live/frozen writes/endpoints/counts/default/CLI/promotion"
+}

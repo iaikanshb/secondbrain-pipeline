@@ -1,0 +1,53 @@
+{
+  "operation": "op-a1e48edd85e5",
+  "worker": "50aa0940f29c6222",
+  "session": "ses_ea3555494ffe4A3mbdtRHVF7yG",
+  "pane": "w6:p1",
+  "native_final": "idle",
+  "base": "8364085b5834e8a79e17a36301f783749494ab47",
+  "verdict": "Read-only single-target trusted-Git ownership snapshot accepted with primary stable-root correction",
+  "interface": "vault_staging.inspect_target_ownership(vault_root,relative_path,trusted_commits)->snapshot; never write authority",
+  "review": [
+    "Actual parent run381unique+133subtests passed after worker fixed4priorfailures; duplicate ancestorwalker removed",
+    "Literal root validation precedes Git, explicit trusted40hex IDs plus latest lasttouch/rawblob exact bytes govern owned; emptytrust/unknown/edited/lateruntrustedtouch protected",
+    "Final observed HEAD captured once, mustexist/agree for owned; digest/fullidentity from one classifier snapshot, literal file/parent/root rechecks and safe paths/no model/no writes",
+    "Primary reproduced one remaining failure against preserved repair: absent retry could reattach replacement root with same GitHEAD and grant owned. Primary added stable-root checks to both fresh-root retry branches; actual root replacement now fails closed",
+    "Final382unique+133subtests,0unexpected network/outside-tempwrite denials,3filePyright0errors/0warnings; diffcheckclean",
+    "Real temporary Git/filesystem cases include root/head/file races, exactCRLF/binary/commanames, symlink/FIFO/config/secret exclusions and readonly state",
+    "No caller publication-dict input, permission boolean, operational caller/default/CLI/scan/model/endpoint/promotion or fullPhase0 acceptance"
+  ],
+  "counts": {
+    "prior_baseline": 355,
+    "worker": 15,
+    "primary": 12,
+    "unique": 382,
+    "subtests": 133,
+    "unexpected_denials": 0
+  },
+  "pyright": {
+    "filesAnalyzed": 3,
+    "errorCount": 0,
+    "warningCount": 0,
+    "informationCount": 0,
+    "timeInSec": 0.908
+  },
+  "source_hashes": {
+    "vault_staging.py": "7600ecd1dbd035308315f6c4fba36a0485c4b24ae50dd652f41dd90f06a9e4e5",
+    "test_target_ownership.py": "8b66f68c33c83beb38dd980088aac630ce09490e4e9a4dd0d7355b60cf2d181d",
+    "test_target_ownership_independent.py": "a418d101d20429484726ea473242d2ff7eab9a23366fe59a04fbdd7e3799c369"
+  },
+  "evidence": {
+    "preserved_repair": "/home/iaikansh/.local/state/secondbrain-development/target-ownership-repair-a1e4",
+    "first_pass": "/home/iaikansh/.local/state/secondbrain-development/target-ownership-242b/parent-repair-review.log",
+    "remaining_root_failure": "/home/iaikansh/.local/state/secondbrain-development/target-ownership-242b/parent-final-root-before.log",
+    "final_pass": "/home/iaikansh/.local/state/secondbrain-development/target-ownership-242b/parent-final-root-after.log",
+    "final_pyright": "/home/iaikansh/.local/state/secondbrain-development/target-ownership-242b/parent-final-pyright.json",
+    "runner": "/home/iaikansh/.local/state/secondbrain-development/target-ownership-242b/run_parent_reviewed.py"
+  },
+  "limitations": [
+    "Read-only finite-observation snapshot, not atomic permission to overwrite; future mutation must freshly recheck exact root/HEAD/file/content evidence",
+    "Trust commits supplied explicitly; no author/message/title adoption or cached inventory authority",
+    "Only existing allowed Markdown roots; published-output authority must validate actual trusted initialized-stage artifacts and rollback/conflict state in future patch",
+    "No default writer protection or integrated ordinary HTTPfailedrequestaccounting; Phase0 and originalPhase1\u20136 gates remain open"
+  ]
+}

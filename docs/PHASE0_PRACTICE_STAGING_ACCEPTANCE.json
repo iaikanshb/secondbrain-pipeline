@@ -1,0 +1,58 @@
+{
+  "milestone": "Shared practice preparation and cached stage_practice accepted with primary verification",
+  "base_commit": "82087c403a506bca6511ed2c33706ae436f6a0a2",
+  "worker_task": "c077767ef88e3f1d",
+  "worker_session": "ses_ea3555494ffe4A3mbdtRHVF7yG",
+  "worker_pane": "w6:p1",
+  "worker_final_state": "idle",
+  "worker_delivery": "Implementation plus7newtests; step cap; no strict-baseline/typecheck evidence. Raw source/final preserved.",
+  "worker_process_deviation": "Worker executed unguarded unit-test commands including whole-repository discovery despite strict-runner instruction. Shell call completed, no remaining discovery process observed. This is not accepted verification or proof of absence of external effects; actual guarded parent verification below is authoritative.",
+  "primary_changes": [
+    "Added6independent observable/boundary tests,2legacy checks also passed against saved original source",
+    "Fixed deliberate malformed-input worker test type-check call via dynamic boundary; shortened oversized implementation docstrings",
+    "Pinned strict combined runner to214unique tests and retained prior201 unchanged"
+  ],
+  "interfaces": [
+    "prepare_candidate returns one record using same existing client/prompt/context/link/flag/date order, caller-managed caching",
+    "file_practice keeps same public signature, realstrpath and writer kwargs",
+    "stage_practice(candidate,*,source_name,stage_root,proposal_id) returns one protected manifest through accepted vault.stage_markdown"
+  ],
+  "verified": [
+    "Exact original question/subpart/body handling under mocked original-contract fixture",
+    "Cached stage ignores forged source/page claims and keeps literal comma filename label",
+    "Protected original bytes and unknown metadata preserved, exact body bytes",
+    "Replay zero modelcalls/artifact rewrites; changed candidate/base conflict preserves ready evidence",
+    "Malformed record/title/source/id/body and uninitialized root fail closed before publication"
+  ],
+  "source_hashes": {
+    "practice.py": "7f480357416996523c320f9b3bb2136ba771b9170b0edf465ceaffed47d68cd2",
+    "test_practice_staging.py": "b7d318c06e716d4ba7a4278f08c2017e90cdcf6a5890b3d421b30e1d3e141c17",
+    "test_practice_staging_independent.py": "f1c8e49b8fd01bc5717f7911e0c64cfb57b2924750915603959036737df8982e"
+  },
+  "limitations": [
+    "Preparation itself calls existing clients; not a durable model cache or ingestion authorization",
+    "No driver/default route adoption, CLI, ownership grant, promotion, integrated spend or fullPhase0 acceptance",
+    "MOC producers/projections, protected/default ownership integration, pre-promotion backups/conflict/journal/rollback/accounting remain"
+  ],
+  "next_safe_operation": "Shared lecture-MOC preparation with explicit cached note projections and distinct cached stage_lecture_moc; one savedOpenCode worker, strict isolated tests, no endpoints/live effects; course-MOC and allremaininggates retained",
+  "evidence_directory": "/home/iaikansh/.local/state/secondbrain-development/practice-staged-0386",
+  "verification": {
+    "unique_tests": 214,
+    "prior_baseline": 201,
+    "new_worker_tests": 7,
+    "new_independent_tests": 6,
+    "subtests": 124,
+    "unexpected_network_or_outside_write_denials": {
+      "request": 0,
+      "connect": 0,
+      "connect_ex": 0,
+      "create_connection": 0,
+      "audit_network": 0,
+      "outside_write": 0
+    },
+    "pyright_files": 3,
+    "pyright_errors": 0,
+    "pyright_warnings": 0,
+    "original_legacy_contract_checks": 2
+  }
+}

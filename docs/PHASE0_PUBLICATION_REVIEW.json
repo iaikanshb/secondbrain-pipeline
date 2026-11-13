@@ -1,0 +1,34 @@
+{
+  "operation": "op-2283c905e35e",
+  "worker": "3c7e488c3b75e382",
+  "verdict": "rejected",
+  "confirmed_failures": [
+    "Held targetparent moved/replaced afterpublicationintent: code links into olddirectory while receiptstillclaimsoriginalrelativepath",
+    "Sourceproposal corruptedafterpublicationintent still permits targetcreation",
+    "Tampered receipt target.sha256 isignoredonpublishedreplay"
+  ],
+  "additional_source_findings": [
+    "Missing final literalvaultroot/heldparent/publicationdir identity check",
+    "Source/preparedrawhashes needvalidationfromsamebytes and fresh revalidation atlink/receipt gates; preparation schema/state andpublicationintentschema/state insufficientlyvalidated",
+    "Payloadmetadatasha/size mustequalverifiedproposalbeforelink, notmerelyself-consistency withalteredpayloadmeta",
+    "_verify_published_target mustcouplereadfdidentity with currentpathidentity; replaymustcompareactualverifiedtargetwithreceipt.target"
+  ],
+  "checks": {
+    "selected_parent_tests": 9,
+    "passed": 6,
+    "failed": 3,
+    "unexpected_denials": 0,
+    "prior_worker_suite": "303baseline+worker passed, not acceptanceproof; runtimefilenamecollision omitted parenttests fromthatcopy",
+    "pyright_files": 3,
+    "pyright_errors": 0
+  },
+  "evidence": {
+    "log": "/home/iaikansh/.local/state/secondbrain-development/publication-new-2283/independent-rejection.log",
+    "snapshot": "/home/iaikansh/.local/state/secondbrain-development/publication-new-2283/delivery",
+    "source_sha256": "6690fbe6ab3427b700e85c69bc12d193726ee87c6fc76f8245d3f953381bbf50"
+  },
+  "limits": [
+    "No codeacceptance/commit; sourcecanonical/preparedrecords stillseparate, no liveeffects/endpoints/actualpromotion",
+    "Use distinct parent-ownedrun_parent_reviewed.py; do notoverwriteitsfilename fromworker privatecopies"
+  ]
+}

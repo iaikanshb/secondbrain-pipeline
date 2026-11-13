@@ -1,0 +1,59 @@
+{
+  "milestone": "Deterministic course-MOC projected preparation and cached protected staging accepted with primary corrections",
+  "base_commit": "c4c895b72d6c158e630cf40fbb086c6408d6aa66",
+  "worker": {
+    "task": "7c2406994aebc954",
+    "session": "ses_ea3555494ffe4A3mbdtRHVF7yG",
+    "pane": "w6:p1",
+    "final_state": "idle",
+    "delivery": "Source+11tests and private strict243test run; failed typing entrypoint, stepcap. Original delivery/worker-final.json/log preserved."
+  },
+  "primary_corrections": [
+    "Moved new projection empty-course return after full record validation; legacy earlyreturn unchanged",
+    "Fixed optional-result/malformed-input test type boundaries without suppressions; shortened docstrings",
+    "Added7independent checks,3legacy checks also pass against saved original source; current runner pinned250unique"
+  ],
+  "interfaces": [
+    "prepare_course_moc(course,today,lecture_records)->dict|None from exact title/course/type/created str projections; no scan/model/mutation",
+    "build_course_moc unchangedstr|None/collector/readerrors/sort/body/overwrite=True semantics",
+    "stage_course_moc(candidate,*,source_name,stage_root,proposal_id)->dict through shared private stage helper; fixed coursekind, trustedsource may beempty"
+  ],
+  "verified": [
+    "Original collector loop AST identical; lecture preparation/legacy reader/build ASTs unchanged; acceptedlecture-stage tests unchanged and passing",
+    "Exact deterministic projected rollup and matching filters, callerinput immutable, malformed projections rejected even for emptycourse",
+    "Original real-path/overwrite=True writer kwargs and malformedYAML/no-match/read-error behavior preserved",
+    "Actual temporary protected course proposal preserves personalmetadata/dates/basebytes and exactbody; fixedtype and trusted literal comma/empty aggregate labels override forgedclaims",
+    "Cached replay zero requests/artifact rewrites, conflicts retain evidence, malformed stageinputs failbeforepublication"
+  ],
+  "source_hashes": {
+    "moc.py": "13065d8ad18ba449cb5b69aa4c7a31e6159b58a63e6ecd466666dbc77c85d160",
+    "test_moc_course_staging.py": "e6373488ff1ba0c2958cd45a8799d2a836d3e3ef20d32b2210ce0001b0a938d5",
+    "test_moc_course_staging_independent.py": "e8f3e66977661787083709c97e0698e27a2773e4d37137a7dfd551a0c23d2ce9"
+  },
+  "limitations": [
+    "Stage protected metadata preservation intentionally differs from legacy overwrite=True; neither title nor projection proves ownership/pageprovenance",
+    "No default/driver/CLI/liveadoption or promotion/ownership grant/fullPhase0acceptance",
+    "Protectedownership/default route, verifiedprepromotion backups/conflicts/journal/rollback/integratedspend and knownremainingdefects/Phase1-6 gates remain"
+  ],
+  "next_safe_operation": "Offline source-backed minimal promotion/ownership/journal integration preflight via one savedOpenCode worker; report only, no tests/endpoints/live scan/writes; define next bounded prepare-only outside-vault backup/journal patch using existingprimitives",
+  "evidence_directory": "/home/iaikansh/.local/state/secondbrain-development/moc-course-staged-6915",
+  "verification": {
+    "unique_tests": 250,
+    "prior_baseline": 232,
+    "new_worker_tests": 11,
+    "new_independent_tests": 7,
+    "subtests": 124,
+    "unexpected_denials": {
+      "request": 0,
+      "connect": 0,
+      "connect_ex": 0,
+      "create_connection": 0,
+      "audit_network": 0,
+      "outside_write": 0
+    },
+    "pyright_files": 3,
+    "pyright_errors": 0,
+    "pyright_warnings": 0,
+    "original_legacy_checks": 3
+  }
+}

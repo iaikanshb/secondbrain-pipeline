@@ -1,0 +1,84 @@
+{
+  "operation": "op-ca5877673d64",
+  "attempt": 2,
+  "worker": "7ecdb44614b897bf",
+  "verdict": "rejected",
+  "confirmed_failures": [
+    "Published preparation with missing backup.md silently rewrites backup and returns ready instead of failing closed; independenttest reproduced",
+    "Five failed calls on existingempty preparation dirs leak descriptors; independenttest reproduced"
+  ],
+  "additional_source_findings": [
+    "Existing-empty prep_pid_fd is not registered with ExitStack before validation raises",
+    "_rewalk_preparation opens child fd before parentidentitycomparison; mismatchedparent raises beforechildfinally",
+    "Source rawintent/manifest hashes reread separately fromvalidatedobjects; final readiness rewalksdirs but does not reverify source/preparation artifacts after writes"
+  ],
+  "evidence": {
+    "runner": "/home/iaikansh/.local/state/secondbrain-development/promotion-preparation-review-ca58/run_boundaries.py",
+    "log": "/home/iaikansh/.local/state/secondbrain-development/promotion-preparation-review-ca58/boundaries.log",
+    "result": {
+      "interpreter": "/home/iaikansh/secondbrain-pipeline/.venv/bin/python",
+      "backfill_module": "/home/iaikansh/Work/SecondBrainPipelineV2/backfill/backfill.py",
+      "temporary_run": "/home/iaikansh/.local/state/secondbrain-development/promotion-preparation-review-ca58/reviewed-zjuu97lk",
+      "source_config_vault": "/home/iaikansh/.local/state/secondbrain-development/promotion-preparation-review-ca58/reviewed-zjuu97lk/vault",
+      "state_paths": {
+        "ERRORS": "/home/iaikansh/.local/state/secondbrain-development/promotion-preparation-review-ca58/reviewed-zjuu97lk/errors.log",
+        "DONE": "/home/iaikansh/.local/state/secondbrain-development/promotion-preparation-review-ca58/reviewed-zjuu97lk/done.json",
+        "TRANSCRIPTS": "/home/iaikansh/.local/state/secondbrain-development/promotion-preparation-review-ca58/reviewed-zjuu97lk/transcripts"
+      },
+      "denial_self_probes": {
+        "request": 1,
+        "connect": 1,
+        "connect_ex": 1,
+        "create_connection": 1,
+        "audit_network": 5,
+        "outside_write": 2
+      },
+      "unexpected_denials": {
+        "request": 0,
+        "connect": 0,
+        "connect_ex": 0,
+        "create_connection": 0,
+        "audit_network": 0,
+        "outside_write": 0
+      },
+      "collected": 2,
+      "test_files": [
+        "test_moc_course_staging.py",
+        "test_moc_course_staging_independent.py",
+        "test_moc_lecture_staging.py",
+        "test_moc_lecture_staging_independent.py",
+        "test_practice_staging.py",
+        "test_practice_staging_independent.py",
+        "test_filing_staging_independent.py",
+        "test_filing_staging.py",
+        "test_vault_stage_adapter_boundaries.py",
+        "test_vault_stage_adapter.py",
+        "test_vault_staging_adversarial.py",
+        "test_vault_staging.py",
+        "test_vault_source_compat.py",
+        "test_vault_resource_git.py",
+        "test_vault_metadata.py",
+        "test_backfill_wipe_disabled.py",
+        "test_spotcheck.py",
+        "test_vault_ownership.py",
+        "test_phase0_vault.py",
+        "test_phase0_characterization.py",
+        "backfill/test_ocr_reliability.py"
+      ],
+      "outcomes": {
+        "failed": 2
+      },
+      "passed_call_reports_including_subtests": 0,
+      "pytest_exit": 1,
+      "no_bytecode": true,
+      "plugins_autoload_disabled": true,
+      "git_calls": []
+    },
+    "source_sha256": "96cd667418b14742a82498696a723a01853288b72e5ef7c076a9f53676d774f8"
+  },
+  "limits": [
+    "No codeacceptance/commit, no inference/endpoints/livewrites",
+    "Fullbaseline/typecheck verification required afterrepair; workerprior278claim notacceptedproof"
+  ],
+  "operational_issue": "Controller sentattempt2 after~2min despite10minmilestone/currentagentactive; unreliableHERDRidle+unreportedpromptIDs require subsequent lease/grace review. Preserve this issue, avoid competingorchestrator/repeatedprompts."
+}
