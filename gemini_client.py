@@ -163,6 +163,47 @@ def _is_cooling_down(key: str, model: str) -> bool:
     return until is not None and time.time() < until
 
 
+# The model-level 503 circuit breaker.  503 is CAPACITY, not quota: every
+# key hits the same overloaded model, so per-key cooldowns and rotation are
+# structurally blind to it (confirmed live 2026-11-03: 45 consecutive 503s
+# across all six keys over 14 minutes while Vertex sat healthy and unused
+# behind free-first selection).  After _BREAKER_THRESHOLD consecutive
+# free-lane 503s for one model tag, the breaker opens for this process:
+# selection jumps straight to Vertex, an in-flight call stops retrying the
+# dead lane, and with no Vertex configured the call fails fast instead of
+# grinding its attempt budget.  Expiry is the half-open probe -- the next
+# real call tests the lane, and a re-open doubles the window up to the
+# cap.  Any free-lane 200 resets the streak.  Deliberately IN-MEMORY: a
+# shared-file breaker would let a test run or one-off script write global
+# "lane down" state that silently reroutes every future process (the
+# __model__ pollution incident of 2026-11-03).
+_BREAKER_THRESHOLD = 4
+_BREAKER_BASE_S = 120.0
+_BREAKER_CAP_S = 900.0
+_model_breaker_state: dict[str, dict] = {}
+
+
+def _model_breaker_open(model: str) -> bool:
+    state = _model_breaker_state.get(model)
+    return bool(state and time.time() < state.get("open_until", 0.0))
+
+
+def _note_free_503(model: str) -> None:
+    state = _model_breaker_state.setdefault(
+        model, {"streak": 0, "last_delay": 0.0})
+    state["streak"] += 1
+    if state["streak"] < _BREAKER_THRESHOLD:
+        return
+    delay = min(_BREAKER_CAP_S,
+                max(_BREAKER_BASE_S, state["last_delay"] * 2))
+    _model_breaker_state[model] = {"streak": 0, "last_delay": delay,
+                                   "open_until": time.time() + delay}
+
+
+def _clear_free_503(model: str) -> None:
+    _model_breaker_state.pop(model, None)
+
+
 def _retry_delay(resp: requests.Response, attempt: int) -> float:
     # 429 responses carry a structured RetryInfo with the actual quota-reset
     # delay -- honor it instead of guessing. Seen live: free-tier flash
@@ -205,21 +246,36 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
     text_call(), never trying another key or model, and a file that
     reliably triggered them retried forever on the old ingest timer."""
     global _sticky_key_idx
-    max_attempts = len(keys) + 2
+    # +1 over the old budget: the 503 breaker may jump this same call to
+    # Vertex after the free-lane attempts, and that attempt needs a slot
+    max_attempts = len(keys) + 3
     last_err = None
     keys_tried = 0
 
     # Sticky free-first selection: prefer the first non-cooling free key
     # (or stay on the sticky index if it is a healthy free key) so prompt
     # prefix caches are preserved instead of thrashing across keys on every
-    # request. Vertex ADC (at the end of `keys`) is only selected when all
-    # free keys are cooling down for this model.
+    # request. Vertex ADC (at the end of `keys`) is selected when all free
+    # keys are cooling down for this model OR the model breaker is open
+    # (repeated 503s: the whole free lane for this tag is down).
+    breaker_open = _model_breaker_open(model)
     key_idx = _sticky_key_idx if 0 <= _sticky_key_idx < len(keys) else 0
-    if _is_cooling_down(keys[key_idx], model) or _is_vertex_key(keys[key_idx]):
-        for idx, candidate_key in enumerate(keys):
-            if not _is_cooling_down(candidate_key, model):
-                key_idx = idx
-                break
+    if breaker_open or _is_cooling_down(keys[key_idx], model) or _is_vertex_key(keys[key_idx]):
+        vertex_idx = next((i for i, k in enumerate(keys)
+                           if _is_vertex_key(k)), None)
+        if breaker_open:
+            if vertex_idx is None:
+                # fail fast instead of grinding retries into a lane that
+                # just proved itself down with no fallback available
+                return None, (f"{model}: circuit breaker open "
+                              "(repeated 503s) and no Vertex fallback "
+                              "configured")
+            key_idx = vertex_idx
+        else:
+            for idx, candidate_key in enumerate(keys):
+                if not _is_cooling_down(candidate_key, model):
+                    key_idx = idx
+                    break
     _sticky_key_idx = key_idx
 
     for attempt in range(max_attempts):
@@ -292,6 +348,8 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             )
             if problem is None:
                 _sticky_key_idx = key_idx
+                if not is_vertex:
+                    _clear_free_503(model)
                 request_ledger.settle_attempt(
                     attempt_id, outcome="ok", status=resp.status_code,
                     prompt_tokens=pt, completion_tokens=ct, cost_usd=cost_val)
@@ -344,6 +402,20 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             request_ledger.settle_attempt(
                 attempt_id, outcome="failed", status=resp.status_code,
                 error=last_err, cost_usd=0.0 if is_vertex else None)
+            if not is_vertex:
+                _note_free_503(model)
+                if _model_breaker_open(model):
+                    vertex_idx = next((i for i, k in enumerate(keys)
+                                       if _is_vertex_key(k)), None)
+                    if vertex_idx is None:
+                        # the lane just proved itself down; this call's
+                        # remaining free-key attempts would all 503 too
+                        return None, (f"{model}: circuit breaker open "
+                                      "(repeated 503s) and no Vertex "
+                                      "fallback configured")
+                    key_idx = vertex_idx
+                    _sticky_key_idx = key_idx
+                    continue  # the same call finishes on Vertex
             if attempt < max_attempts - 1:
                 time.sleep(_retry_delay(resp, attempt))
                 continue
@@ -410,11 +482,12 @@ def _text_of(response: dict) -> str:
     return parts[0]["text"]
 
 
-def text_call(prompt: str, json_mode: bool = False) -> str:
+def text_call(prompt: str, json_mode: bool = False,
+              timeout: int | None = None) -> str:
     # Creation/filing -- provider is a one-line toggle in providers.py
     # (ROLES["creation"]); default Gemini with z.ai fallback.
     import providers
-    return providers.text(prompt, json_mode=json_mode)
+    return providers.text(prompt, json_mode=json_mode, timeout=timeout)
 
 
 def vision_call(prompt: str, image_bytes: bytes, mime_type: str = "image/png") -> str:
@@ -503,7 +576,7 @@ def _string_leaves(obj: Any) -> list[str]:
     return out
 
 
-def json_call(prompt: str) -> Any:
+def json_call(prompt: str, timeout: int | None = None) -> Any:
     """Returns whatever JSON structure the prompt asked for -- callers
     expect arrays as often as objects (filing/flashcards prompts request
     JSON arrays), so no dict coercion here.
@@ -522,7 +595,7 @@ def json_call(prompt: str) -> Any:
     block: str | None = None
     last_err: ValueError | None = None
     for _ in range(2):
-        raw = text_call(prompt, json_mode=True)
+        raw = text_call(prompt, json_mode=True, timeout=timeout)
         block = _extract_json_block(raw)
         try:
             return json.loads(block)

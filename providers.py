@@ -10,13 +10,18 @@ ROLES: dict[str, str] = {"creation": "gemini"}
 FALLBACKS: dict[str, list[str]] = {"creation": ["zai"]}
 
 
-def _text_gemini(prompt: str, json_mode: bool) -> str:
+def _text_gemini(prompt: str, json_mode: bool,
+                 timeout: int | None = None) -> str:
     import gemini_client
     payload: dict = {"contents": [{"parts": [{"text": prompt}]}]}
     if json_mode:
         payload["generationConfig"] = {"responseMimeType": "application/json"}
+    kwargs: dict = {}
+    if timeout is not None:
+        kwargs["timeout"] = timeout
     return gemini_client._text_of(gemini_client._post(
-        payload, validate=gemini_client._require_text, role="text"))
+        payload, validate=gemini_client._require_text, role="text",
+        **kwargs))
 
 
 def _text_zai(prompt: str, json_mode: bool) -> str:
@@ -27,13 +32,16 @@ def _text_zai(prompt: str, json_mode: bool) -> str:
 _TEXT = {"gemini": _text_gemini, "zai": _text_zai}
 
 
-def text(prompt: str, json_mode: bool = False) -> str:
-    """The creation/text call -- Gemini with z.ai fallback by default."""
+def text(prompt: str, json_mode: bool = False,
+         timeout: int | None = None) -> str:
+    """The creation/text call -- Gemini with z.ai fallback by default.
+    timeout overrides the client default read timeout (large structuring
+    prompts need minutes, not the 90s default)."""
     chain = [ROLES["creation"]] + FALLBACKS["creation"]
     last: Exception | None = None
     for index, provider in enumerate(chain):
         try:
-            result = _TEXT[provider](prompt, json_mode)
+            result = _TEXT[provider](prompt, json_mode, timeout)
             if index:
                 print(f"  [fallback] creation: served by {provider}", flush=True)
             return result

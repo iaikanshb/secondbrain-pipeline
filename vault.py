@@ -527,7 +527,8 @@ _STAGING_CATEGORIES = {"note": (lambda: config.NOTES, "note"),
 def stage_markdown(category: str, *, title: str, course: str,
                    tags: list, source: str, created: str, status: str,
                    body: str, stage_root: str, proposal_id: str,
-                   moc_type: str = "moc") -> dict:
+                   moc_type: str = "moc",
+                   extra_frontmatter: list | None = None) -> dict:
     """Explicit Phase0 staged Markdown proposal adapter (STAGES ONLY --
     never promotes, never writes the live vault, grants no ownership).
 
@@ -598,6 +599,16 @@ def stage_markdown(category: str, *, title: str, course: str,
                          ("body", body)):
         if not isinstance(value, str):
             raise MetadataError(f"{field} must be a string")
+    # additional literal YAML lines (e.g. concept_id, prerequisites) for
+    # note shapes the fixed schema does not model; validated as plain
+    # lines so nothing here can break the YAML block structure
+    if extra_frontmatter is None:
+        extra_frontmatter = []
+    if (not isinstance(extra_frontmatter, list)
+            or not all(isinstance(line, str) and "\n" not in line
+                       and line.strip() for line in extra_frontmatter)):
+        raise MetadataError("extra_frontmatter must be a list of non-empty "
+                            "single lines")
 
     relative = os.path.relpath(os.path.join(target_dir, f"{title}.md"),
                                config.VAULT)
@@ -655,6 +666,8 @@ def stage_markdown(category: str, *, title: str, course: str,
     }
     fm.update(preserved)
     frontmatter = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True)
+    if extra_frontmatter:
+        frontmatter += "\n".join(extra_frontmatter) + "\n"
     proposed = f"---\n{frontmatter}---\n\n{body}".encode("utf-8")
     return vs.stage_proposal(config.VAULT, stage_root, relative, proposed,
                              proposal_id, expected_base=expected_base)

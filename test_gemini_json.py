@@ -20,7 +20,7 @@ class JsonCallLadderTests(unittest.TestCase):
     def test_strict_parse_short_circuits(self):
         calls = []
 
-        def fake_text_call(prompt, json_mode=False):
+        def fake_text_call(prompt, json_mode=False, timeout=None):
             calls.append(1)
             return '[{"title": "A", "pages": [1]}]'
 
@@ -36,7 +36,7 @@ class JsonCallLadderTests(unittest.TestCase):
         ]
         calls = []
 
-        def fake_text_call(prompt, json_mode=False):
+        def fake_text_call(prompt, json_mode=False, timeout=None):
             calls.append(1)
             return samples.pop(0)
 
@@ -51,7 +51,7 @@ class JsonCallLadderTests(unittest.TestCase):
         # the same way; the repair is content-preserving, so it is trusted.
         broken = '[{"title": "A", "body": "the $\\\\text{LASSO}$ estimator"}]'
 
-        def fake_text_call(prompt, json_mode=False):
+        def fake_text_call(prompt, json_mode=False, timeout=None):
             return broken
 
         with patch.object(gemini_client, "text_call", fake_text_call):
@@ -59,7 +59,7 @@ class JsonCallLadderTests(unittest.TestCase):
         self.assertEqual(out[0]["body"], "the $\\text{LASSO}$ estimator")
 
     def test_debris_salvage_raises(self):
-        def fake_text_call(prompt, json_mode=False):
+        def fake_text_call(prompt, json_mode=False, timeout=None):
             return '{"title": "A", "body": "unterminated string...'
 
         # Simulate exactly what json_repair did live: never raise, return a

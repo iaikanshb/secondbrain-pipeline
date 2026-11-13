@@ -394,13 +394,20 @@ def _record_repair(area: str, page_id: str, original: str,
 
 
 def _note_pages(area: str, mods: dict[str, Any]) -> dict[str, set]:
-    """analysis proposal id -> short page ids it teaches (from the staged
-    JSON records the prose notes are composed from)."""
+    """candidate id -> short page ids it teaches -- but only candidates
+    that OWN a staged prose note (`<id>-prose`).  A seeded area can hold
+    page-analysis bases with no prose of their own (the concept lane):
+    picking one as a repair owner calls repair on a record that has no
+    note to re-author, so repairs can never succeed (the 2026-11-04
+    review finding)."""
     apn = mods["apn"]
     out: dict[str, set] = {}
-    if not os.path.isdir(os.path.join(area, "stage", "proposals")):
+    props = os.path.join(area, "stage", "proposals")
+    if not os.path.isdir(props):
         return out
     for candidate in apn.candidates(area):
+        if not os.path.isdir(os.path.join(props, candidate["id"] + "-prose")):
+            continue
         pages = {short_page_id(str(p))
                  for p in candidate["payload"].get("page_ids") or []
                  if str(p).startswith("sha256:")}
@@ -442,6 +449,18 @@ def repair_stage(area: str, mods: dict[str, Any],
                                         "failed": []}
         for pid, slot in sorted(per_note.items()):
             prose_pid = pid if pid.endswith("-prose") else f"{pid}-prose"
+            # the policy cap is TOTAL repairs per original (2), not per
+            # run: repeated driver passes minted -r3..-r5 and churned
+            # identities forever (the 2026-11-04 oscillation)
+            existing = [d for d in os.listdir(
+                os.path.join(area, "stage", "proposals"))
+                if re.fullmatch(re.escape(prose_pid) + r"-r\d+", d)]
+            if len(existing) >= DEFAULT_REPAIR_ROUNDS:
+                round_record["failed"].append(
+                    {"proposal_id": prose_pid,
+                     "error": f"repair cap reached ({len(existing)} "
+                              "existing repairs); note stays as-is"})
+                continue
             try:
                 new_id = callers["repair"](
                     area=area, proposal_id=prose_pid,
@@ -459,7 +478,13 @@ def repair_stage(area: str, mods: dict[str, Any],
                     {"proposal_id": prose_pid,
                      "error": "empty repair output"})
                 continue
-            for page_id in slot["pages"]:
+            # record for EVERY page of the note, not just the failing
+            # subset: repair_one rewrites the whole body, so every page's
+            # verdict is now bound to the replacement.  Recording only the
+            # subset leaves the rest pointing at an older replacement --
+            # a conflict that refuses the whole note (the 2026-11-04 CN
+            # stall: 15 of 32 notes refused by divergent per-page maps).
+            for page_id in note_pages.get(pid, slot["pages"]):
                 _record_repair(area, page_id, prose_pid, new_id)
             round_record["repaired"].append(
                 {"proposal_id": prose_pid, "replacement": new_id,
@@ -574,28 +599,68 @@ def publish_winners(fresh_vault: str, area: str, winners: dict[str, str],
     return _publish_winners_inner(fresh_vault, area, winners, course)
 
 
+def _published_bodies(area: str) -> dict[str, set[str]]:
+    """relative_path -> sha256 set of every payload this area has EVER
+    published (from the publications journals).  A winner whose body sha is
+    in this set was already published byte-identically; re-publishing it
+    would clobber the live vault's post-publish enrichment (source links,
+    page embeds, concept links) with the pre-enrichment staged body -- the
+    2026-11-03 incident where a resume stripped concept links from every
+    existing CN note."""
+    import hashlib
+    out: dict[str, set[str]] = {}
+    pub_dir = os.path.join(area, "publish-stage", "publications")
+    if not os.path.isdir(pub_dir):
+        return out
+    for pid in os.listdir(pub_dir):
+        intent = _load(os.path.join(pub_dir, pid, "intent.json"), None)
+        payload = os.path.join(pub_dir, pid, "payload.md")
+        if not isinstance(intent, dict) or not os.path.isfile(payload):
+            continue
+        rel = intent.get("relative_path")
+        if not rel:
+            continue
+        try:
+            with open(payload, "rb") as handle:
+                digest = hashlib.sha256(handle.read()).hexdigest()
+        except OSError:
+            continue
+        out.setdefault(rel, set()).add(digest)
+    return out
+
+
 def _publish_winners_inner(fresh_vault: str, area: str,
                            winners: dict[str, str],
                            course: str) -> list[dict[str, Any]]:
     """Byte-exact re-stage of each winner into ONE fresh publish stage root
     bound to the CURRENT fresh vault, prepare_promotion (verified backup),
     then publish_new / publish_existing(approved=True).  Any refusal is
-    recorded, never forced."""
+    recorded, never forced.  A winner already published byte-identically
+    whose target still exists is SKIPPED: the live file carries enrichment
+    that a byte-exact republish would destroy."""
     if not fresh_vault:
         raise ValueError(f"publish needs ${FRESH_VAULT_ENV} to point at the "
                          "fresh vault -- refusing to guess a vault root")
+    import hashlib
     vs = _modules(area)["vs"]
     fresh_vault = os.path.expanduser(fresh_vault)
     pub_stage = os.path.join(area, "publish-stage")
     _makedirs(pub_stage)
     if not os.path.exists(os.path.join(pub_stage, ".stage-root-marker.json")):
         vs.initialize_stage(fresh_vault, pub_stage)
+    already = _published_bodies(area)
     results = []
     for index, rel in enumerate(sorted(winners)):
         pid = winners[rel]
         entry: dict[str, Any] = {"target": rel, "source_pid": pid}
         try:
             data = _proposal_body(area, pid).encode("utf-8")
+            digest = hashlib.sha256(data).hexdigest()
+            if (os.path.exists(os.path.join(fresh_vault, rel))
+                    and digest in already.get(rel, set())):
+                entry["result"] = "skipped_unchanged"
+                results.append(entry)
+                continue
             new_pid = f"{course}-v2pub-{index:03d}-000"
             vs.stage_proposal(fresh_vault, pub_stage, rel, data, new_pid)
             vs.prepare_promotion(fresh_vault, pub_stage, new_pid)
@@ -784,9 +849,12 @@ def run_course(course: str = "CMM",
     results = callers["publish"](fresh_vault=fresh_vault, area=area,
                                  winners=winners, course=course)
     published = [r for r in results if r["result"] == "published"]
-    refused = [r for r in results if r["result"] != "published"]
+    skipped = [r for r in results if r["result"] == "skipped_unchanged"]
+    refused = [r for r in results
+               if r["result"] not in ("published", "skipped_unchanged")]
     summary["publish"] = {"fresh_vault": fresh_vault,
                           "published": len(published),
+                          "skipped_unchanged": len(skipped),
                           "refused": len(refused),
                           "results": results,
                           "excluded": excluded,

@@ -31,6 +31,9 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import threading
+
+_APPEND_LOCK = threading.Lock()
 import uuid
 from typing import Any, Dict, Optional, Set
 
@@ -60,7 +63,7 @@ def _append(record: Dict[str, Any], path: Optional[str] = None) -> None:
                 f"request ledger directory unusable: {type(exc).__name__}") from exc
     line = json.dumps(record, sort_keys=True) + "\n"
     try:
-        with open(target, "a", encoding="utf-8") as handle:
+        with _APPEND_LOCK, open(target, "a", encoding="utf-8") as handle:
             handle.write(line)
             handle.flush()
             os.fsync(handle.fileno())

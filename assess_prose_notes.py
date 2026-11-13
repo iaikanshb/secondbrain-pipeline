@@ -142,9 +142,14 @@ def build_sections(area: str = AREA, use_repair: bool = True
             current = handle.read()
     if current != payload_json:
         # only rewrite when the content changes: the file is dispatch input
-        # and the evidence of what the assessments audited
-        with open(sections_path, "w", encoding="utf-8") as handle:
+        # and the evidence of what the assessments audited.  ATOMIC
+        # (tmp+rename): parallel assessment workers read it concurrently
+        # and a truncated mid-write read fed them "(no notes claim this
+        # page)" prompts -- 241 garbage INCOMPLETE verdicts (2026-11-07).
+        tmp_path = sections_path + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as handle:
             handle.write(payload_json)
+        os.replace(tmp_path, sections_path)
     return sections, refused, bodies
 
 
@@ -237,7 +242,9 @@ def _identities(area: str, sections: list[dict[str, Any]],
             continue
         page = int(parts[2][1:])
         selection = slice_assess._candidate_sections([pid])
-        prompt = slice_assess.page_prompt(selection, [pid], f"page {page}")
+        prompt = slice_assess.page_prompt(
+            selection, [pid], f"page {page}",
+            concept_bar=slice_assess.concept_area(area))
         body = bodies.get(pid) or {}
         key = (parts[1], page)
         if key not in renders:

@@ -10,6 +10,8 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
+import types
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -23,15 +25,23 @@ SHA2 = "b" * 64
 PAGE2_FULL = f"sha256:{SHA2}:p000002"
 PAGE2_SHORT = f"{SHA2[:12]}-p0002"
 
-SECTIONS = ["## Central question", "## Explanation", "## Figures",
-            "## Worked example", "## Where each source item went",
-            "## Sources"]
-
-CONTRACT_BODY = "\n".join(
-    ["---", "title: Note One", "course: CMM", "tags: [t]",
-     "source: [CMM_L2.pdf]", "created: 2026-01-01", "status: clean", "---",
-     "", "prose prose prose "] * 1 + SECTIONS) + \
-    "\n\nBody text from CMM_L2.pdf page 1. " + ("word " * 140) + "\n"
+# a body satisfying the free-structure contract (v3): abstract callout,
+# Sources section, >=80 words, a .pdf named
+CONTRACT_BODY = "\n".join([
+    "---", "title: Note One", "course: CMM", "tags: [t]",
+    "source: [CMM_L2.pdf]", "created: 2026-01-01", "status: clean", "---",
+    "",
+    "> [!abstract]",
+    "What this note teaches and why it matters.",
+    "",
+    "## Core mechanism",
+    "",
+    "> [!question]- Recall primer",
+    "One question with its answer inside the callout.",
+    "",
+    "## Sources",
+    "- CMM_L2.pdf p.1",
+]) + "\n\nBody text from CMM_L2.pdf page 1. " + ("word " * 90) + "\n"
 
 
 
@@ -270,7 +280,7 @@ class TestGates(DriverTestBase):
         gate = drv.gate_contract(self.area, {
             "01-Notes/Note One.md": "CMM-a-001-000-prose"}, mods)
         self.assertFalse(gate["ok"])
-        self.assertTrue(any("shorter than" in p
+        self.assertTrue(any("too short" in p
                             for p in gate["failing"][0]["problems"]))
 
 
@@ -449,3 +459,83 @@ class TestPublishPolicy(DriverTestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPublishSkipsUnchanged(DriverTestBase):
+    """Regression for the 2026-11-03 incident: a resume republished every
+    previously published winner byte-exactly, and publish_existing replaced
+    each live vault note (which carried post-publish enrichment: concept
+    links, source-link normalization) with the pre-enrichment staged body --
+    stripping the vault's concept links.  A winner already published
+    byte-identically whose target exists on disk must be SKIPPED."""
+
+    def _receipt(self, rel: str, body: str) -> None:
+        pub_dir = os.path.join(self.area, "publish-stage", "publications")
+        os.makedirs(pub_dir, exist_ok=True)
+        pid = f"CMM-receipt-{len(os.listdir(pub_dir)):03d}"
+        d = os.path.join(pub_dir, pid)
+        os.makedirs(d)
+        _write(os.path.join(d, "intent.json"),
+               {"schema": "phase0-existing-publication-intent/1",
+                "proposal_id": pid, "relative_path": rel})
+        with open(os.path.join(d, "payload.md"), "w", encoding="utf-8") as h:
+            h.write(body)
+
+    def _run_publish(self, vault: str, winners: dict[str, str]):
+        calls = []
+        stub = types.SimpleNamespace(
+            initialize_stage=lambda *a: None,
+            stage_proposal=lambda *a: calls.append("stage"),
+            prepare_promotion=lambda *a: calls.append("prepare"),
+            publish_existing=lambda *a, **kw: {"state": "replaced"},
+            publish_new=lambda *a, **kw: {"state": "created"})
+        with mock.patch.object(drv, "_modules", lambda area: {"vs": stub}):
+            out = drv._publish_winners_inner(vault, self.area, winners,
+                                             "CMM")
+        return out, calls
+
+    def test_unchanged_winner_with_existing_target_is_skipped(self):
+        _staged_area(self.area)
+        vault = os.path.join(self.tmp, "vault")
+        target = os.path.join(vault, "01-Notes", "Note One.md")
+        os.makedirs(os.path.dirname(target))
+        with open(target, "w", encoding="utf-8") as h:
+            h.write(CONTRACT_BODY + "\nenrichment: [[A Link]]\n")
+        # the area previously published exactly the staged body
+        staged = open(os.path.join(
+            self.area, "stage", "proposals", "CMM-a-001-000-prose",
+            "proposal.md"), encoding="utf-8").read()
+        self._receipt("01-Notes/Note One.md", staged)
+        results, calls = self._run_publish(
+            vault, {"01-Notes/Note One.md": "CMM-a-001-000-prose"})
+        self.assertEqual(results[0]["result"], "skipped_unchanged")
+        self.assertEqual(calls, [])  # no staging work at all
+        # the live (enriched) file is untouched
+        with open(target, encoding="utf-8") as h:
+            self.assertIn("[[A Link]]", h.read())
+
+    def test_changed_body_still_publishes(self):
+        _staged_area(self.area)
+        vault = os.path.join(self.tmp, "vault")
+        target = os.path.join(vault, "01-Notes", "Note One.md")
+        os.makedirs(os.path.dirname(target))
+        with open(target, "w", encoding="utf-8") as h:
+            h.write(CONTRACT_BODY)
+        self._receipt("01-Notes/Note One.md", "OLD BODY, NOT THE CURRENT ONE")
+        results, calls = self._run_publish(
+            vault, {"01-Notes/Note One.md": "CMM-a-001-000-prose"})
+        self.assertEqual(results[0]["result"], "published")
+        self.assertIn("stage", calls)
+
+    def test_new_target_publishes_even_if_sha_known_elsewhere(self):
+        _staged_area(self.area)
+        vault = os.path.join(self.tmp, "vault")
+        os.makedirs(os.path.join(vault, "01-Notes"))
+        # receipt exists for the body but the file is NOT in the vault
+        staged = open(os.path.join(
+            self.area, "stage", "proposals", "CMM-a-001-000-prose",
+            "proposal.md"), encoding="utf-8").read()
+        self._receipt("01-Notes/Note One.md", staged)
+        results, calls = self._run_publish(
+            vault, {"01-Notes/Note One.md": "CMM-a-001-000-prose"})
+        self.assertEqual(results[0]["result"], "published")

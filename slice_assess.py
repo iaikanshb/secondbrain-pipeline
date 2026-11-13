@@ -47,6 +47,26 @@ SLICE_MODEL = "gemini-flash-latest"
 # the area whose authored/practice sections the assessment reads (set per run)
 ACTIVE_ROOT = SLICE_ROOT
 
+# USER DECISION 2026-11-06: in the CONCEPT lane (area has a syllabus
+# manifest), an omission is material only when it is CONCEPTUAL -- a
+# mechanism, definition, relationship, or result the page teaches.  A
+# concept note covering many pages is not a slide transcript: literal
+# bullets, labels, section headers and diagram question text are NOT
+# material omissions.  Contradictions and unsupported claims still fail.
+CONCEPT_BAR = """
+
+=== VERIFICATION BAR (concept notes) ===
+The notes under audit are CONCEPT notes covering many pages, not
+per-slide transcripts.  Judge this page against them as follows:
+- An omission is MATERIAL only when the page teaches a mechanism,
+  definition, relationship, assumption, or result that the note's
+  treatment of the concept genuinely lacks or gets wrong.
+- Literal transcription is NOT required: bullets, sub-bullets, section
+  headers, figure labels, and diagram question text may be paraphrased or
+  absorbed into the concept's treatment without being omissions.
+- A CONTRADICTED or UNSUPPORTED claim still fails the page outright.
+"""
+
 ASSESS_PROMPT = """You are auditing study notes against the ORIGINAL page image.
 
 TASK, for THIS page only:
@@ -310,18 +330,28 @@ def _receipt_has_guard_proof(guard: RequestGuard, receipt: Any) -> bool:
 
 
 def page_prompt(sections: list[dict], page_ids: list[str],
-                page_label: str) -> str:
+                page_label: str, concept_bar: bool = False) -> str:
     """The EXACT prompt run() dispatches for one page (pure, no disk).
 
     assess_prose_notes reuses this to bind a cached verdict to the exact
     prompt it was given, without duplicating the construction.  The bytes
-    are the ones run() always produced.
+    are the ones run() always produced.  concept_bar appends the concept
+    lane's verification-bar amendment (user decision 2026-11-06); the
+    callers on both the dispatch and the identity path must pass the same
+    flag for the same area or cached verdicts stop matching.
     """
     notes_text = "\n\n".join(
         _scoped_section_text(s, page_ids, page_label) for s in sections
     ) or "(no finished note section claims this page)"
-    return (ASSESS_PROMPT + "\n\n=== THE ORIGINAL PAGE (image) ===\n"
+    bar = CONCEPT_BAR if concept_bar else ""
+    return (ASSESS_PROMPT + bar
+            + "\n\n=== THE ORIGINAL PAGE (image) ===\n"
             + "\n\n=== THE FINISHED NOTES TO AUDIT ===\n" + notes_text)
+
+
+def concept_area(root: str) -> bool:
+    """True when the area is a concept-lane area (has a syllabus)."""
+    return os.path.exists(os.path.join(root, "syllabus-manifest.json"))
 
 
 def _candidate_sections(page_ids: list[str]) -> list[dict[str, Any]]:
@@ -464,7 +494,12 @@ def load_keys() -> list[str]:
     The rotation-key file lives outside this checkout; it is read, never
     copied, and the keys are never printed, logged or stored.
     """
-    is_v2_course = os.path.basename(os.path.abspath(ACTIVE_ROOT)).startswith("v2-course-")
+    # v2-course-* (old lane) AND v2-concepts-* (concept lane) areas get
+    # the Vertex sentinel: the concept area was silently excluded and its
+    # assessment froze solid when the free lane went down (2026-11-06:
+    # 515 sent_ambiguous, zero verdicts)
+    is_v2_course = os.path.basename(os.path.abspath(ACTIVE_ROOT)).startswith(
+        ("v2-course-", "v2-concepts-"))
     old = config.EXTRA_GEMINI_KEYS_FILES
     try:
         config.EXTRA_GEMINI_KEYS_FILES = (
@@ -534,7 +569,8 @@ def run(root: str = SLICE_ROOT, dispatch: bool = False,
             page_ids = [f"sha256:{spec['document_sha256']}:p{page:06d}"]
             sections = _candidate_sections(page_ids)
             page_label = f"page {page}"
-            prompt = page_prompt(sections, page_ids, page_label)
+            prompt = page_prompt(sections, page_ids, page_label,
+                                 concept_bar=concept_area(root))
             record = {
                 "page_id": page_id,
                 "document_sha256": spec["document_sha256"],

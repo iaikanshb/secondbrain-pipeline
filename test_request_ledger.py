@@ -44,6 +44,12 @@ class RequestLedgerTests(unittest.TestCase):
                              __import__("itertools").cycle(range(2)))
         cycle.start()
         self.addCleanup(cycle.stop)
+        # these tests exercise the LEDGER, not lane selection: a sibling
+        # test's consecutive 503s legitimately open the model circuit
+        # breaker (process-global by design) and would fail-fast these
+        # sends before any HTTP -- reset the lane state per test
+        gemini_client._model_breaker_state.clear()
+        gemini_client._sticky_key_idx = 0
         self.tmp = tmp
 
     def _records(self):

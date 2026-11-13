@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """verify_authored_contract.py - a deterministic, model-free check that every
-authored note follows the canonical Author contract.
+authored note follows the concept-note contract.
 
 The source-first assessment is the semantic arbiter; this is the structural
-gate that needs no provider budget: every authored note must
+gate that needs no provider budget: every authored concept note must
 
   * be prose (not a JSON record),
-  * carry the nine contract sections, in order,
-  * name the source document and page it was built from,
+  * carry an `> [!abstract]` callout and a `## Sources` heading (any other
+    structure is free),
+  * name the source document it was built from,
+  * carry at least 80 words of body,
   * carry no leftover template placeholder.
 
 It reads the staged proposals only: nothing is published, nothing is written
@@ -18,22 +20,23 @@ from __future__ import annotations
 import json
 import os
 import re
-import sys
 from typing import Any, Dict, List
 
 import merge_topic_proposals as mtp
 
 AREA = mtp.AREA
-SECTIONS = ["Central question", "Explanation", "Figures", "Worked example",
-            "Where each source item went", "Sources"]
 # a template placeholder: a {word} group that is NOT a LaTeX command
 # argument.  An argument group may follow the command (\text{...}), close
 # a previous argument (\frac{88.25}{105}: the {105} group), or be a
 # script argument (x^{12}, a_{ij}) -- all confirmed live on math-bearing
 # notes whose every "placeholder" hit was LaTeX, never a real template
 # token.  A TODO marker also counts.
+# <br>, <sub>, <sup>, <em>, <strong> are Obsidian-legitimate HTML in
+# tables/math, not template leftovers -- the free-structure concept notes
+# use them routinely (the 2026-11-04 false positives)
+_HTML_TAGS = r"br|sub|sup|em|strong|b|i|u|code|span|mark|kbd"
 PLACEHOLDER = re.compile(r"(?<![\\A-Za-z}_^])\{\w+\}|\[TODO\]|\bTODO\b"
-                          r"|<[a-z_]{2,20}>", re.I)
+                          rf"|<(?!{_HTML_TAGS}>)[a-z_]{{2,20}}>", re.I)
 # verbatim spans: inline code (`...`) and quoted tokens ("...").  Protocol
 # notation the slide itself uses -- `If-modified-since: <date>`,
 # `<CR><LF>`, "<file>" -- is carried verbatim under teaching policy V2 and
@@ -56,22 +59,18 @@ def check_note(area: str, proposal_id: str) -> Dict[str, Any]:
     text = body.strip()
     if text.startswith("{"):
         problems.append("the body is a JSON record, not prose")
+    if not re.search(r"(?m)^\s*>\s*\[!abstract\]", text, re.I):
+        problems.append("missing [!abstract] callout")
     headings = re.findall(r"^##\s+(.+?)\s*$", text, re.M)
     headings = [h.strip() for h in headings]
-    for name in SECTIONS:
-        if name.lower() not in [h.lower() for h in headings]:
-            problems.append(f"the section '{name}' is missing")
-    order = [h.lower() for h in headings]
-    wanted = [s.lower() for s in SECTIONS if s.lower() in order]
-    seen = [h for h in order if h in wanted]
-    if seen != wanted:
-        problems.append("the contract sections are not in the contract order")
-    if len(text.split()) < 120:
-        problems.append("the note is shorter than 120 words")
-    if PLACEHOLDER.search(_without_verbatim_spans(text)):
-        problems.append("a template placeholder is left in the body")
+    if "sources" not in [h.lower() for h in headings]:
+        problems.append("the note has no '## Sources' heading")
+    if len(text.split()) < 80:
+        problems.append("note is too short")
     if not re.search(r"\.(pdf|PDF)", text):
         problems.append("the note names no source document")
+    if PLACEHOLDER.search(_without_verbatim_spans(text)):
+        problems.append("a template placeholder is left in the body")
     return {"proposal_id": proposal_id,
             "relative_path": manifest["relative_path"],
             "words": len(text.split()), "headings": headings,
