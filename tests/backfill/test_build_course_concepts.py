@@ -16,7 +16,6 @@ sys.path.insert(0, _ROOT)
 import backfill.build_course_concepts as drv  # noqa: E402
 import build_spine  # noqa: E402
 
-
 BODY = """> [!abstract]
 Reliable delivery retransmits lost or corrupted segments so a channel
 that drops data still delivers a correct byte stream in order.
@@ -220,12 +219,12 @@ class ReviewerFindingTests(ConceptDriverTests):
         self.assertIn("concept_id: unit-0", text)
         self.assertIn("prerequisites: []", text)
         # the seal lists each page exactly once (no base-record pollution)
-        seal = [l for l in text.splitlines() if l.startswith("> [!info] Coverage")]
+        seal = [line for line in text.splitlines() if line.startswith("> [!info] Coverage")]
         self.assertEqual(len(seal), 1)
         self.assertEqual(seal[0].count("TN_L1.pdf p."), 1)
         # one connection surface resolving spine edges to clickable links
-        conn = [l for l in text.splitlines()
-                if l.startswith("> [!info] Connections")]
+        conn = [line for line in text.splitlines()
+                if line.startswith("> [!info] Connections")]
         self.assertEqual(len(conn), 1)
         self.assertNotIn("## Related notes", text)
 
