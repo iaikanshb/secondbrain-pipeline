@@ -9,7 +9,6 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import build_spine
-import merge_topic_proposals as mtp
 
 
 def _stage_page(area: str, pid: str, deck: str, title: str,

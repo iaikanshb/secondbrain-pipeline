@@ -13,7 +13,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import author_concepts as ac
 import merge_topic_proposals as mtp
 
-
 BODY = """> [!abstract]
 TCP congestion control keeps a network busy without overflowing it.
 
@@ -112,8 +111,9 @@ class AuthorConceptsTests(unittest.TestCase):
         out = ac.run(self.area, caller=caller, stage=False)  # syllabus auto-loaded
         self.assertEqual(out["written"], 2)  # two concepts in the fixture
         self.assertEqual(len(calls), 2)
-        ledger = json.load(open(os.path.join(
-            self.area, "prose-authored.json")))
+        with open(os.path.join(
+                self.area, "prose-authored.json")) as _fh:
+            ledger = json.load(_fh)
         entry = ledger["CN-concept-tcp-congestion-000"]
         self.assertEqual(entry["status"], "authored")
         self.assertEqual(entry["relative_path"],
@@ -131,9 +131,9 @@ class AuthorConceptsTests(unittest.TestCase):
         records = [c["payload"] for c in mtp.candidate_proposals(self.area)]
         lines = ac._extra_frontmatter(self.syllabus["concepts"][0], records)
         self.assertIn("concept_id: tcp-congestion", lines)
-        self.assertTrue(any(l.startswith("decks: [") and
-                            "CN_L15_TCP_Performance.pdf" in l
-                            for l in lines))
+        self.assertTrue(any(line.startswith("decks: [") and
+                            "CN_L15_TCP_Performance.pdf" in line
+                            for line in lines))
 
     def test_primary_deck(self):
         records = [c["payload"] for c in mtp.candidate_proposals(self.area)]
