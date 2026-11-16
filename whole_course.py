@@ -150,8 +150,8 @@ def _initialised(area: str) -> None:
         vs.initialize_stage(vault, stage)
 
 
-def run(course: str = "CMM", area: str = AREA, limit: Optional[int] = None,
-        pages: Optional[List[str]] = None) -> Dict[str, Any]:
+def run(course: str = "CMM", area: str = AREA, limit: int | None = None,
+        pages: list[str] | None = None) -> dict[str, Any]:
     """Author, stage and assess every page of the course (resumable)."""
     os.makedirs(area, exist_ok=True)
     _initialised(area)
@@ -164,7 +164,7 @@ def run(course: str = "CMM", area: str = AREA, limit: Optional[int] = None,
             done = json.load(handle)
     except (OSError, ValueError):
         done = {}
-    sections: List[Dict[str, Any]] = []
+    sections: list[dict[str, Any]] = []
     try:
         with open(os.path.join(area, "authored-sections.json"), encoding="utf-8") as h:
             sections = list(json.load(h))
