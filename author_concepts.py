@@ -24,8 +24,9 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Callable
+import time
 from typing import Any
+from collections.abc import Callable
 
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -180,9 +181,8 @@ def run(area: str, limit: int = 10 ** 6,
     """Author and stage every un-authored concept note in the syllabus."""
     area = os.path.expanduser(area)
     mtp.STAGE = os.path.join(area, "stage")
-    with open(os.path.join(area, "syllabus-manifest.json"),
-                              encoding="utf-8") as _fh:
-        syllabus = json.load(_fh)
+    syllabus = json.load(open(os.path.join(area, "syllabus-manifest.json"),
+                              encoding="utf-8"))
     course = syllabus.get("course", "?")
     # only the seeded page-analysis records: the concept bases this lane
     # stages ALSO carry page_ids, and re-reading them after staging would
@@ -192,8 +192,7 @@ def run(area: str, limit: int = 10 ** 6,
     done_path = os.path.join(area, "prose-authored.json")
     done: dict[str, Any] = {}
     if os.path.exists(done_path):
-        with open(done_path, encoding="utf-8") as _fh:
-            done = json.load(_fh)
+        done = json.load(open(done_path, encoding="utf-8"))
     written: list[dict[str, Any]] = []
     for concept in syllabus["concepts"]:
         cid = concept["concept_id"]
@@ -314,13 +313,11 @@ def repair_one(area: str, proposal_id: str, omissions: list[str]) -> str:
         else proposal_id
     record_path = os.path.join(area, "stage", "proposals", base,
                                "proposal.md")
-    with open(record_path, encoding="utf-8") as _fh:
-        mtp_doc = _fh.read()
+    mtp_doc = open(record_path, encoding="utf-8").read()
     _fm, body = mtp.split_document(mtp_doc)
     payload = json.loads(body.strip())
-    with open(os.path.join(area, "syllabus-manifest.json"),
-                              encoding="utf-8") as _fh:
-        syllabus = json.load(_fh)
+    syllabus = json.load(open(os.path.join(area, "syllabus-manifest.json"),
+                              encoding="utf-8"))
     concept = next((c for c in syllabus["concepts"]
                     if c["concept_id"] == payload.get("concept_id")), None)
     if concept is None:

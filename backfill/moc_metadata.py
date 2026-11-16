@@ -48,12 +48,10 @@ def main(argv: list[str] | None = None) -> int:
     mocs = os.path.join(vault, "05-MOCs")
     catalog_path = os.path.join(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))), "docs", "COURSES_V2.json")
-    with open(catalog_path, encoding="utf-8") as _fh:
-        catalog = json.load(_fh)
+    catalog = json.load(open(catalog_path, encoding="utf-8"))
     syllabus_path = os.path.join(area, "syllabus-manifest.json")
-    with open(syllabus_path, encoding="utf-8") as _fh:
-        syllabus = json.load(_fh) \
-                if os.path.exists(syllabus_path) else {"concepts": []}
+    syllabus = json.load(open(syllabus_path, encoding="utf-8")) \
+        if os.path.exists(syllabus_path) else {"concepts": []}
     course: str = str(syllabus.get("course") or "?")
 
     tagged = 0
@@ -61,8 +59,7 @@ def main(argv: list[str] | None = None) -> int:
         if not name.endswith(".md"):
             continue
         path = os.path.join(mocs, name)
-        with open(path, encoding="utf-8") as _fh:
-            text = _fh.read()
+        text = open(path, encoding="utf-8").read()
         if text.startswith("---\n"):
             continue
         title = name[:-3]
@@ -75,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"- {deck_course.lower()}",
                 "created: '2026-01-01'", "status: clean"])
             tagged += 1
-        elif title.startswith("Concept - ") or title.startswith("Concept "):
+        elif title.startswith(("Concept - ", "Concept ")):
             courses = sorted(set(re.findall(r"^###\s+([A-Z]{2,4})\s*$",
                                             text, re.M)))
             fm = _frontmatter([
@@ -114,12 +111,11 @@ def main(argv: list[str] | None = None) -> int:
                  + ", ".join(f"[[{titles[p]}]]" for p in prereqs if p in titles)
                  if prereqs else "")
         lines.append(f"{index}. [[{title}]]{after}")
-    with open(os.path.join(area, "course-manifest.json"),
-                                 encoding="utf-8") as _fh:
-        decks = sorted({
-                os.path.basename(str(s.get("file")))
-                for s in (json.load(_fh).get("sources") or [])
-            }) if os.path.exists(os.path.join(area, "course-manifest.json")) else []
+    decks = sorted({
+        os.path.basename(str(s.get("file")))
+        for s in (json.load(open(os.path.join(area, "course-manifest.json"),
+                                 encoding="utf-8")).get("sources") or [])
+    }) if os.path.exists(os.path.join(area, "course-manifest.json")) else []
     if decks:
         lines += ["", "Decks:", ""]
         lines += [f"- [[{deck[:-4]} MOC]]" for deck in decks]

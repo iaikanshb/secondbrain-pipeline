@@ -26,13 +26,14 @@ import json
 import os
 import sys
 import time
-from typing import Any
+from typing import Any, Dict, List, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import config  # noqa: E402
 import protected_route  # noqa: E402
+import slice_assess  # noqa: E402
 import slice_author  # noqa: E402
 import slice_route  # noqa: E402
 import vault_staging as vs  # noqa: E402
@@ -113,7 +114,7 @@ def _sha256_file(path: str) -> str:
 def build_manifest(course: str, area: str,
                    catalog_path: str = CATALOG_PATH) -> dict[str, Any]:
     """The course manifest: the trusted identity of every lecture page."""
-    import pymupdf  # type: ignore[import-not-found]
+    import pymupdf
     catalog = load_catalog(catalog_path)
     if course not in catalog:
         raise ValueError(f"unknown course {course!r}: not in {CATALOG_PATH} "
@@ -241,7 +242,7 @@ class patch_config:
         config.MOCS = os.path.join(self.vault, "05-MOCs")
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, exc_type, exc_value, traceback):
         for name, value in self._old.items():
             setattr(config, name, value)
         return False

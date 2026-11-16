@@ -50,8 +50,7 @@ def _mark_review(note_path: str, pending: list[str]) -> None:
     """Say plainly which pages are still unverified -- never publish a note
     as if every page had been checked."""
     import re
-    with open(note_path, encoding="utf-8") as _fh:
-        text = _fh.read()
+    text = open(note_path, encoding="utf-8").read()
     marker = (f"> [!note] {len(pending)} of this concept's source pages are "
               "still being reviewed; everything above is verified.\n")
     if "still being reviewed" in text:
@@ -113,9 +112,8 @@ def main(argv: list[str] | None = None) -> int:
     report["superseded"] = len(removed)
     # A note published with unverified pages says so, in the note itself.
     if failing:
-        with open(os.path.join(area, "syllabus-manifest.json"),
-                                  encoding="utf-8") as _fh:
-            syllabus = json.load(_fh)
+        syllabus = json.load(open(os.path.join(area, "syllabus-manifest.json"),
+                                  encoding="utf-8"))
         for concept in syllabus.get("concepts") or []:
             bad = [p for p in concept.get("assigned_slide_ids") or []
                    if p.split("sha256:")[-1][-13:] in failing

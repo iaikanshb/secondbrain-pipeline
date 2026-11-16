@@ -40,11 +40,9 @@ def main(argv: list[str] | None = None) -> int:
         syllabus_path = os.path.join(area, "syllabus-manifest.json")
         if not os.path.exists(syllabus_path):
             continue
-        with open(syllabus_path, encoding="utf-8") as _fh:
-            syllabus = json.load(_fh)
-        with open(os.path.join(area, "course-manifest.json"),
-                                  encoding="utf-8") as _fh:
-            manifest = json.load(_fh)
+        syllabus = json.load(open(syllabus_path, encoding="utf-8"))
+        manifest = json.load(open(os.path.join(area, "course-manifest.json"),
+                                  encoding="utf-8"))
         ordered = study_plan.order_concepts(syllabus, manifest)
         total = sum(study_plan.estimate_minutes(c) for c in ordered)
         grand += total

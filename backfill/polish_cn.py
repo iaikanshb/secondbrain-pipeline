@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     mocs_dir = os.path.join(vault, "05-MOCs")
     practice_dir = os.path.join(vault, "04-Practice")
     with open(os.path.join(area, "syllabus-manifest.json"),
-                              encoding="utf-8") as _fh:
+              encoding="utf-8") as _fh:
         syllabus = json.load(_fh)
     course = syllabus.get("course", "?")
     report = {}
@@ -83,7 +83,8 @@ def main(argv: list[str] | None = None) -> int:
             kept.append(line)
         pruned = (head + sep if sep else "") + "\n".join(kept)
         if pruned != body:
-            open(path, "w", encoding="utf-8").write(pruned)
+            with open(path, "w", encoding="utf-8") as _fh:
+                _fh.write(pruned)
         if not re.search(r"\[\[", pruned.split("---", 2)[-1]
                          if pruned.startswith("---") else pruned):
             os.remove(path)
@@ -122,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         # 4: unwrap links to notes that no longer exist.  NEVER touch an
         # embed (`![[x.png]]`) or a reference to a real file -- those are
         # not note links, and stripping them is how 80 figures broke.
-        def _unwrap(m: re.Match, text=text) -> str:
+        def _unwrap(m: re.Match, text: str = text) -> str:
             nonlocal pruned_links
             target = m.group(1).strip()
             label = m.group(2) or target
@@ -146,7 +147,8 @@ def main(argv: list[str] | None = None) -> int:
                        f"{m.group(2)} source pages are still being reviewed; "
                        "everything above is verified.\n"),
             text)
-        open(path, "w", encoding="utf-8").write(text)
+        with open(path, "w", encoding="utf-8") as _fh:
+            _fh.write(text)
         relabelled += 1
     report["notes_cleaned"] = relabelled
     report["dead_links_unwrapped"] = pruned_links

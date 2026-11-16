@@ -35,9 +35,8 @@ import build_course_concepts as driver  # noqa: E402
 
 def _published(area: str, vault: str) -> set[str]:
     """Concept notes actually present in the vault for this course."""
-    with open(os.path.join(area, "syllabus-manifest.json"),
-                              encoding="utf-8") as _fh:
-        syllabus = json.load(_fh)
+    syllabus = json.load(open(os.path.join(area, "syllabus-manifest.json"),
+                              encoding="utf-8"))
     notes = os.path.join(vault, "01-Notes")
     present = {f[:-3] for f in os.listdir(notes) if f.endswith(".md")}
     titles = [c.get("note_basename") or c["canonical_title"]
