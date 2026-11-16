@@ -110,10 +110,12 @@ def supersede_covered_notes(fresh_vault: str, course: str, area: str,
     Coverage seal: every `deck p.N` the note claims must belong to a
     published concept, otherwise the note stays.
     """
-    syllabus = json.load(open(os.path.join(area, "syllabus-manifest.json"),
-                              encoding="utf-8"))
-    manifest = json.load(open(os.path.join(area, "course-manifest.json"),
-                              encoding="utf-8"))
+    with open(os.path.join(area, "syllabus-manifest.json"),
+                              encoding="utf-8") as _fh:
+        syllabus = json.load(_fh)
+    with open(os.path.join(area, "course-manifest.json"),
+                              encoding="utf-8") as _fh:
+        manifest = json.load(_fh)
     deck_of = {s["document_sha256"]: os.path.basename(str(s["file"]))
                for s in manifest.get("sources") or []}
     covered: set[tuple[str, int]] = set()
@@ -134,7 +136,8 @@ def supersede_covered_notes(fresh_vault: str, course: str, area: str,
             continue
         path = os.path.join(notes_dir, name)
         try:
-            text = open(path, encoding="utf-8").read()
+            with open(path, encoding="utf-8") as _fh:
+                text = _fh.read()
         except OSError:
             continue
         head = text[:400]
@@ -248,9 +251,6 @@ def run_course(course: str = "CN", area: str | None = None,
         failing = {f["page_id"] for f in supported["failing"]}
         from build_course_v2 import _note_pages as note_pages_of
         pages_of = note_pages_of(area, mods)
-        cid_of = {v.get("proposal_id"): cid for cid, v in
-                  json.load(open(os.path.join(area, "prose-authored.json"))
-                             ).items() if isinstance(v, dict)}
         excluded = []
         complete = {}
         for rel, pid in winners.items():

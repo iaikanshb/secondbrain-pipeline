@@ -47,7 +47,8 @@ def _figures_for(area: str, concept_id: str) -> list[dict]:
     path = os.path.join(area, "figure-curation.json")
     if not os.path.exists(path):
         return []
-    cur = json.load(open(path, encoding="utf-8"))
+    with open(path, encoding="utf-8") as _fh:
+        cur = json.load(_fh)
     return (cur.get(concept_id) or {}).get("figures") or []
 
 
@@ -172,7 +173,8 @@ def integrate_note(area: str, vault: str, note_path: str,
     """Place each curated figure after the sentence that explains it.
     The note's prose is never rewritten: only figure blocks are inserted."""
     import gemini_client
-    text = open(note_path, encoding="utf-8").read()
+    with open(note_path, encoding="utf-8") as _fh:
+        text = _fh.read()
     m = re.search(r"^concept_id:\s*(\S+)", text, re.M)
     if not m:
         return {"note": os.path.basename(note_path), "result": "no concept_id"}
@@ -266,17 +268,19 @@ def main(argv: list[str] | None = None) -> int:
     area = os.path.expanduser(args.area)
     vault = os.path.expanduser(args.vault)
     notes_dir = os.path.join(vault, "01-Notes")
-    targets = [os.path.join(notes_dir, f) for f in sorted(os.listdir(notes_dir))
-               if f.endswith(".md")
-               and "concept_id:" in open(os.path.join(notes_dir, f),
+    with open(os.path.join(notes_dir, f),
                                          encoding="utf-8",
-                                         errors="ignore").read(700)]
+                                         errors="ignore") as _fh:
+        targets = [os.path.join(notes_dir, f) for f in sorted(os.listdir(notes_dir))
+                       if f.endswith(".md")
+                       and "concept_id:" in _fh.read(700)]
     targets = targets[:args.limit]
     if args.tidy:
         attachments = set(os.listdir(os.path.join(vault, "03-Attachments")))
         changed = 0
         for path in targets:
-            text = open(path, encoding="utf-8").read()
+            with open(path, encoding="utf-8") as _fh:
+                text = _fh.read()
 
             def resolve(name: str, _decks=_note_decks(text),
                         _have=attachments) -> str | None:

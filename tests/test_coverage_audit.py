@@ -10,6 +10,8 @@ import unittest
 
 from coverage_audit import audit
 
+SOURCE = os.path.join(tempfile.gettempdir(), "CN_L1.pdf")
+
 SHA = "a" * 64
 SHA2 = "b" * 64
 
@@ -33,7 +35,7 @@ class CoverageAuditTests(unittest.TestCase):
         self._write("course-manifest.json",
                     {"schema": "secondbrain-whole-course/1", "course": "CN",
                      "sources": sources or [
-                         {"file": "/tmp/CN_L1.pdf", "document_sha256": SHA,
+                         {"file": SOURCE, "document_sha256": SHA,
                           "pages": [1, 2, 3]}]})
 
     def _done(self, entries) -> None:
@@ -79,7 +81,7 @@ class CoverageAuditTests(unittest.TestCase):
                          [page(SHA, 2), page(SHA, 3)])
 
     def test_blank_page_excluded_from_required(self):
-        self._manifest(sources=[{"file": "/tmp/CN_L1.pdf",
+        self._manifest(sources=[{"file": SOURCE,
                                  "document_sha256": SHA, "pages": [1, 2]}])
         self._done({page(SHA, 1): {"status": "authored"},
                     page(SHA, 2): {"status": "blank"}})
@@ -127,7 +129,7 @@ class CoverageAuditTests(unittest.TestCase):
         self.assertEqual(report["empty_concepts"], [])
 
     def test_dangling_prerequisite_fails(self):
-        self._manifest(sources=[{"file": "/tmp/CN_L1.pdf",
+        self._manifest(sources=[{"file": SOURCE,
                                  "document_sha256": SHA, "pages": [1, 2]}])
         self._done({page(SHA, 1): {"status": "authored"},
                     page(SHA, 2): {"status": "authored"}})

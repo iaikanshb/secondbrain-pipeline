@@ -48,10 +48,12 @@ def main(argv: list[str] | None = None) -> int:
     mocs = os.path.join(vault, "05-MOCs")
     catalog_path = os.path.join(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))), "docs", "COURSES_V2.json")
-    catalog = json.load(open(catalog_path, encoding="utf-8"))
+    with open(catalog_path, encoding="utf-8") as _fh:
+        catalog = json.load(_fh)
     syllabus_path = os.path.join(area, "syllabus-manifest.json")
-    syllabus = json.load(open(syllabus_path, encoding="utf-8")) \
-        if os.path.exists(syllabus_path) else {"concepts": []}
+    with open(syllabus_path, encoding="utf-8") as _fh:
+        syllabus = json.load(_fh) \
+                if os.path.exists(syllabus_path) else {"concepts": []}
     course: str = str(syllabus.get("course") or "?")
 
     tagged = 0
@@ -59,7 +61,8 @@ def main(argv: list[str] | None = None) -> int:
         if not name.endswith(".md"):
             continue
         path = os.path.join(mocs, name)
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as _fh:
+            text = _fh.read()
         if text.startswith("---\n"):
             continue
         title = name[:-3]
@@ -111,11 +114,12 @@ def main(argv: list[str] | None = None) -> int:
                  + ", ".join(f"[[{titles[p]}]]" for p in prereqs if p in titles)
                  if prereqs else "")
         lines.append(f"{index}. [[{title}]]{after}")
-    decks = sorted({
-        os.path.basename(str(s.get("file")))
-        for s in (json.load(open(os.path.join(area, "course-manifest.json"),
-                                 encoding="utf-8")).get("sources") or [])
-    }) if os.path.exists(os.path.join(area, "course-manifest.json")) else []
+    with open(os.path.join(area, "course-manifest.json"),
+                                 encoding="utf-8") as _fh:
+        decks = sorted({
+                os.path.basename(str(s.get("file")))
+                for s in (json.load(_fh).get("sources") or [])
+            }) if os.path.exists(os.path.join(area, "course-manifest.json")) else []
     if decks:
         lines += ["", "Decks:", ""]
         lines += [f"- [[{deck[:-4]} MOC]]" for deck in decks]
