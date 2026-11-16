@@ -33,10 +33,8 @@ def main(argv: list[str] | None = None) -> int:
         if not (os.path.exists(syllabus_path)
                 and os.path.exists(assess_path)):
             continue
-        with open(syllabus_path, encoding="utf-8") as _fh:
-            syllabus = json.load(_fh)
-        with open(assess_path, encoding="utf-8") as _fh:
-            assess = json.load(_fh)
+        syllabus = json.load(open(syllabus_path, encoding="utf-8"))
+        assess = json.load(open(assess_path, encoding="utf-8"))
         bad = {pid for pid, entry in assess.items()
                if (entry or {}).get("verdict") != "SUPPORTED"}
         marked = 0
@@ -51,8 +49,7 @@ def main(argv: list[str] | None = None) -> int:
             path = os.path.join(vault, "01-Notes", title + ".md")
             if not os.path.exists(path):
                 continue
-            with open(path, encoding="utf-8") as _fh:
-                text = _fh.read()
+            text = open(path, encoding="utf-8").read()
             if "still being reviewed" in text:
                 continue
             verb = "is" if len(pending) == 1 else "are"

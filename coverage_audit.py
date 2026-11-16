@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from typing import Any
+from typing import Any, Dict, List, Set
 
 
 def _load_json(area: str, name: str) -> Any:
@@ -31,16 +31,16 @@ def _load_json(area: str, name: str) -> Any:
         raise ValueError(f"cannot read {path}: {error}") from error
 
 
-def audit(area: str) -> dict[str, Any]:
+def audit(area: str) -> Dict[str, Any]:
     manifest = _load_json(area, "course-manifest.json")
     syllabus = _load_json(area, "syllabus-manifest.json")
     done_path = os.path.join(area, "done.json")
-    done: dict[str, Any] = {}
+    done: Dict[str, Any] = {}
     if os.path.exists(done_path):
         done = _load_json(area, "done.json")
 
-    page_ids: set[str] = set()
-    blank: set[str] = set()
+    page_ids: Set[str] = set()
+    blank: Set[str] = set()
     for source in manifest["sources"]:
         sha = source["document_sha256"]
         for page in source["pages"]:
@@ -52,10 +52,10 @@ def audit(area: str) -> dict[str, Any]:
     required = page_ids - blank
 
     concepts = syllabus["concepts"]
-    seen_ids: set[str] = set()
-    duplicates: set[str] = set()
-    assigned: set[str] = set()
-    empty: set[str] = set()
+    seen_ids: Set[str] = set()
+    duplicates: Set[str] = set()
+    assigned: Set[str] = set()
+    empty: Set[str] = set()
     for concept in concepts:
         concept_id = concept["concept_id"]
         if concept_id in seen_ids:
@@ -68,13 +68,13 @@ def audit(area: str) -> dict[str, Any]:
 
     unknown = assigned - page_ids
     unassigned = required - assigned
-    missing_by_id: dict[str, set[str]] = {}
+    missing_by_id: Dict[str, Set[str]] = {}
     for concept in concepts:
         missing = set(concept.get("prerequisites") or []) - seen_ids
         if missing:
             missing_by_id.setdefault(concept["concept_id"], set()).update(
                 missing)
-    bad_prerequisites: list[dict[str, Any]] = [
+    bad_prerequisites: List[Dict[str, Any]] = [
         {"concept_id": concept_id, "missing": sorted(missing)}
         for concept_id, missing in sorted(missing_by_id.items())]
 

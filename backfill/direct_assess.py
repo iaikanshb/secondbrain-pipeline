@@ -367,8 +367,7 @@ def append_figure_callouts(area: str, vault: str) -> dict:
     each concept note that has curated figures.  NEVER touches anything
     above the Sources heading.  Idempotent."""
     import re as _re
-    area = os.path.expanduser(area)
-    vault = os.path.expanduser(vault)
+    area = os.path.expanduser(area); vault = os.path.expanduser(vault)
     curated = _read_json(os.path.join(area, "figure-curation.json"))
     notes_dir = os.path.join(vault, "01-Notes")
     appended = skipped = 0
@@ -394,7 +393,7 @@ def append_figure_callouts(area: str, vault: str) -> dict:
             continue  # idempotent
         # render cited pages
         embeds = []
-        import pymupdf  # type: ignore[import-not-found]
+        import pymupdf
         res_dir = os.path.join(vault, "03-Attachments")
         try:
             os.makedirs(res_dir, exist_ok=True)

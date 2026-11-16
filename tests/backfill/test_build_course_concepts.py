@@ -16,6 +16,7 @@ sys.path.insert(0, _ROOT)
 import backfill.build_course_concepts as drv  # noqa: E402
 import build_spine  # noqa: E402
 
+
 BODY = """> [!abstract]
 Reliable delivery retransmits lost or corrupted segments so a channel
 that drops data still delivers a correct byte stream in order.
@@ -109,9 +110,8 @@ class ConceptDriverTests(unittest.TestCase):
 
     def _callers(self):
         def fake_assess(area):
-            with open(os.path.join(
-                area, "course-manifest.json")) as _fh:
-                manifest = json.load(_fh)
+            manifest = json.load(open(os.path.join(
+                area, "course-manifest.json")))
             verdicts = {}
             for source in manifest["sources"]:
                 for page in source["pages"]:
@@ -157,13 +157,11 @@ class ConceptDriverTests(unittest.TestCase):
         self.assertEqual(summary["superseded"], 1)
         plan = os.path.join(self.vault, "00-Daily-Study-Plan.md")
         self.assertTrue(os.path.exists(plan))
-        with open(plan) as _fh:
-            body = _fh.read()
+        body = open(plan).read()
         self.assertIn("[[Unit 1]]", body)
         # journal recorded the supersede
-        with open(os.path.join(self.area,
-                                              "superseded.json")) as _fh:
-            journal = json.load(_fh)
+        journal = json.load(open(os.path.join(self.area,
+                                              "superseded.json")))
         self.assertEqual(journal["notes"], ["Old Slide Note.md"])
 
     def test_coverage_gap_refuses_before_authoring(self):
@@ -214,8 +212,7 @@ class ReviewerFindingTests(ConceptDriverTests):
         self._run_once()
         path = os.path.join(self.area, "stage", "proposals",
                             "TN-concept-unit-0-000-prose", "proposal.md")
-        with open(path, encoding="utf-8") as _fh:
-            text = _fh.read()
+        text = open(path, encoding="utf-8").read()
         # exactly ONE frontmatter block (stage_markdown's), carrying the
         # concept identity lines -- never a second embedded block
         self.assertTrue(text.startswith("---\n"))
@@ -223,12 +220,12 @@ class ReviewerFindingTests(ConceptDriverTests):
         self.assertIn("concept_id: unit-0", text)
         self.assertIn("prerequisites: []", text)
         # the seal lists each page exactly once (no base-record pollution)
-        seal = [line for line in text.splitlines() if line.startswith("> [!info] Coverage")]
+        seal = [l for l in text.splitlines() if l.startswith("> [!info] Coverage")]
         self.assertEqual(len(seal), 1)
         self.assertEqual(seal[0].count("TN_L1.pdf p."), 1)
         # one connection surface resolving spine edges to clickable links
-        conn = [line for line in text.splitlines()
-                if line.startswith("> [!info] Connections")]
+        conn = [l for l in text.splitlines()
+                if l.startswith("> [!info] Connections")]
         self.assertEqual(len(conn), 1)
         self.assertNotIn("## Related notes", text)
 
@@ -245,14 +242,12 @@ class ReviewerFindingTests(ConceptDriverTests):
 
     def test_repair_owner_is_the_concept_note(self):
         self._run_once()
-        with open(os.path.join(
-            self.area, "course-manifest.json")) as _fh:
-            manifest = json.load(_fh)
+        manifest = json.load(open(os.path.join(
+            self.area, "course-manifest.json")))
         sha = manifest["sources"][0]["document_sha256"]
         short = f"{sha[:12]}-p0003"  # short_page_id is 4-digit
-        with open(os.path.join(
-            self.area, "prose-assessment.json")) as _fh:
-            verdicts = json.load(_fh)
+        verdicts = json.load(open(os.path.join(
+            self.area, "prose-assessment.json")))
         verdicts[short] = {"verdict": "INCOMPLETE",
                            "omissions": ["the loss-detection timer"]}
         with open(os.path.join(self.area, "prose-assessment.json"),
@@ -265,7 +260,7 @@ class ReviewerFindingTests(ConceptDriverTests):
             called.append(proposal_id)
             return ""
 
-        drv.repair_stage(self.area, mods,
+        record = drv.repair_stage(self.area, mods,
                                   {"repair": recording_repair,
                                    "assess": self._callers()["assess"]},
                                   rounds=1)
@@ -283,6 +278,8 @@ class WholeNoteRepairRecording(ReviewerFindingTests):
 
     def test_second_round_partial_repair_keeps_map_consistent(self):
         self._run_once()
+        manifest = json.load(open(os.path.join(
+            self.area, "course-manifest.json")))
         mods = drv._modules(self.area)
         from backfill.build_course_v2 import _note_pages, _record_repair
         note_pages = _note_pages(self.area, mods)

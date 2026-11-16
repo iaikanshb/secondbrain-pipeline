@@ -59,13 +59,12 @@ def _deck_index(manifest: dict) -> dict[str, int]:
 
 
 def _earliest_page_key(concept: dict, deck_index: dict[str, int]
-                       ) -> tuple[float, float, str]:
+                       ) -> tuple[float, int, str]:
     """(deck order, page number, concept_id) of the concept's earliest
     assigned page -- the deterministic sort key.  Unpaginated concepts
     sort last (math.inf), still deterministically by concept_id."""
     slides = concept.get("assigned_slide_ids") or []
-    best: tuple[float, float, str] = (math.inf, math.inf,
-                                      concept["concept_id"])
+    best: tuple[float, int, str] = (math.inf, math.inf, concept["concept_id"])
     for slide_id in slides:
         parts = slide_id.split(":")
         digest, page = (parts[1], parts[2]) if len(parts) == 3 else ("", "")
@@ -176,7 +175,7 @@ def _render(course: str, ordered: list[dict]) -> str:
         f"{len(ordered)} concept notes · ~{sum(estimates)} min total",
         "",
     ]
-    for concept, estimate in zip(ordered, estimates, strict=False):
+    for concept, estimate in zip(ordered, estimates):
         item = (f"- [ ] [[{concept['note_basename']}]] — "
                 f"{concept['canonical_title']} [~{estimate} min]")
         declared = concept.get("prerequisites") or []
