@@ -14,7 +14,6 @@ note needs one).
 from __future__ import annotations
 
 import argparse
-import difflib
 import json
 import os
 import re

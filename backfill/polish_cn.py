@@ -54,8 +54,8 @@ def main(argv: list[str] | None = None) -> int:
     report = {}
 
     # 1+2. deterministic MOC regeneration
-    import link_enrichment
     import concept_linking
+    import link_enrichment
     report["deck_mocs"] = link_enrichment.synthesize_mocs(vault)
     report["concept_mocs"] = concept_linking.write_concept_mocs(vault)
     # delete MOC files that index nothing, and drop list items whose only

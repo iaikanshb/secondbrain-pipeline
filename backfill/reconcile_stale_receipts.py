@@ -23,7 +23,6 @@ import re
 import shutil
 import sys
 import time
-from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -40,7 +39,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     area = os.path.expanduser(args.area)
 
-    from build_course_v2 import _modules, _winners
+    from build_course_v2 import _modules
+
     import assess_prose_notes as anp
 
     mods = _modules(area)

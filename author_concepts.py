@@ -24,8 +24,8 @@ import argparse
 import json
 import os
 import sys
-import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
