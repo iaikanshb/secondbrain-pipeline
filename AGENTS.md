@@ -42,6 +42,8 @@ git rm -rf -q --ignore-unmatch tests AGENTS.md \
 git status --short                   # runtime changes only — review it
 git commit -m "release: <what changed>"
 git push origin master
+git switch experimental
+git merge -s ours master             # keep ancestry; tree unchanged
 ```
 
 `git checkout experimental -- .` does not delete files, so the
@@ -49,6 +51,11 @@ git push origin master
 deleted (a retired module, say). `-f` is needed because the checkout above stages those files. Both
 removal steps are idempotent: what `master` already lacks is dropped again
 with no diff.
+
+The final `merge -s ours` records the release commit in `experimental`'s
+history without touching its tree, so `git log` and `git merge` stay sane.
+Use `-s ours` (whole-tree), never `-X ours`: only the former leaves the
+development tree exactly as it was.
 
 Then check the tree came out lean and otherwise identical:
 
