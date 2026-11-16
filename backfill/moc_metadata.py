@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"- {deck_course.lower()}",
                 "created: '2026-01-01'", "status: clean"])
             tagged += 1
-        elif title.startswith("Concept - ") or title.startswith("Concept "):
+        elif title.startswith(("Concept - ", "Concept ")):
             courses = sorted(set(re.findall(r"^###\s+([A-Z]{2,4})\s*$",
                                             text, re.M)))
             fm = _frontmatter([
