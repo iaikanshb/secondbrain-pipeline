@@ -26,14 +26,13 @@ import json
 import os
 import sys
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import config  # noqa: E402
 import protected_route  # noqa: E402
-import slice_assess  # noqa: E402
 import slice_author  # noqa: E402
 import slice_route  # noqa: E402
 import vault_staging as vs  # noqa: E402
@@ -114,7 +113,7 @@ def _sha256_file(path: str) -> str:
 def build_manifest(course: str, area: str,
                    catalog_path: str = CATALOG_PATH) -> dict[str, Any]:
     """The course manifest: the trusted identity of every lecture page."""
-    import pymupdf
+    import pymupdf  # type: ignore[import-not-found]
     catalog = load_catalog(catalog_path)
     if course not in catalog:
         raise ValueError(f"unknown course {course!r}: not in {CATALOG_PATH} "
@@ -150,8 +149,8 @@ def _initialised(area: str) -> None:
         vs.initialize_stage(vault, stage)
 
 
-def run(course: str = "CMM", area: str = AREA, limit: Optional[int] = None,
-        pages: Optional[List[str]] = None) -> Dict[str, Any]:
+def run(course: str = "CMM", area: str = AREA, limit: int | None = None,
+        pages: list[str] | None = None) -> dict[str, Any]:
     """Author, stage and assess every page of the course (resumable)."""
     os.makedirs(area, exist_ok=True)
     _initialised(area)
@@ -164,7 +163,7 @@ def run(course: str = "CMM", area: str = AREA, limit: Optional[int] = None,
             done = json.load(handle)
     except (OSError, ValueError):
         done = {}
-    sections: List[Dict[str, Any]] = []
+    sections: list[dict[str, Any]] = []
     try:
         with open(os.path.join(area, "authored-sections.json"), encoding="utf-8") as h:
             sections = list(json.load(h))

@@ -21,7 +21,8 @@ import os
 import re
 import sys
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -164,7 +165,7 @@ def _validate(raw: Any, records: list[dict[str, Any]],
         state: dict[str, int] = {}  # 1=on-stack 2=done
         cycle_edge: tuple[str, str] | None = None
 
-        def _walk(node: str, path: list[str]) -> None:
+        def _walk(node: str, path: list[str], state=state) -> None:
             nonlocal cycle_edge
             if cycle_edge is not None or node not in by_id:
                 return
@@ -218,9 +219,11 @@ def run(area: str, refresh: bool = False,
     mtp.STAGE = os.path.join(area, "stage")  # area-bound like the v2 driver
     out_path = os.path.join(area, "syllabus-manifest.json")
     if not refresh and os.path.exists(out_path):
-        return json.load(open(out_path, encoding="utf-8"))
-    manifest = json.load(open(os.path.join(area, "course-manifest.json"),
-                              encoding="utf-8"))
+        with open(out_path, encoding="utf-8") as _fh:
+            return json.load(_fh)
+    with open(os.path.join(area, "course-manifest.json"),
+                              encoding="utf-8") as _fh:
+        manifest = json.load(_fh)
     page_of: dict[str, tuple[int, int]] = {}
     for index, source in enumerate(manifest["sources"]):
         for page in source["pages"]:
@@ -304,7 +307,8 @@ def add_edge_reasons(area: str, caller=None) -> dict:
     import gemini_client
     area = os.path.expanduser(area)
     path = os.path.join(area, "syllabus-manifest.json")
-    syllabus = json.load(open(path, encoding="utf-8"))
+    with open(path, encoding="utf-8") as _fh:
+        syllabus = json.load(_fh)
     existing = syllabus.get("edge_reasons") or {}
     titles = {c["concept_id"]: c["canonical_title"]
               for c in syllabus.get("concepts") or []}

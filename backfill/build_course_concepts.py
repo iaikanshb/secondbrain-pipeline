@@ -33,15 +33,26 @@ REPO = os.path.dirname(HERE)
 sys.path.insert(0, REPO)
 sys.path.insert(0, HERE)  # build_course_v2 lives flat beside this driver
 
+from build_course_v2 import (  # noqa: E402 -- the reused lane
+    FRESH_VAULT_ENV,
+    _modules,
+    _winners,
+    backfill_relative_paths,
+    ensure_slice_manifest,
+    gate_contract,
+    gate_dangling_links,
+    gate_supported_pages,
+    publish_winners,
+    reconcile_prose_orphans,
+    repair_stage,
+    seed_area,
+)
+from build_course_v2 import default_area as v2_area
+
 import author_concepts
 import build_spine
 import coverage_audit
 import study_plan
-from build_course_v2 import (  # noqa: E402 -- the reused lane
-    FRESH_VAULT_ENV, _modules, _winners, ensure_slice_manifest,
-    gate_contract, gate_dangling_links, gate_supported_pages,
-    publish_winners, repair_stage, seed_area, default_area as v2_area,
-    reconcile_prose_orphans, backfill_relative_paths)
 
 STATE = os.path.expanduser("~/.local/state/secondbrain-development")
 FRONTMATTER_COURSE = re.compile(r"^course:\s*(\S+)", re.M)
@@ -99,14 +110,14 @@ def supersede_covered_notes(fresh_vault: str, course: str, area: str,
     Coverage seal: every `deck p.N` the note claims must belong to a
     published concept, otherwise the note stays.
     """
-    syllabus = json.load(open(os.path.join(area, "syllabus-manifest.json"),
-                              encoding="utf-8"))
-    manifest = json.load(open(os.path.join(area, "course-manifest.json"),
-                              encoding="utf-8"))
+    with open(os.path.join(area, "syllabus-manifest.json"),
+                              encoding="utf-8") as _fh:
+        syllabus = json.load(_fh)
+    with open(os.path.join(area, "course-manifest.json"),
+                              encoding="utf-8") as _fh:
+        manifest = json.load(_fh)
     deck_of = {s["document_sha256"]: os.path.basename(str(s["file"]))
                for s in manifest.get("sources") or []}
-    by_title = {c.get("note_basename") or c["canonical_title"]:
-                c["concept_id"] for c in syllabus.get("concepts") or []}
     covered: set[tuple[str, int]] = set()
     for concept in syllabus.get("concepts") or []:
         title = concept.get("note_basename") or concept["canonical_title"]
@@ -125,7 +136,8 @@ def supersede_covered_notes(fresh_vault: str, course: str, area: str,
             continue
         path = os.path.join(notes_dir, name)
         try:
-            text = open(path, encoding="utf-8").read()
+            with open(path, encoding="utf-8") as _fh:
+                text = _fh.read()
         except OSError:
             continue
         head = text[:400]
@@ -239,9 +251,6 @@ def run_course(course: str = "CN", area: str | None = None,
         failing = {f["page_id"] for f in supported["failing"]}
         from build_course_v2 import _note_pages as note_pages_of
         pages_of = note_pages_of(area, mods)
-        cid_of = {v.get("proposal_id"): cid for cid, v in
-                  json.load(open(os.path.join(area, "prose-authored.json"))
-                             ).items() if isinstance(v, dict)}
         excluded = []
         complete = {}
         for rel, pid in winners.items():

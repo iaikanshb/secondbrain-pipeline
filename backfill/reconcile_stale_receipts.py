@@ -23,7 +23,6 @@ import re
 import shutil
 import sys
 import time
-from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -40,10 +39,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     area = os.path.expanduser(args.area)
 
-    from build_course_v2 import _modules, _winners
+    from build_course_v2 import _modules
+
     import assess_prose_notes as anp
 
-    mods = _modules(area)
+    _modules(area)
     sections, refused, _bodies = anp.build_sections(area)
     identities = anp._identities(area, sections, _bodies)
 
@@ -56,7 +56,8 @@ def main(argv: list[str] | None = None) -> int:
         page = re.sub(r"\.r\d+\.json$", "", name)[:-len(".json")]
         path = os.path.join(results, name)
         try:
-            record = json.load(open(path, encoding="utf-8"))
+            with open(path, encoding="utf-8") as _fh:
+                record = json.load(_fh)
         except (OSError, ValueError):
             stale.append(name)  # unreadable evidence cannot match either
             continue

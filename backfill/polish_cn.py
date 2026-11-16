@@ -48,14 +48,15 @@ def main(argv: list[str] | None = None) -> int:
     notes_dir = os.path.join(vault, "01-Notes")
     mocs_dir = os.path.join(vault, "05-MOCs")
     practice_dir = os.path.join(vault, "04-Practice")
-    syllabus = json.load(open(os.path.join(area, "syllabus-manifest.json"),
-                              encoding="utf-8"))
+    with open(os.path.join(area, "syllabus-manifest.json"),
+                              encoding="utf-8") as _fh:
+        syllabus = json.load(_fh)
     course = syllabus.get("course", "?")
     report = {}
 
     # 1+2. deterministic MOC regeneration
-    import link_enrichment
     import concept_linking
+    import link_enrichment
     report["deck_mocs"] = link_enrichment.synthesize_mocs(vault)
     report["concept_mocs"] = concept_linking.write_concept_mocs(vault)
     # delete MOC files that index nothing, and drop list items whose only
@@ -68,7 +69,8 @@ def main(argv: list[str] | None = None) -> int:
         if not name.endswith(" MOC.md"):
             continue
         path = os.path.join(mocs_dir, name)
-        body = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as _fh:
+            body = _fh.read()
         head, sep, rest = body.partition("\n---\n") if \
             body.startswith("---") else ("", "", body)
         kept = []
@@ -97,7 +99,8 @@ def main(argv: list[str] | None = None) -> int:
             if not name.endswith(".md") or not name.startswith(f"{course} - "):
                 continue
             path = os.path.join(practice_dir, name)
-            body = open(path, encoding="utf-8").read()
+            with open(path, encoding="utf-8") as _fh:
+                body = _fh.read()
             targets = re.findall(r"\[\[([^\]|#]+)", body)
             dead = [t for t in targets if t.strip() and t.strip() not in names]
             if dead:
@@ -112,13 +115,14 @@ def main(argv: list[str] | None = None) -> int:
         if not name.endswith(".md"):
             continue
         path = os.path.join(notes_dir, name)
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as _fh:
+            text = _fh.read()
         if "concept_id:" not in text[:700]:
             continue
         # 4: unwrap links to notes that no longer exist.  NEVER touch an
         # embed (`![[x.png]]`) or a reference to a real file -- those are
         # not note links, and stripping them is how 80 figures broke.
-        def _unwrap(m: re.Match) -> str:
+        def _unwrap(m: re.Match, text=text) -> str:
             nonlocal pruned_links
             target = m.group(1).strip()
             label = m.group(2) or target
