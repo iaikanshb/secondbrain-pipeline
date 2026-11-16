@@ -204,7 +204,7 @@ class CatalogTests(unittest.TestCase):
             catalog_path = os.path.join(tmp, "catalog.json")
             with open(catalog_path, "w") as fh:
                 json.dump({"XXX": {"decks": ["X_L1.pdf"], "textbook": None,
-                                   "readings": [], "practice": []}}, fh)
+                                   "readings": []}}, fh)
             old = os.environ.get(whole_course.RESOURCE_ENV)
             os.environ[whole_course.RESOURCE_ENV] = res
             try:

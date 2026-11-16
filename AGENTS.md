@@ -8,7 +8,9 @@ what isn't broken.
 
 The V2 teaching pipeline: lecture PDFs (in the fresh vault's
 `02-Resources/`, catalog in `docs/COURSES_V2.json`) become a verified,
-cross-linked Obsidian vault at `~/Documents/second-brain-v2`. The
+cross-linked Obsidian vault at `~/Notes` (moved 2026-11-16 from
+`~/Documents/second-brain-v2`; `.env` carries
+`SECONDBRAIN_VAULT`/`SECONDBRAIN_V2_RESOURCES` overrides). The
 pre-V2 vault (`~/Documents/second-brain`) is a **read-only archive** —
 never written by anything. The legacy backfill pipeline was removed
 (2026-10-30); V2 is the only pipeline.
@@ -23,7 +25,8 @@ no `AGENTS.md`, no pass records/readiness report, no one-off scripts.
 
 `experimental` is the development branch — everything above plus
 `tests/`, `AGENTS.md`, the pass records, the readiness/expectations
-records, `backfill/repair_round.sh`. It is pushed to the same private
+records, `backfill/repair_round.sh`, the `v3-upgrade.md` plan. It is
+pushed to the same private
 remote so a second machine can pick it up (`git switch experimental`
 after a clone; `git pull --ff-only` on the other machine); `master` stays
 the only branch a clone inherits code from by default. The worktrees are
@@ -41,7 +44,7 @@ git diff --diff-filter=D --name-only HEAD experimental | xargs -r git rm -q --
 git rm -rf -q --ignore-unmatch tests AGENTS.md \
     docs/COURSE_PASS_*.json docs/PHASE1_SLICE_EXPECTATIONS.json \
     docs/VAULT_READINESS_V2.json docs/report-appendices \
-    backfill/repair_round.sh backfill/doc_created.json
+    backfill/repair_round.sh backfill/doc_created.json v3-upgrade.md
 git status --short                   # runtime changes only — review it
 git commit -m "release: <what changed>"
 git push origin master
@@ -63,11 +66,12 @@ development tree exactly as it was.
 Then check the tree came out lean and otherwise identical:
 
 ```bash
-git ls-tree -r --name-only HEAD | grep -E '^(tests/|AGENTS\.md)'   # empty
+git ls-tree -r --name-only HEAD | grep -E '^(tests/|AGENTS\.md|v3-upgrade\.md)'   # empty
 git diff experimental HEAD -- . ':(exclude)tests' ':(exclude)AGENTS.md' \
     ':(exclude)docs/COURSE_PASS_*' ':(exclude)docs/PHASE1_SLICE_EXPECTATIONS.json' \
     ':(exclude)docs/VAULT_READINESS_V2.json' ':(exclude)docs/report-appendices' \
-    ':(exclude)backfill/repair_round.sh' ':(exclude)backfill/doc_created.json'  # empty
+    ':(exclude)backfill/repair_round.sh' ':(exclude)backfill/doc_created.json' \
+    ':(exclude)v3-upgrade.md'  # empty
 ```
 
 ## Environment
@@ -91,6 +95,14 @@ git diff experimental HEAD -- . ':(exclude)tests' ':(exclude)AGENTS.md' \
 
 - Flat module layout, one script per concern. Follow it; no packages or
   frameworks.
+- `catalog_audit.py` (wired into `whole_course.build_manifest`, so both
+  lanes hit it) fails a build when any file in the resources root is
+  uncatalogued, double-claimed, or an undeclared byte-identical copy.
+  Catalog schema (`docs/COURSES_V2.json`): per course `decks`,
+  `tutorials`, `tutorial_solutions`, `quizzes`, `exams`, `assignments`,
+  `readings`, `textbook`, `aliases`; global `_excluded` map with reasons.
+  Photos are legal only under quizzes/exams. The upgrade plan lives in
+  `v3-upgrade.md` (experimental only).
 - Two lanes, one set of gates. The CURRENT lane is V3 (theory-first),
   policy `docs/TEACHING_POLICY_V3.md`: `backfill/build_course_concepts.py`
   seeds page-truth caches from the v2 area (zero model calls) →
