@@ -21,10 +21,13 @@ It carries the pipeline modules, `bin/`, `requirements.txt`, `setup.sh`,
 `docs/COURSES_V2.json` and the two policy docs. It carries **no** tests,
 no `AGENTS.md`, no pass records/readiness report, no one-off scripts.
 
-`experimental` is the local development branch — everything above plus
+`experimental` is the development branch — everything above plus
 `tests/`, `AGENTS.md`, the pass records, the readiness/expectations
-records, `backfill/repair_round.sh`. It is **never pushed** (it has no
-upstream); the worktrees are `~/Work/SecondBrainPipelineV2` on `master`
+records, `backfill/repair_round.sh`. It is pushed to the same private
+remote so a second machine can pick it up (`git switch experimental`
+after a clone; `git pull --ff-only` on the other machine); `master` stays
+the only branch a clone inherits code from by default. The worktrees are
+`~/Work/SecondBrainPipelineV2` on `master`
 and `~/Work/SecondBrainPipelineV2-exp` on `experimental`.
 
 Publish by hand, from a clean `master` checkout, after the suite is green
