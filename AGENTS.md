@@ -81,12 +81,25 @@ git diff experimental HEAD -- . ':(exclude)tests' ':(exclude)AGENTS.md' \
 
 - Flat module layout, one script per concern. Follow it; no packages or
   frameworks.
-- The lane, in order: `whole_course.py` (page analysis) →
-  `author_prose_notes.py` (teaching notes, policy
-  `docs/TEACHING_POLICY_V2.md`) → `assess_prose_notes.py`/`slice_assess.py`
-  (SUPPORTED gate against page images) → `repair_prose_notes.py` (capped)
-  → `backfill/build_course_v2.py` (gates + publish; `bin/secondbrain-build
-  <COURSE>` wraps it) → `concept_linking.py` (model-judged links, policy
+- Two lanes, one set of gates. The CURRENT lane is V3 (theory-first),
+  policy `docs/TEACHING_POLICY_V3.md`: `backfill/build_course_concepts.py`
+  seeds page-truth caches from the v2 area (zero model calls) →
+  `build_spine.py` clusters every page into 25-45 concepts →
+  `coverage_audit.py` (deterministic, fails the build on an unassigned
+  page) → `author_concepts.py` authors one note per concept → the per-page
+  SUPPORTED gate, capped repairs, publish, enrichment and concept linking
+  are REUSED from `backfill/build_course_v2.py` → `study_plan.py` writes
+  the daily study plan. Finishing passes: `backfill/finish_publish.py
+  <COURSE>` (publish what a stalled run left) and `backfill/finish_course.py
+  <COURSE>` (`direct_assess` figure curation, `integrate_figures`,
+  `polish_cn`, `moc_metadata`, `connections`).
+- The V2 per-page lane is still live and is what feeds V3: `whole_course.py`
+  (page analysis) → `author_prose_notes.py` (policy
+  `docs/TEACHING_POLICY_V2.md`, superseded but kept as history) →
+  `assess_prose_notes.py`/`slice_assess.py` (SUPPORTED gate against page
+  images) → `repair_prose_notes.py` (capped) → `backfill/build_course_v2.py`
+  (gates + publish; `bin/secondbrain-build <COURSE>` wraps it) →
+  `concept_linking.py` (model-judged links, policy
   `docs/LINKING_POLICY_V2.md`; registry lives in the vault's `linking/`).
 - All model calls go through the existing clients
   (`gemini_client.py`/`providers.py`/`zai_client.py`) with their retry/
@@ -109,11 +122,13 @@ git diff experimental HEAD -- . ':(exclude)tests' ':(exclude)AGENTS.md' \
 
 ## Operational rules
 
-- One-off scripts live in `backfill/` and may be deleted when done. The V1
-  ones (`build_course_concepts`, `direct_assess`, `finish_course`,
-  `integrate_figures`, `moc_metadata`, `polish_cn`, ...) and the modules only
-  they used (`author_concepts`, `build_spine`, `coverage_audit`,
-  `study_plan`, `connections`) are gone — do not resurrect them.
+- One-off scripts live in `backfill/` and may be deleted when done — but
+  `build_course_concepts`, `finish_course`, `finish_publish`, `direct_assess`,
+  `integrate_figures`, `moc_metadata`, `polish_cn`, `mark_review`,
+  `apply_dag_spine`, `study_plan_all` and `reconcile_stale_receipts` are the
+  V3 lane's own scripts, not one-offs: check before deleting them. The
+  pre-V2 OCR backfill (`backfill/backfill.py`, `backfill/OCR_HANDOFF.md`) is
+  what was removed.
 - Cache expensive model outputs to disk; scope one-off scripts to the
   minimum pages/items that answer the question.
 - Agent-session supervision (`secondbrain-development.service` +

@@ -23,10 +23,13 @@ PDF deck ──► page analysis ──► teaching notes ──► SUPPORTED ga
 - **Page truth**: every note is judged against the original page *image*
   by the assessor; a note publishes only when all its pages are
   `SUPPORTED`. Repairs are capped and re-assessed.
-- **Teaching policy v2** ([docs/TEACHING_POLICY_V2.md](docs/TEACHING_POLICY_V2.md)):
-  notes answer *why*, figures teach how to read them, worked examples
-  are concrete, textbook passages are cited inline
-  (`MMDS.pdf p.212`).
+- **Teaching policy v3** ([docs/TEACHING_POLICY_V3.md](docs/TEACHING_POLICY_V3.md)):
+  theory-first concept notes — the unit of teaching is the concept from the
+  course's theory spine, not the slide page, and every taught page is
+  coverage-audited into exactly one concept. Slides are evidence. The
+  per-slide policy v2
+  ([docs/TEACHING_POLICY_V2.md](docs/TEACHING_POLICY_V2.md)) is kept as
+  history and still drives the per-page lane.
 - **Contract gate** ([verify_authored_contract.py](verify_authored_contract.py)):
   required sections, named sources, no template placeholders — all
   deterministic, no model calls.
@@ -72,6 +75,24 @@ Register the course in [docs/COURSES_V2.json](docs/COURSES_V2.json)
 bin/secondbrain-build CMM        # analysis → notes → gates → publish → links
 ```
 
+Two lanes share the gates and the vault:
+
+```bash
+# V3, the current lane: concepts from the theory spine
+backfill/build_course_concepts.py --course CMM
+backfill/finish_publish.py CMM      # publish what a stalled run left behind
+backfill/finish_course.py CMM       # figures, polish, MOCs, connections
+
+# V2, the per-page lane: one note per slide page; also builds the page-truth
+# caches the concept lane seeds from
+bin/secondbrain-build CMM
+```
+
+The concept lane seeds page-truth caches from the v2 area at zero model
+cost, clusters every page into 25-45 concepts, fails the build unless every
+taught page is assigned, and then reuses the per-page SUPPORTED gate, capped
+repairs, publish, enrichment and concept linking.
+
 Resumable by construction: reruns make **zero** model calls for work
 already done (`done.json`, `prose-authored.json`, the linking registry).
 Textbooks are indexed for retrieval grounding — never page-authored.
@@ -85,6 +106,10 @@ Textbooks are indexed for retrieval grounding — never page-authored.
 | `assess_prose_notes.py` / `slice_assess.py` | the SUPPORTED gate (page-image assessor) |
 | `backfill/build_course_v2.py` | the driver: stage → gates → publish per course |
 | `concept_linking.py` | model-judged linking (map/canon/join/judge/audit/inject) |
+| `backfill/build_course_concepts.py` | V3 driver: seed → spine → audit → author → gates → publish |
+| `build_spine.py` / `coverage_audit.py` | theory spine per course; every page assigned exactly once |
+| `author_concepts.py` | one theory-first note per concept |
+| `backfill/finish_course.py` / `finish_publish.py` | vault-side finishing passes |
 | `textbook_index.py` | textbook retrieval index |
 | `verify_authored_contract.py` | deterministic contract gate |
 | `vault_staging.py` / `protected_route.py` | staged, journaled vault writes |
