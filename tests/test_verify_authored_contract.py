@@ -11,8 +11,8 @@ import os
 import tempfile
 import unittest
 
-from verify_authored_contract import PLACEHOLDER, check_note
 import verify_authored_contract as vac
+from verify_authored_contract import PLACEHOLDER, check_note
 
 VALID_BODY = (
     "> [!abstract] A concept\n"
@@ -37,6 +37,12 @@ class PlaceholderLatexTests(unittest.TestCase):
     def test_real_placeholder_still_flagged(self):
         self.assertTrue(PLACEHOLDER.search(
             "The {student_name} fills this in."))
+
+    def test_numeric_brace_groups_are_set_notation(self):
+        """A leading digit means a set/math group, never a template token:
+        a slotted-ALOHA trace writes `slot 1: {1,2,3}; slot 4: {2}`."""
+        self.assertFalse(PLACEHOLDER.search(
+            "slot 1: {1,2,3}; slot 2: none; slot 3: {1,2}; slot 4: {2}"))
 
 
 class ContractGateTests(unittest.TestCase):
