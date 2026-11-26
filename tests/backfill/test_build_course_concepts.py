@@ -242,6 +242,74 @@ class ReviewerFindingTests(ConceptDriverTests):
                        callers=self._counting_callers(counters))
         self.assertEqual(counters, {"spine": 1, "author": 8})
 
+    def test_incremental_new_deck_extends_spine_and_authors_only_new_concepts(self):
+        os.environ["SECONDBRAIN_VAULT"] = self.vault
+        counters = {}
+        first = drv.run_course("TN", area=self.area, seed_from=self.src,
+                               callers=self._counting_callers(counters))
+        self.assertTrue(first["gates"]["ok"])
+        self.assertEqual(counters, {"spine": 1, "author": 8})
+
+        # Add a 3rd deck with 4 new pages to the V2 seed area
+        new_sha = "00000002" + "9" * 56
+        new_ids = []
+        for page in range(1, 5):
+            pid = f"sha256:{new_sha}:p{page:06d}"
+            new_ids.append(pid)
+            root = os.path.join(self.src, "stage", "proposals",
+                                f"TN-{new_sha[:8]}-{page:03d}-000")
+            os.makedirs(root)
+            payload = {"page_ids": [pid], "title": f"Link {page}",
+                       "central_question": "how does framing work?",
+                       "explanation": [{"text": "link layer mechanics"}],
+                       "figure_observations": [], "symbols": ["CRC"],
+                       "relationships": [], "teaching_interpretation": [],
+                       "prerequisites": [], "source_name": "TN_L3.pdf"}
+            with open(os.path.join(root, "proposal.md"), "w") as h:
+                h.write("---\ntitle: t\ncourse: TN\n---\n\n"
+                        + json.dumps(payload))
+            with open(os.path.join(root, "manifest.json"), "w") as h:
+                json.dump({"proposal_id": os.path.basename(root),
+                           "relative_path": f"01-Notes/Link {page}.md"}, h)
+        mpath = os.path.join(self.src, "course-manifest.json")
+        manifest = json.load(open(mpath))
+        manifest["sources"].append({
+            "file": "/abs/TN_L3.pdf", "document_sha256": new_sha,
+            "pages": [1, 2, 3, 4], "page_count": 4})
+        with open(mpath, "w") as h:
+            json.dump(manifest, h)
+        dpath = os.path.join(self.src, "done.json")
+        done = json.load(open(dpath))
+        for pid in new_ids:
+            done[pid] = {"status": "authored"}
+        with open(dpath, "w") as h:
+            json.dump(done, h)
+
+        def extend_spine(incoming_ids):
+            counters["extend_spine"] = counters.get("extend_spine", 0) + 1
+            self.assertEqual(set(incoming_ids), set(new_ids))
+            return build_spine.extend(
+                self.area, incoming_ids,
+                caller=lambda prompt: [{
+                    "concept_id": "unit-8",
+                    "canonical_title": "Unit 8 Link Layer",
+                    "assigned_slide_ids": ["P1", "P2", "P3", "P4"],
+                    "prerequisites": ["unit-7"],
+                }])
+
+        callers = {**self._counting_callers(counters),
+                   "extend_spine": extend_spine}
+        second = drv.run_course("TN", area=self.area, seed_from=self.src,
+                                callers=callers)
+        self.assertNotIn("refused", second, second.get("refused"))
+        self.assertTrue(second["gates"]["ok"])
+        self.assertEqual(counters, {"spine": 1, "extend_spine": 1, "author": 9})
+        self.assertEqual(second["stages"]["incremental_sync"]["new_pages"], 4)
+        slice_man = json.load(open(os.path.join(self.area, "slice-manifest.json")))
+        self.assertEqual(len(slice_man["sources"]), 3)
+        self.assertIn("Unit 8 Link Layer.md",
+                      os.listdir(os.path.join(self.vault, "01-Notes")))
+
     def test_repair_owner_is_the_concept_note(self):
         self._run_once()
         with open(os.path.join(

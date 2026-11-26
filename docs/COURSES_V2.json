@@ -78,7 +78,15 @@
       "CN_L17_Buffering_Subnets.pdf",
       "CN_L18_DHCP_NAT.pdf",
       "CN_L19_IPv6_Middleboxes.pdf",
-      "CN_L20_BGP_OSPF_ICMP.pdf"
+      "CN_L20_BGP_OSPF_ICMP.pdf",
+      "CN_L21_LinkLayer_Intro.pdf",
+      "CN_L22_Aloha_CSMA-CD.pdf",
+      "CN_L23_CSMA-CD_Problems.pdf",
+      "CN_L23_Ethernet.pdf",
+      "CN_L24_ARP_VLan.pdf",
+      "CN_L24_crcexample.pdf",
+      "CN_L25_AWebRequest.pdf",
+      "CN_L25_WirelessIntro_CSMA-CA.pdf"
     ],
     "tutorials": [
       "CN Section A Tutorial 1.pdf",

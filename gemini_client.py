@@ -15,6 +15,12 @@ import request_ledger
 _KEY_RE = re.compile(r"key=[^&\s\"']+")
 
 
+class ProviderExhaustedError(RuntimeError):
+    """Raised when every configured model/key is exhausted, cooling down,
+    or blocked by the circuit breaker -- callers should stop cleanly rather
+    than grinding through remaining items."""
+
+
 _keys = None
 _key_cycle = itertools.count()  # placeholder shape; replaced lazily in _get_keys
 _sticky_key_idx = 0
@@ -178,6 +184,8 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
     if _model_breaker_open(model):
         return None, (f"{model}: circuit breaker open (repeated 503s) "
                       "and the free key rotation is the only lane")
+    if all(_is_cooling_down(k, model) for k in keys):
+        return None, f"{model}: every free key is cooling down"
     key_idx = _sticky_key_idx if 0 <= _sticky_key_idx < len(keys) else 0
     if _is_cooling_down(keys[key_idx], model):
         for idx, candidate_key in enumerate(keys):
@@ -315,7 +323,8 @@ def _post(payload: dict, timeout: int = config.AI_TIMEOUT_S, models: list[str] |
         if result is not None:
             return result
         last_err = err
-    raise RuntimeError(f"Gemini call failed on every model/key: {last_err[:500] if last_err else 'unknown'}")
+    raise ProviderExhaustedError(
+        f"Gemini call failed on every model/key: {last_err[:500] if last_err else 'unknown'}")
 
 
 def _require_text(response: dict) -> "str | None":
@@ -808,8 +817,12 @@ def native_text_call(prompt: str, *, model: str | None = None,
             continue
         break
     if not failures:
-        raise RuntimeError(
+        raise ProviderExhaustedError(
             f"native call: every free key is cooling down for {model}")
+    if all(f.split(" ", 1)[0] in ("401", "403", "429", "503")
+           for f in failures):
+        raise ProviderExhaustedError(
+            f"native call failed for {model}: {'; '.join(failures)}")
     raise RuntimeError(
         f"native call failed for {model}: {'; '.join(failures)}")
 

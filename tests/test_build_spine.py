@@ -164,6 +164,74 @@ class BuildSpineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_spine.run(empty, caller=lambda p: [])
 
+    def test_short_page_ids_translated_to_canonical_hashes(self):
+        seen_prompts = []
+
+        def short_caller(prompt):
+            seen_prompts.append(prompt)
+            short_ids = [f"P{i}" for i in range(1, len(self.page_ids) + 1)]
+            chunks = [short_ids[i::8] for i in range(8)]
+            return [{"concept_id": f"unit-{i}",
+                     "canonical_title": f"Unit {i}",
+                     "assigned_slide_ids": chunk,
+                     "prerequisites": [f"unit-{i - 1}"] if i else []}
+                    for i, chunk in enumerate(chunks)]
+
+        syllabus = build_spine.run(self.area, caller=short_caller)
+        self.assertIn("- P1 [", seen_prompts[0])
+        self.assertNotIn("sha256:", seen_prompts[0])
+        assigned = {p for c in syllabus["concepts"]
+                    for p in c["assigned_slide_ids"]}
+        self.assertEqual(assigned, set(self.page_ids))
+
+    def test_secret_named_canonical_title_rejected(self):
+        def caller(prompt):
+            out = _caller_ok(self.page_ids)(prompt)
+            out[0]["canonical_title"] = "Token Passing MAC Protocol"
+            return out
+        with self.assertRaises(ValueError) as ctx:
+            build_spine.run(self.area, caller=caller)
+        self.assertIn("secret/excluded", str(ctx.exception))
+
+    def test_extend_clusters_only_new_pages_and_preserves_existing(self):
+        first = build_spine.run(self.area, caller=_caller_ok(self.page_ids))
+        # add a 3rd deck with 4 new pages
+        new_sha = "00000002" + "0" * 56
+        new_ids = []
+        for page in range(1, 5):
+            pid = f"sha256:{new_sha}:p{page:06d}"
+            new_ids.append(pid)
+            _stage_page(self.area, pid, "CN_L3.pdf", f"Link {page}",
+                        new_sha, page)
+        mpath = os.path.join(self.area, "course-manifest.json")
+        manifest = json.load(open(mpath))
+        manifest["sources"].append({
+            "file": "/abs/CN_L3.pdf", "document_sha256": new_sha,
+            "pages": [1, 2, 3, 4], "page_count": 4})
+        with open(mpath, "w") as h:
+            json.dump(manifest, h)
+
+        calls = []
+
+        def ext_caller(prompt):
+            calls.append(prompt)
+            return [{"concept_id": "link-layer",
+                     "canonical_title": "Link Layer Framing",
+                     "assigned_slide_ids": ["P1", "P2", "P3", "P4"],
+                     "prerequisites": ["unit-7"]}]
+
+        merged = build_spine.extend(self.area, caller=ext_caller)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("CN_L3.pdf", calls[0])
+        self.assertNotIn("CN_L1.pdf", calls[0])
+        self.assertEqual(len(merged["concepts"]), 9)
+        self.assertEqual(merged["concepts"][:8], first["concepts"])
+        self.assertEqual(merged["concepts"][8]["assigned_slide_ids"], new_ids)
+        # second extend makes zero calls
+        again = build_spine.extend(self.area, caller=ext_caller)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(again, merged)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -65,6 +65,8 @@ def _page_map_from_manifests(vault: str) -> dict[str, tuple[str, int]]:
         return out
     res = os.path.join(vault, "02-Resources")
     for _course, info in catalog.items():
+        if _course.startswith("_") or not isinstance(info, dict):
+            continue
         for deck in info.get("decks", []):
             path = os.path.join(res, deck)
             if not os.path.exists(path):

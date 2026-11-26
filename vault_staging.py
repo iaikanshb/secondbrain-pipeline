@@ -214,8 +214,19 @@ def _validate_marker(marker: dict, vault_id: tuple, stage_id: tuple,
     _validate_root_id(marker.get("stage_root_id"), "marker stage")
     if marker["vault_root_id"] != list(vault_id) \
             or marker["stage_root_id"] != list(stage_id):
+        v_old, s_old = marker["vault_root_id"], marker["stage_root_id"]
+        only_dev = (
+            marker.get("vault_root") == vault_path
+            and marker.get("stage_root") == stage_path
+            and v_old[1:] == list(vault_id)[1:]
+            and s_old[1:] == list(stage_id)[1:]
+        )
+        suffix = (
+            " (only st_dev changed -- e.g. btrfs remount; seed a fresh area "
+            "with --seed-from)" if only_dev else ""
+        )
         raise StagingError(
-            "stage root marker bound to different root identities")
+            "stage root marker bound to different root identities" + suffix)
     if marker.get("vault_root") != vault_path \
             or marker.get("stage_root") != stage_path:
         raise StagingError(

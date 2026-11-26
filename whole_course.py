@@ -33,10 +33,14 @@ sys.path.insert(0, HERE)
 
 import catalog_audit  # noqa: E402
 import config  # noqa: E402
+import gemini_client  # noqa: E402
 import protected_route  # noqa: E402
+import request_ledger  # noqa: E402
 import slice_assess  # noqa: E402
 import slice_author  # noqa: E402
 import slice_route  # noqa: E402
+import vault as _vault  # noqa: E402
+import vault_ownership as _vo  # noqa: E402
 import vault_staging as vs  # noqa: E402
 
 CATALOG_PATH = os.path.join(HERE, "docs", "COURSES_V2.json")
@@ -241,6 +245,12 @@ def run(course: str = "CMM", area: str = AREA, limit: int | None = None,
                 continue
             try:
                 section = slice_author.author_page(spec, page)
+            except (request_ledger.BudgetExceeded,
+                    gemini_client.ProviderExhaustedError):
+                # Quota/keys/budget exhausted: stop loudly without poisoning
+                # done.json with author_failed so the run stays cleanly
+                # resumable after switching keys or providers.
+                raise
             except Exception as exc:  # noqa: BLE001 -- one page must not stop the run
                 done[page_id] = {"status": "author_failed",
                                  "error": type(exc).__name__}
@@ -252,11 +262,14 @@ def run(course: str = "CMM", area: str = AREA, limit: int | None = None,
                 continue
             section["source_name"] = os.path.basename(spec["file"])
             sections.append(section)
+            raw_title = section.get("title") or f"Page {page}"
+            stage_title = _safe_stage_title(
+                raw_title, course, spec["document_sha256"], page)
             with patch_config(vault):
                 manifest_out = protected_route.stage_document(
                     source_name=section["source_name"], stage_root=stage,
                     proposal_namespace=f"{course}-{spec['document_sha256'][:8]}-{page:03d}",
-                    notes=[{"title": section.get("title") or f"Page {page}",
+                    notes=[{"title": stage_title,
                             "course": course, "tags": ["whole-course"],
                             "source": "", "created": "2026-01-01",
                             "status": "clean",
@@ -273,6 +286,17 @@ def run(course: str = "CMM", area: str = AREA, limit: int | None = None,
             processed += 1
     return {"course": course, "pages_done": len(done), "processed_now": processed,
             "sections": len(sections)}
+
+
+def _safe_stage_title(raw_title: str, course: str, sha: str, page: int) -> str:
+    """Deterministic safe staging filename for intermediate page-analysis
+    proposals when a slide title (e.g. 'Token Passing MAC') matches the
+    vault's SECRET_DIR guard. Preserves section['title'] in the JSON body."""
+    sanitized = _vault.sanitize_title(str(raw_title or ""))
+    if (not sanitized or sanitized == ".git"
+            or _vo.SECRET_DIR.search(sanitized + ".md")):
+        return f"{course} {sha[:8]} p{page}"
+    return raw_title
 
 
 class patch_config:
@@ -300,7 +324,8 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--course", default="CMM",
-                        choices=sorted(load_catalog()))
+                        choices=sorted(k for k in load_catalog()
+                                       if not k.startswith("_")))
     parser.add_argument("--area", default=AREA)
     parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args()

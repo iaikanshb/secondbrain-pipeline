@@ -108,6 +108,18 @@ class CircuitBreakerTests(unittest.TestCase):
         self.assertEqual(round(seen[2]), gemini_client._BREAKER_BASE_S * 4)
         self.assertEqual(round(seen[-1]), gemini_client._BREAKER_CAP_S)
 
+    def test_all_keys_cooling_fails_fast_with_provider_exhausted(self):
+        self._set_keys(["AIstudioFREEKEY01", "AIstudioFREEKEY02"])
+        for k in gemini_client._get_keys():
+            gemini_client._mark_cooldown(k, MODEL, 300)
+        calls = []
+        with patch("gemini_client.requests.post",
+                   lambda *a, **kw: calls.append(1) or _fake_resp(200)):
+            with self.assertRaises(gemini_client.ProviderExhaustedError) as ctx:
+                gemini_client._post({"contents": []})
+        self.assertEqual(len(calls), 0)
+        self.assertIn("cooling down", str(ctx.exception).lower())
+
 
 if __name__ == "__main__":
     unittest.main()
