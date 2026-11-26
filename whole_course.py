@@ -31,11 +31,16 @@ from typing import Any, Dict, List, Optional
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import catalog_audit  # noqa: E402
 import config  # noqa: E402
+import gemini_client  # noqa: E402
 import protected_route  # noqa: E402
+import request_ledger  # noqa: E402
 import slice_assess  # noqa: E402
 import slice_author  # noqa: E402
 import slice_route  # noqa: E402
+import vault as _vault  # noqa: E402
+import vault_ownership as _vo  # noqa: E402
 import vault_staging as vs  # noqa: E402
 
 CATALOG_PATH = os.path.join(HERE, "docs", "COURSES_V2.json")
@@ -45,7 +50,14 @@ DEFAULT_RESOURCES = os.path.expanduser(
 AREA = os.environ.get("COURSE_AREA", os.path.expanduser(
     "~/.local/state/secondbrain-development/whole-course"))
 
-_CATALOG_KEYS = {"decks", "textbook", "readings", "practice"}
+_CATALOG_KEYS = {"decks", "tutorials", "tutorial_solutions", "quizzes",
+                 "exams", "assignments", "readings", "textbook", "aliases"}
+# photos are in-class assessment shots; legal only where the vision-based
+# assessment map reads them (quizzes/exams), never as lecture material
+_PHOTO_EXTS = {".jpg", ".jpeg", ".png"}
+_ASSESSMENT_KEYS = {"quizzes", "exams"}
+_LIST_KEYS = ("tutorials", "tutorial_solutions", "quizzes", "exams",
+              "assignments", "readings")
 
 
 def resources_root() -> str:
@@ -68,27 +80,62 @@ def load_catalog(path: str = CATALOG_PATH) -> dict[str, dict[str, Any]]:
     if not isinstance(catalog, dict) or not catalog:
         raise ValueError(f"course catalog {path} must be a non-empty object")
     for course, spec in sorted(catalog.items()):
-        if not isinstance(spec, dict):
-            raise ValueError(f"catalog entry {course}: not an object")
-        unknown = sorted(set(spec) - _CATALOG_KEYS)
-        if unknown:
-            raise ValueError(f"catalog entry {course}: unknown keys {unknown}")
-        decks = spec.get("decks")
-        if not isinstance(decks, list) or not decks or \
-                not all(isinstance(d, str) and d for d in decks):
-            raise ValueError(f"catalog entry {course}: 'decks' must be a "
-                             "non-empty list of file names")
-        for key in ("readings", "practice"):
-            value = spec.get(key, [])
-            if not isinstance(value, list) or \
-                    not all(isinstance(d, str) and d for d in value):
-                raise ValueError(f"catalog entry {course}: '{key}' must be "
-                                 "a list of file names")
-        textbook = spec.get("textbook")
-        if textbook is not None and not isinstance(textbook, str):
-            raise ValueError(f"catalog entry {course}: 'textbook' must be a "
-                             "file name or null")
+        if course != catalog_audit.EXCLUDED_KEY:
+            _validate_course(course, spec)
+    excluded = catalog.get(catalog_audit.EXCLUDED_KEY)
+    if excluded is not None and (
+            not isinstance(excluded, dict) or not all(
+                isinstance(k, str) and isinstance(v, str)
+                for k, v in excluded.items())):
+        raise ValueError("catalog: '_excluded' must be a map of "
+                         "file name -> reason")
     return catalog
+
+
+def _validate_course(course: str, spec: Any) -> None:
+    """Shape validation of one course entry (extensions, key types).
+    Disk semantics -- existence, duplicates, aliases -- are
+    catalog_audit's job."""
+    if not isinstance(spec, dict):
+        raise ValueError(f"catalog entry {course}: not an object")
+    unknown = sorted(set(spec) - _CATALOG_KEYS)
+    if unknown:
+        raise ValueError(f"catalog entry {course}: unknown keys {unknown}")
+    decks = spec.get("decks")
+    if not isinstance(decks, list) or not decks or \
+            not all(isinstance(d, str) and d for d in decks):
+        raise ValueError(f"catalog entry {course}: 'decks' must be a "
+                         "non-empty list of file names")
+    for d in decks:
+        if os.path.splitext(d)[1].lower() != ".pdf":
+            raise ValueError(f"catalog entry {course}: deck {d!r} is "
+                             "not a .pdf (pptx ingestion is not "
+                             "wired yet)")
+    for key in _LIST_KEYS:
+        value = spec.get(key, [])
+        if not isinstance(value, list) or \
+                not all(isinstance(d, str) and d for d in value):
+            raise ValueError(f"catalog entry {course}: '{key}' must be "
+                             "a list of file names")
+        for d in value:
+            ext = os.path.splitext(d)[1].lower()
+            if ext != ".pdf" and not (key in _ASSESSMENT_KEYS
+                                      and ext in _PHOTO_EXTS):
+                raise ValueError(
+                    f"catalog entry {course}: {key} entry {d!r} must be "
+                    "a .pdf"
+                    + (" or a photo (.jpg/.jpeg/.png)"
+                       if key in _ASSESSMENT_KEYS else ""))
+    aliases = spec.get("aliases", {})
+    if not isinstance(aliases, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) and k and v
+            for k, v in aliases.items()):
+        raise ValueError(f"catalog entry {course}: 'aliases' must be "
+                         "a map of file name -> catalogued file name")
+    textbook = spec.get("textbook")
+    if textbook is not None and not isinstance(textbook, str):
+        raise ValueError(f"catalog entry {course}: 'textbook' must be a "
+                         "file name or null")
 
 
 def course_decks(course: str,
@@ -120,6 +167,11 @@ def build_manifest(course: str, area: str,
         raise ValueError(f"unknown course {course!r}: not in {CATALOG_PATH} "
                          f"(known: {sorted(catalog)})")
     resources = resources_root()
+    report = catalog_audit.audit(catalog, resources)
+    if not report["ok"]:
+        # loud and actionable: the audit names every file to fix
+        raise ValueError("catalog audit failed for "
+                         f"{resources}: {json.dumps(report, sort_keys=True)}")
     sources = []
     for name in catalog[course]["decks"]:
         path = os.path.join(resources, name)
@@ -193,6 +245,12 @@ def run(course: str = "CMM", area: str = AREA, limit: int | None = None,
                 continue
             try:
                 section = slice_author.author_page(spec, page)
+            except (request_ledger.BudgetExceeded,
+                    gemini_client.ProviderExhaustedError):
+                # Quota/keys/budget exhausted: stop loudly without poisoning
+                # done.json with author_failed so the run stays cleanly
+                # resumable after switching keys or providers.
+                raise
             except Exception as exc:  # noqa: BLE001 -- one page must not stop the run
                 done[page_id] = {"status": "author_failed",
                                  "error": type(exc).__name__}
@@ -204,11 +262,14 @@ def run(course: str = "CMM", area: str = AREA, limit: int | None = None,
                 continue
             section["source_name"] = os.path.basename(spec["file"])
             sections.append(section)
+            raw_title = section.get("title") or f"Page {page}"
+            stage_title = _safe_stage_title(
+                raw_title, course, spec["document_sha256"], page)
             with patch_config(vault):
                 manifest_out = protected_route.stage_document(
                     source_name=section["source_name"], stage_root=stage,
                     proposal_namespace=f"{course}-{spec['document_sha256'][:8]}-{page:03d}",
-                    notes=[{"title": section.get("title") or f"Page {page}",
+                    notes=[{"title": stage_title,
                             "course": course, "tags": ["whole-course"],
                             "source": "", "created": "2026-01-01",
                             "status": "clean",
@@ -225,6 +286,17 @@ def run(course: str = "CMM", area: str = AREA, limit: int | None = None,
             processed += 1
     return {"course": course, "pages_done": len(done), "processed_now": processed,
             "sections": len(sections)}
+
+
+def _safe_stage_title(raw_title: str, course: str, sha: str, page: int) -> str:
+    """Deterministic safe staging filename for intermediate page-analysis
+    proposals when a slide title (e.g. 'Token Passing MAC') matches the
+    vault's SECRET_DIR guard. Preserves section['title'] in the JSON body."""
+    sanitized = _vault.sanitize_title(str(raw_title or ""))
+    if (not sanitized or sanitized == ".git"
+            or _vo.SECRET_DIR.search(sanitized + ".md")):
+        return f"{course} {sha[:8]} p{page}"
+    return raw_title
 
 
 class patch_config:
@@ -252,7 +324,8 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--course", default="CMM",
-                        choices=sorted(load_catalog()))
+                        choices=sorted(k for k in load_catalog()
+                                       if not k.startswith("_")))
     parser.add_argument("--area", default=AREA)
     parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args()

@@ -1,4 +1,9 @@
 {
+  "_excluded": {
+    "L0.pdf": "origin unclear - not matched to any course offering yet",
+    "Quiz 1 2024.pdf": "past-year quiz, not this offering's assessment set",
+    "transmission_rate_physics_text_focused.pdf": "reference text, not course-assigned material"
+  },
   "CMM": {
     "decks": [
       "L0 (CMM).pdf",
@@ -11,14 +16,20 @@
       "CMM_L7.pdf",
       "CMM_L8.pdf"
     ],
-    "textbook": "CMM_Book.pdf",
+    "tutorials": [],
+    "tutorial_solutions": [],
+    "quizzes": [],
+    "exams": [],
+    "assignments": [
+      "CMM_Assignment_1 - Monsoon, 2026.pdf"
+    ],
     "readings": [
       "CMM_bhi007 1243..1249 - Calvo-Merino, Glaser, Grezes, Passingham, & Haggard, 2005.pdf",
       "CMM_goodalemilner_1992.pdf",
       "wittgenstein - selections.pdf",
       "Introduction to Cognitive Neuroscience - introduction-to-cognitive-neuroscience-1.pdf"
     ],
-    "practice": []
+    "textbook": "CMM_Book.pdf"
   },
   "BDA": {
     "decks": [
@@ -30,15 +41,20 @@
       "BDA_L6.pdf",
       "BDA_L7.pdf"
     ],
-    "textbook": "MMDS.pdf",
+    "tutorials": [],
+    "tutorial_solutions": [],
+    "quizzes": [
+      "BDA_QUIZ1.pdf"
+    ],
+    "exams": [],
+    "assignments": [
+      "BDA_Assignment1_MapReduce_Spark_DuckDB.pdf"
+    ],
     "readings": [
       "Map-Reduce_paper.pdf",
       "HDFS-paper.pdf"
     ],
-    "practice": [
-      "BDA_QUIZ1.pdf",
-      "BDA_Assignment1_MapReduce_Spark_DuckDB.pdf"
-    ]
+    "textbook": "MMDS.pdf"
   },
   "CN": {
     "decks": [
@@ -63,20 +79,35 @@
       "CN_L18_DHCP_NAT.pdf",
       "CN_L19_IPv6_Middleboxes.pdf",
       "CN_L20_BGP_OSPF_ICMP.pdf",
-      "CN_Tutorial6.pdf",
-      "CN_Tutorial7.pdf"
+      "CN_L21_LinkLayer_Intro.pdf",
+      "CN_L22_Aloha_CSMA-CD.pdf",
+      "CN_L23_CSMA-CD_Problems.pdf",
+      "CN_L23_Ethernet.pdf",
+      "CN_L24_ARP_VLan.pdf",
+      "CN_L24_crcexample.pdf",
+      "CN_L25_AWebRequest.pdf",
+      "CN_L25_WirelessIntro_CSMA-CA.pdf"
     ],
-    "textbook": "Computer Networking A Top-Down Approach, 8th Edition by James F. Kurose, Keith W. Ross-Pearson-9780136681557.pdf",
-    "readings": [],
-    "practice": [
+    "tutorials": [
       "CN Section A Tutorial 1.pdf",
       "CN TUTORIAL 2 25 August 2026.pdf",
       "CN_Tutorial3.pdf",
       "CN_Tutorial4.pdf",
-      "CN_MIDSEM.pdf",
-      "CN_SEC_A__QUIZ_1_SOLUTION.pdf",
+      "CN_Tutorial6.pdf",
+      "CN_Tutorial7.pdf"
+    ],
+    "tutorial_solutions": [],
+    "quizzes": [
+      "CN_SEC_A__QUIZ_1_SOLUTION.pdf"
+    ],
+    "exams": [
+      "CN_MIDSEM.pdf"
+    ],
+    "assignments": [
       "CN_Assignment_1.pdf"
-    ]
+    ],
+    "readings": [],
+    "textbook": "Computer Networking A Top-Down Approach, 8th Edition by James F. Kurose, Keith W. Ross-Pearson-9780136681557.pdf"
   },
   "EML": {
     "decks": [
@@ -88,12 +119,17 @@
       "EML_Lectures10-11.pdf",
       "EML_SCAD.pdf"
     ],
-    "textbook": "Econometrics with Machine Learning.pdf",
-    "readings": [],
-    "practice": [
-      "EML_Assignment1.pdf",
+    "tutorials": [],
+    "tutorial_solutions": [],
+    "quizzes": [],
+    "exams": [
       "EML_mid-sem_2025.pdf"
-    ]
+    ],
+    "assignments": [
+      "EML_Assignment1.pdf"
+    ],
+    "readings": [],
+    "textbook": "Econometrics with Machine Learning.pdf"
   },
   "EVS": {
     "decks": [
@@ -101,10 +137,14 @@
       "EVS_L1.pdf",
       "EVS_L2.pdf"
     ],
-    "textbook": "EVS_Intro_to_env.pdf",
-    "readings": [],
-    "practice": [
+    "tutorials": [],
+    "tutorial_solutions": [],
+    "quizzes": [],
+    "exams": [],
+    "assignments": [
       "EVS_A1.pdf"
-    ]
+    ],
+    "readings": [],
+    "textbook": "EVS_Intro_to_env.pdf"
   }
 }

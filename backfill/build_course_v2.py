@@ -217,6 +217,60 @@ def seed_area(src: str, dst: str) -> dict[str, Any]:
     return {"source": src, "copied": copied}
 
 
+def sync_seed_area(src: str, dst: str) -> dict[str, Any]:
+    """Incrementally copy new page-truth caches and non-prose proposals from
+    `src` into an existing `dst` area (used when new decks are added to a
+    course). Preserves all existing entries and concept proposals in `dst`."""
+    import shutil
+    src, dst = os.path.expanduser(src), os.path.expanduser(dst)
+    if not os.path.isdir(src) or not os.path.isdir(dst):
+        raise ValueError(f"sync_seed_area requires existing dirs: {src} -> {dst}")
+    copied_proposals = 0
+    src_props = os.path.join(src, "stage", "proposals")
+    dst_props = os.path.join(dst, "stage", "proposals")
+    if os.path.isdir(src_props):
+        _makedirs(dst_props)
+        for name in sorted(os.listdir(src_props)):
+            if name.endswith("-prose"):
+                continue
+            s = os.path.join(src_props, name)
+            d = os.path.join(dst_props, name)
+            if os.path.isdir(s) and not os.path.exists(d):
+                shutil.copytree(s, d)
+                copied_proposals += 1
+    src_done = _load(os.path.join(src, "done.json"), {}) or {}
+    dst_done = _load(os.path.join(dst, "done.json"), {}) or {}
+    new_done = 0
+    for pid, rec in src_done.items():
+        if pid not in dst_done:
+            dst_done[pid] = rec
+            new_done += 1
+    if new_done:
+        _dump(os.path.join(dst, "done.json"), dst_done)
+    src_secs = _load(os.path.join(src, "authored-sections.json"), []) or []
+    dst_secs = _load(os.path.join(dst, "authored-sections.json"), []) or []
+    seen_pids = {
+        str((s.get("page_ids") or [""])[0])
+        for s in dst_secs if isinstance(s, dict) and s.get("page_ids")}
+    new_secs = 0
+    for sec in src_secs:
+        if not isinstance(sec, dict):
+            continue
+        pid = str((sec.get("page_ids") or [""])[0])
+        if pid and pid not in seen_pids:
+            dst_secs.append(sec)
+            seen_pids.add(pid)
+            new_secs += 1
+    if new_secs:
+        _dump(os.path.join(dst, "authored-sections.json"), dst_secs)
+    src_manifest = os.path.join(src, "course-manifest.json")
+    dst_manifest = os.path.join(dst, "course-manifest.json")
+    if os.path.exists(src_manifest):
+        shutil.copyfile(src_manifest, dst_manifest)
+    return {"source": src, "copied_proposals": copied_proposals,
+            "new_done": new_done, "new_sections": new_secs}
+
+
 # --------------------------------------------------------------------------
 # manifest / page helpers
 # --------------------------------------------------------------------------
@@ -270,12 +324,15 @@ def ensure_slice_manifest(area: str) -> bool:
     (pure file op) and leave an existing slice-manifest.json untouched.
     """
     slice_path = os.path.join(area, "slice-manifest.json")
-    if os.path.exists(slice_path):
-        return False
     course = _load(os.path.join(area, "course-manifest.json"), {}) or {}
     sources = course.get("sources") or []
     if not sources:
         return False
+    if os.path.exists(slice_path):
+        existing = _load(slice_path, {}) or {}
+        if (existing.get("derived_from") != "course-manifest.json"
+                or existing.get("sources") == sources):
+            return False
     _dump(slice_path, {"schema": "secondbrain-slice-manifest/1",
                        "name": course.get("name") or course.get("course") or "course",
                        "sources": sources,

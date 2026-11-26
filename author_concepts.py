@@ -35,6 +35,7 @@ import config
 import connections
 import gemini_client
 import merge_topic_proposals as mtp
+import request_ledger
 import vault
 
 DRILL_MARKERS = ("tutorial", "quiz", "assignment", "midsem", "solution")
@@ -205,6 +206,9 @@ def run(area: str, limit: int = 10 ** 6,
         prompt = concept_prompt(area, concept, records)
         try:
             body = (caller or gemini_client.native_text_call)(prompt)
+        except (request_ledger.BudgetExceeded,
+                gemini_client.ProviderExhaustedError):
+            raise
         except RuntimeError as exc:
             print(f"author_failed {cid}: {str(exc)[:120]}", flush=True)
             continue

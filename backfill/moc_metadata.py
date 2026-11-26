@@ -27,8 +27,12 @@ def _courses_from_catalog(catalog: dict, deck: str) -> str | None:
     was being processed, which mislabelled 15 CN deck MOCs as EVS."""
     stem = os.path.splitext(deck)[0]
     for course, spec in catalog.items():
-        names = list(spec.get("decks") or []) + [spec.get("textbook") or ""] \
-            + list(spec.get("readings") or []) + list(spec.get("practice") or [])
+        if course.startswith("_") or not isinstance(spec, dict):
+            continue
+        names = [spec.get("textbook") or ""] + list((spec.get("aliases") or {}).keys())
+        for key in ("decks", "tutorials", "tutorial_solutions", "quizzes",
+                    "exams", "assignments", "readings", "practice"):
+            names.extend(spec.get(key) or [])
         if any(os.path.splitext(str(n))[0] == stem for n in names if n):
             return str(course)
     return None

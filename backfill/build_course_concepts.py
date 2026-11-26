@@ -40,8 +40,9 @@ import study_plan
 from build_course_v2 import (  # noqa: E402 -- the reused lane
     FRESH_VAULT_ENV, _modules, _winners, ensure_slice_manifest,
     gate_contract, gate_dangling_links, gate_supported_pages,
-    publish_winners, repair_stage, seed_area, default_area as v2_area,
-    reconcile_prose_orphans, backfill_relative_paths)
+    publish_winners, repair_stage, seed_area, sync_seed_area,
+    default_area as v2_area, reconcile_prose_orphans,
+    backfill_relative_paths)
 
 STATE = os.path.expanduser("~/.local/state/secondbrain-development")
 FRONTMATTER_COURSE = re.compile(r"^course:\s*(\S+)", re.M)
@@ -172,6 +173,7 @@ def run_course(course: str = "CN", area: str | None = None,
 
     defaults = {
         "spine": lambda: build_spine.run(area),
+        "extend_spine": lambda new_ids: build_spine.extend(area, new_ids),
         "author": lambda: author_concepts.run(area),
         # keyword form: repair_stage re-assesses with callers["assess"](area=...)
         "assess": _default_assess,
@@ -187,7 +189,8 @@ def run_course(course: str = "CN", area: str | None = None,
         "area": area, "stages": {}}
 
     # ---- seed + spine + coverage
-    if not os.path.exists(os.path.join(area, "syllabus-manifest.json")):
+    syllabus_path = os.path.join(area, "syllabus-manifest.json")
+    if not os.path.exists(syllabus_path):
         seed_area(seed_from, area)
         # seed_area copies the page-truth caches but not the manifest (the
         # v2 lane rebuilds it; this lane reads the seeded course as-is)
@@ -196,6 +199,35 @@ def run_course(course: str = "CN", area: str | None = None,
         if not os.path.exists(manifest_dst) and os.path.exists(manifest_src):
             import shutil
             shutil.copyfile(manifest_src, manifest_dst)
+    elif (os.path.isdir(seed_from)
+          and os.path.exists(os.path.join(seed_from, "course-manifest.json"))
+          and os.path.exists(os.path.join(area, "course-manifest.json"))):
+        # Incremental course update: if seed_from gained new decks/pages
+        # (strict superset), sync only the new page-truth caches and extend
+        # the spine over the unassigned new pages without touching existing
+        # concepts or burning quota on unchanged pages.
+        def _manifest_ids(path: str) -> set[str]:
+            m = json.load(open(path, encoding="utf-8"))
+            return {f"sha256:{s['document_sha256']}:p{p:06d}"
+                    for s in m.get("sources") or []
+                    for p in s.get("pages") or []}
+        src_ids = _manifest_ids(os.path.join(seed_from, "course-manifest.json"))
+        dst_ids = _manifest_ids(os.path.join(area, "course-manifest.json"))
+        if src_ids > dst_ids:
+            sync_info = sync_seed_area(seed_from, area)
+            syl_cur = json.load(open(syllabus_path, encoding="utf-8"))
+            assigned = {p for c in syl_cur.get("concepts") or []
+                        for p in c.get("assigned_slide_ids") or []}
+            done_path = os.path.join(area, "done.json")
+            done_cur = (json.load(open(done_path, encoding="utf-8"))
+                        if os.path.exists(done_path) else {})
+            blank = {p for p, v in done_cur.items()
+                     if isinstance(v, dict) and v.get("status") == "blank"}
+            new_non_blank = sorted(src_ids - assigned - blank)
+            if new_non_blank:
+                callers["extend_spine"](new_non_blank)
+            summary["stages"]["incremental_sync"] = {
+                **sync_info, "new_pages": len(new_non_blank)}
     syllabus = callers["spine"]()
     summary["stages"]["spine"] = {"concepts": len(syllabus["concepts"])}
     coverage = coverage_audit.audit(area)
