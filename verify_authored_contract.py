@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from typing import Any, Dict, List
+from typing import Any
 
 import merge_topic_proposals as mtp
 
@@ -34,9 +34,13 @@ AREA = mtp.AREA
 # <br>, <sub>, <sup>, <em>, <strong> are Obsidian-legitimate HTML in
 # tables/math, not template leftovers -- the free-structure concept notes
 # use them routinely (the 2026-11-04 false positives)
+# A brace group starting with a digit is set notation, not a template
+# token: a slotted-ALOHA trace writes `slot 1: {1,2,3}; slot 4: {2}` and a
+# {2} there is a station set (the 2026-11-27 CN false positive).
 _HTML_TAGS = r"br|sub|sup|em|strong|b|i|u|code|span|mark|kbd"
-PLACEHOLDER = re.compile(r"(?<![\\A-Za-z}_^])\{\w+\}|\[TODO\]|\bTODO\b"
-                          rf"|<(?!{_HTML_TAGS}>)[a-z_]{{2,20}}>", re.I)
+PLACEHOLDER = re.compile(
+    r"(?<![\\A-Za-z}_^])\{[A-Za-z_]\w*\}|\[TODO\]|\bTODO\b"
+    rf"|<(?!{_HTML_TAGS}>)[a-z_]{{2,20}}>", re.I)
 # verbatim spans: inline code (`...`) and quoted tokens ("...").  Protocol
 # notation the slide itself uses -- `If-modified-since: <date>`,
 # `<CR><LF>`, "<file>" -- is carried verbatim under teaching policy V2 and
@@ -49,13 +53,32 @@ def _without_verbatim_spans(text: str) -> str:
     return _VERBATIM_SPAN.sub(" ", text)
 
 
-def check_note(area: str, proposal_id: str) -> Dict[str, Any]:
+class ContractError(RuntimeError):
+    """A staged proposal cannot be read: the gate must not guess."""
+
+
+def _read_json(path: str) -> Any:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise ContractError(f"cannot read {path}: {exc}") from exc
+
+
+def _read_text(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    except OSError as exc:
+        raise ContractError(f"cannot read {path}: {exc}") from exc
+
+
+def check_note(area: str, proposal_id: str) -> dict[str, Any]:
     root = os.path.join(area, "stage", "proposals", proposal_id)
-    manifest = json.load(open(os.path.join(root, "manifest.json"),
-                              encoding="utf-8"))
+    manifest = _read_json(os.path.join(root, "manifest.json"))
     frontmatter, body = mtp.split_document(
-        open(os.path.join(root, "proposal.md"), encoding="utf-8").read())
-    problems: List[str] = []
+        _read_text(os.path.join(root, "proposal.md")))
+    problems: list[str] = []
     text = body.strip()
     if text.startswith("{"):
         problems.append("the body is a JSON record, not prose")
@@ -77,10 +100,14 @@ def check_note(area: str, proposal_id: str) -> Dict[str, Any]:
             "problems": problems}
 
 
-def run(area: str = AREA) -> Dict[str, Any]:
+def run(area: str = AREA) -> dict[str, Any]:
     root = os.path.join(area, "stage", "proposals")
-    notes: List[Dict[str, Any]] = []
-    for name in sorted(os.listdir(root)):
+    try:
+        names = sorted(os.listdir(root))
+    except OSError as exc:
+        raise ContractError(f"cannot list {root}: {exc}") from exc
+    notes: list[dict[str, Any]] = []
+    for name in names:
         if name.endswith("-prose"):
             notes.append(check_note(area, name))
     failing = [note for note in notes if note["problems"]]
@@ -88,8 +115,11 @@ def run(area: str = AREA) -> Dict[str, Any]:
               "notes": len(notes), "failing": len(failing),
               "detail": notes}
     out = os.path.join(area, "authored-contract.json")
-    with open(out, "w", encoding="utf-8") as handle:
-        json.dump(record, handle, indent=1, sort_keys=True)
+    try:
+        with open(out, "w", encoding="utf-8") as handle:
+            json.dump(record, handle, indent=1, sort_keys=True)
+    except OSError as exc:
+        raise ContractError(f"cannot write {out}: {exc}") from exc
     return {"notes": len(notes), "failing": len(failing),
             "failures": [{"proposal_id": n["proposal_id"],
                            "relative_path": n["relative_path"],
