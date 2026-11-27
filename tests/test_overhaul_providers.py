@@ -194,6 +194,54 @@ class OverhaulProvidersTests(unittest.TestCase):
         self.assertIn("[[L1.pdf#page=1|L1 p.1]]", fixed_text)
         self.assertIn("[[L1.pdf#page=2|L1 p.2]]", fixed_text)
         self.assertIn("- Textbook: Kurose p.10", fixed_text)
+
+    def test_synthesize_mocs_indexes_all_decks_with_spaces_commas_and_preserves_fm(self):
+        vault = Path(self.tmp.name) / "vault_mocs"
+        notes = vault / "01-Notes"
+        mocs = vault / "05-MOCs"
+        notes.mkdir(parents=True)
+        mocs.mkdir(parents=True)
+        (notes / "IPv6 Note.md").write_text(
+            "---\n"
+            "title: IPv6 Note\n"
+            "source:\n"
+            "- CN_L18_DHCP_NAT.pdf\n"
+            "decks: [CN_L18_DHCP_NAT.pdf, CN_L19_IPv6_Middleboxes.pdf]\n"
+            "---\n\nBody.\n",
+            encoding="utf-8",
+        )
+        (notes / "RDT Note.md").write_text(
+            "---\n"
+            "title: RDT Note\n"
+            "source:\n"
+            "- CN_L11-RDT-bit error.pdf\n"
+            "decks: [CN_L11-RDT-bit error.pdf, CN_L12- RDT-loss, GBN.pdf]\n"
+            "---\n\nBody.\n",
+            encoding="utf-8",
+        )
+        # Pre-populate frontmatter on an existing MOC and Course Index
+        (mocs / "CN_L18_DHCP_NAT MOC.md").write_text(
+            "---\ntitle: CN_L18_DHCP_NAT MOC\ncourse: CN\n---\n\nold\n",
+            encoding="utf-8",
+        )
+        (mocs / "Course Index.md").write_text(
+            "---\ntitle: Course Index\ncourse: multi\n---\n\nold\n",
+            encoding="utf-8",
+        )
+
+        count = link_enrichment.synthesize_mocs(str(vault))
+        self.assertEqual(count, 5)  # 4 deck MOCs + Course Index
+        self.assertTrue((mocs / "CN_L19_IPv6_Middleboxes MOC.md").exists())
+        self.assertTrue((mocs / "CN_L11-RDT-bit error MOC.md").exists())
+        self.assertTrue((mocs / "CN_L12- RDT-loss, GBN MOC.md").exists())
+        self.assertFalse((mocs / "GBN MOC.md").exists())
+        l18 = (mocs / "CN_L18_DHCP_NAT MOC.md").read_text(encoding="utf-8")
+        self.assertTrue(l18.startswith("---\ntitle: CN_L18_DHCP_NAT MOC\ncourse: CN\n---\n\n"))
+        self.assertEqual(l18.count("[[IPv6 Note]]"), 1)
+        idx = (mocs / "Course Index.md").read_text(encoding="utf-8")
+        self.assertTrue(idx.startswith("---\ntitle: Course Index\ncourse: multi\n---\n\n"))
+        self.assertIn("[[CN_L19_IPv6_Middleboxes MOC]]", idx)
+        self.assertIn("[[CN_L12- RDT-loss, GBN MOC]]", idx)
     # -- key-tier hardening helpers -----------------------------------
     def _write_policy(self, *, pin_key: str = "", **overrides):
         data = {

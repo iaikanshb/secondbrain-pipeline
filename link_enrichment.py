@@ -251,20 +251,64 @@ def embed_figures(text: str, embeds: list[str]) -> str:
 
 # --- MOC synthesis -----------------------------------------------------------
 
+def _split_pdf_list(raw: str) -> list[str]:
+    """Split a comma-separated list of PDF names after `.pdf` only, so
+    filenames containing spaces or commas (e.g. `CN_L12- RDT-loss, GBN.pdf`)
+    stay intact."""
+    out: list[str] = []
+    for part in re.split(r"(?<=\.pdf)\s*,\s*", raw, flags=re.I):
+        item = part.strip().strip("\"'")
+        if item.lower().endswith(".pdf"):
+            out.append(item)
+    return out
+
+
 def _note_meta(path: str) -> dict[str, Any]:
     meta: dict[str, Any] = {"title": os.path.basename(path)[:-3],
-                            "source": "", "path": path}
-    head = _safe_read(path)[:2000]
+                            "source": "", "sources": [], "path": path}
+    head = _safe_read(path)[:2500]
     m = _FRONTMATTER.match(head)
     if not m:
         return meta
-    title = re.search(r'^title:\s*"?(.+?)"?\s*$', m.group(0), re.M)
+    fm = m.group(0)
+    title = re.search(r'^title:\s*"?(.+?)"?\s*$', fm, re.M)
     if title:
         meta["title"] = title.group(1).strip()
-    sources = re.findall(r"-\s*(\S+\.pdf)", m.group(0))
-    if sources:
-        meta["source"] = sources[0]
+    seen: list[str] = []
+    for item in re.findall(r"^\s*-\s+(.+?\.pdf)\s*$", fm, re.M | re.I):
+        name = os.path.basename(item.strip().strip("\"'"))
+        if name and name not in seen:
+            seen.append(name)
+    dm = re.search(r"^decks:\s*\[([^\]]*)\]", fm, re.M)
+    if dm:
+        for item in _split_pdf_list(dm.group(1)):
+            name = os.path.basename(item)
+            if name and name not in seen:
+                seen.append(name)
+    if seen:
+        meta["sources"] = seen
+        meta["source"] = seen[0]
     return meta
+
+
+def _write_moc_preserving_frontmatter(dest: str, body: str) -> bool:
+    """Write a synthesized MOC body while preserving any YAML frontmatter
+    already added by moc_metadata.py. Returns True when written or current."""
+    existing = _safe_read(dest)
+    fm_prefix = ""
+    existing_body = existing
+    m = _FRONTMATTER.match(existing)
+    if m:
+        fm_prefix = m.group(0).rstrip("\n") + "\n\n"
+        existing_body = existing[m.end():].lstrip("\n")
+    if existing_body == body:
+        return True
+    try:
+        with open(dest, "w", encoding="utf-8") as fh:
+            fh.write(fm_prefix + body)
+        return True
+    except OSError:
+        return False
 
 
 def synthesize_mocs(vault: str) -> int:
@@ -281,8 +325,10 @@ def synthesize_mocs(vault: str) -> int:
         meta["basename"] = os.path.basename(meta["path"])[:-3]
     by_deck: dict[str, list[dict[str, Any]]] = {}
     for meta in metas:
-        if meta["source"]:
-            by_deck.setdefault(meta["source"], []).append(meta)
+        decks = meta.get("sources") or ([meta["source"]] if meta["source"] else [])
+        for deck in dict.fromkeys(decks):
+            if deck:
+                by_deck.setdefault(deck, []).append(meta)
     written = 0
     for deck, group in sorted(by_deck.items()):
         moc = f"## {deck[:-4]} — notes\n\n"
@@ -291,23 +337,14 @@ def synthesize_mocs(vault: str) -> int:
             t = meta["title"]
             moc += f"- [[{b}|{t}]]\n" if b != t else f"- [[{b}]]\n"
         dest = os.path.join(mocs_dir, f"{deck[:-4]} MOC.md")
-        if _safe_read(dest) != moc:
-            try:
-                with open(dest, "w", encoding="utf-8") as fh:
-                    fh.write(moc)
-            except OSError:
-                continue
-        written += 1
+        if _write_moc_preserving_frontmatter(dest, moc):
+            written += 1
     index = "# Course index\n\n"
     for deck in sorted(by_deck):
         index += f"- [[{deck[:-4]} MOC]]\n"
     dest = os.path.join(mocs_dir, "Course Index.md")
-    if _safe_read(dest) != index:
-        try:
-            with open(dest, "w", encoding="utf-8") as fh:
-                fh.write(index)
-        except OSError:
-            return written
+    if not _write_moc_preserving_frontmatter(dest, index):
+        return written
     return written + 1
 
 
