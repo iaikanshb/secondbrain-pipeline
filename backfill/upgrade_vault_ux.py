@@ -316,7 +316,10 @@ def _extract_qa_and_drill(body: str) -> tuple[tuple[str, str] | None, tuple[str,
             s = "\n".join(s_lines).strip()
             if p and s:
                 if is_injected:
-                    if fallback_drill is None:
+                    if (
+                        fallback_drill is None
+                        and not s.lower().startswith("worked solution is on the lecture slide")
+                    ):
                         fallback_drill = (title, p, s)
                 else:
                     drill = (title, p, s)
