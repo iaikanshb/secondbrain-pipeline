@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import config
 import gemini_client
 import opencode_client
 import request_ledger
@@ -167,6 +168,56 @@ class BudgetEnforcementTests(unittest.TestCase):
             # 0.95 + 0.02 <= 1.00 -> allowed!
             spent = request_ledger.enforce_paid_budget(estimated_usd=0.02)
             self.assertAlmostEqual(spent["day_usd"], 0.95, places=4)
+
+    # -- the INR ceiling is a real ceiling -----------------------------
+
+    def _limits(self, **overrides):
+        limits = {"window_seconds": 3600, "max_failed": 250,
+                  "max_held": 15, "max_attempts": 1500,
+                  "paid_enabled": True, "paid_not_before": "",
+                  "max_paid_usd_day": 1.0, "max_paid_usd_month": 8.5}
+        limits.update(overrides)
+        return limits
+
+    def test_paid_route_blocks_when_inr_ceiling_is_zero(self):
+        with patch.object(request_ledger, "load_limits",
+                          return_value=self._limits(max_paid_inr_month=0.0)):
+            with self.assertRaises(request_ledger.BudgetExceeded):
+                request_ledger.enforce_paid_budget(estimated_usd=0.01)
+
+    def test_paid_route_enforces_inr_ceiling_below_the_usd_cap(self):
+        aid = request_ledger.begin_attempt(
+            provider="gemini_paid", model="gemini-4-hydrogen",
+            key_id="paid:abc", role="test")
+        request_ledger.settle_attempt(
+            aid, outcome="ok", status=200, prompt_tokens=1000,
+            completion_tokens=1000, cost_usd=1.00)
+        # 1.00 USD spent, day cap raised so only the month ceiling can bite;
+        # Rs 2.5 * AI_INR_PER_USD = 2.50 USD month cap -> allowed
+        inr_ok = 2.5 * config.AI_INR_PER_USD
+        with patch.object(request_ledger, "load_limits",
+                          return_value=self._limits(max_paid_usd_day=10.0,
+                                                    max_paid_inr_month=inr_ok)):
+            spent = request_ledger.enforce_paid_budget(estimated_usd=0.50)
+            self.assertAlmostEqual(spent["month_usd"], 1.00, places=4)
+        # Rs 1.0 * AI_INR_PER_USD = 1.00 USD month cap -> 1.00 + 0.01 exceeds
+        # it, even though the USD cap of 8.50 still has plenty of room
+        with patch.object(request_ledger, "load_limits",
+                          return_value=self._limits(
+                              max_paid_usd_day=10.0,
+                              max_paid_inr_month=1.0 * config.AI_INR_PER_USD)):
+            with self.assertRaises(request_ledger.BudgetExceeded):
+                request_ledger.enforce_paid_budget(estimated_usd=0.01)
+
+    def test_mark_paid_exhausted_uses_a_unique_temp_file_and_reports_status(self):
+        policy = Path(self.tmp.name) / "request_budget.json"
+        policy.write_text(json.dumps({"paid_enabled": True}), encoding="utf-8")
+        self.assertTrue(request_ledger.mark_paid_exhausted("HTTP 402", str(policy)))
+        self.assertFalse(json.loads(policy.read_text())["paid_enabled"])
+        self.assertEqual([p.name for p in Path(self.tmp.name).iterdir()
+                          if ".tmp." in p.name], [])
+        self.assertFalse(request_ledger.mark_paid_exhausted(
+            "HTTP 402", str(Path(self.tmp.name) / "missing.json")))
 
 
 if __name__ == "__main__":

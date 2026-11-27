@@ -103,8 +103,9 @@ def _note_basenames(vault: str) -> set[str]:
 
 def apply(area: str, vault: str) -> dict:
     """Rewrite every concept note's connection surface. Model-free."""
-    syllabus = json.load(open(os.path.join(area, "syllabus-manifest.json"),
-                              encoding="utf-8"))
+    with open(os.path.join(area, "syllabus-manifest.json"),
+              encoding="utf-8") as handle:
+        syllabus = json.load(handle)
     by_id = {c["concept_id"]: c for c in syllabus.get("concepts") or []}
     basenames = _note_basenames(vault)
     notes_dir = os.path.join(vault, "01-Notes")
@@ -113,9 +114,11 @@ def apply(area: str, vault: str) -> dict:
         if not name.endswith(".md"):
             continue
         path = os.path.join(notes_dir, name)
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
         match = re.search(r"^concept_id:\s*(\S+)", text, re.M)
         if not match or match.group(1) not in by_id:
+            skipped += 1
             continue
         concept = by_id[match.group(1)]
         # `Also see` comes from (a) a `## Related notes` footer the link

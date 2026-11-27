@@ -81,6 +81,8 @@ def _stash_protected(text: str, *, keep_inline_math: bool = False,
     out = re.sub(r"!?\[\[[^\]\n]+\]\]", _put, out)
     out = re.sub(r"\[[^\]\n]+\]\([^\)\n]+\)", _put, out)
     out = re.sub(r"https?://\S+", _put, out)
+    # Protect Windows drive paths (`C:\\text\\bin\\file`) from bare-LaTeX wrapping.
+    out = re.sub(r"[A-Za-z]:\\[^\s\"'<>|]+", _put, out)
     if keep_inline_math:
         def _protect_line_math(line: str) -> str:
             res: list[str] = []
@@ -127,8 +129,8 @@ def _stash_protected(text: str, *, keep_inline_math: bool = False,
     return out, bucket
 
 
-def _restore_protected(text: str, bucket: list[str]) -> str:
-    for idx in range(len(bucket) - 1, -1, -1):
+def _restore_protected(text: str, bucket: list[str], start: int = 0) -> str:
+    for idx in range(len(bucket) - 1, start - 1, -1):
         text = text.replace(f"\x00PROT{idx}\x00", bucket[idx])
     return text
 
@@ -138,6 +140,7 @@ def _deindent_display_math(text: str) -> str:
     lines = text.split("\n")
     out: list[str] = []
     in_dd = False
+    prev_list = False
     for line in lines:
         m = _BLOCKQUOTE_PREFIX_RE.match(line)
         bq = m.group(1) if m else ""
@@ -149,15 +152,23 @@ def _deindent_display_math(text: str) -> str:
         stripped = rest.lstrip(" \t")
         indent = len(rest) - len(stripped)
         has_dd = "$$" in rest.replace(r"\$", "")
-        if stripped.startswith("$$") or (in_dd and indent >= 4):
-            capped = "  " if indent >= 2 and bq else ""
-            out.append((norm_bq if bq else capped) + (capped if bq else "") + stripped
-                       if indent >= 4 else line)
+        if indent and (stripped.startswith("$$") or (in_dd and indent >= 4)):
+            if bq:
+                out.append(norm_bq + stripped)
+            else:
+                out.append(("  " if prev_list else "") + stripped)
         else:
             out.append(line)
         if has_dd and rest.replace(r"\$", "").count("$$") % 2 == 1:
             in_dd = not in_dd
+        prev_list = bool(re.match(r"^\s*(?:\d+\.|[-*])\s+", line))
     return "\n".join(out)
+
+
+def _line_bq_prefix(text: str, pos: int) -> str:
+    """Blockquote prefix (`> `, `> > `) at the start of `pos`'s line."""
+    m = _BLOCKQUOTE_PREFIX_RE.match(text[text.rfind("\n", 0, pos) + 1:pos])
+    return m.group(1) if m else ""
 
 
 def _convert_latex_delimiters(text: str) -> str:
@@ -167,7 +178,22 @@ def _convert_latex_delimiters(text: str) -> str:
         inner = match.group(1).strip()
         # Escape bare currency $ inside converted display math
         inner = CURRENCY_RE.sub(lambda m: r"\$" + m.group(1), inner)
-        return f"$${inner}$$" if "\n" not in inner else f"$$\n{inner}\n$$"
+        if "\n" not in inner:
+            return f"$${inner}$$"
+        # Multi-line: keep the blockquote prefix on every emitted line so the
+        # conversion never leaves an orphan `>` (or pushes text out of a callout).
+        bq = _line_bq_prefix(match.string, match.start())
+        rows = inner.split("\n")
+        if not bq:
+            return "$$\n" + "\n".join(rows) + "\n$$"
+        rows = [re.sub(r"^(?:>\s?)*", "", row).rstrip() for row in rows]
+        while rows and not rows[0].strip():
+            rows.pop(0)
+        while rows and not rows[-1].strip():
+            rows.pop()
+        return "$$\n" + "\n".join(
+            (bq + row).rstrip() if row.strip() else bq.rstrip()
+            for row in rows) + "\n" + bq + "$$"
 
     text = re.sub(r"\\\[(.+?)\\\]", _repl_display, text, flags=re.S)
 
@@ -513,9 +539,13 @@ def _trim_inline_dollar_spaces(text: str) -> str:
                     res.append(ln[pos:])
                     break
                 inner = ln[idx + 1:found]
-                # Only trim spaces if it's real math (not `$50 and $60`)
+                # Only trim spaces if it's real math (not `$50 and $60`,
+                # `$5 per unit and $10`, nor any other currency prose).
                 trimmed = inner.strip()
-                if trimmed and trimmed != inner and not re.match(r"^\d[\d,.]*\s+(?:and|or|to)\b", inner):
+                currency = bool(CURRENCY_RE.match("$" + trimmed)) or bool(
+                    re.search(r"\$\d[\d,.]*\s+(?:per|and|or|to|in)\b", inner))
+                if (trimmed and trimmed != inner and not currency
+                        and not re.match(r"^\d[\d,.]*\s+(?:and|or|to)\b", inner)):
                     res.append(ln[pos:idx] + f"${trimmed}$")
                 else:
                     res.append(ln[pos:found + 1])
@@ -545,11 +575,13 @@ def _fix_table_math_pipes(text: str) -> str:
 
         def _clean_math(m: re.Match) -> str:
             span = m.group(0)
-            if "|" not in span or r"\|" in span:
+            if "|" not in span:
                 return span
             inner = span[1:-1]
-            # Convert paired |expr| -> \lvert expr \rvert first, then remaining | -> \mid
-            inner = re.sub(r"(?<!\\)\|([^|\n]+?)(?<!\\)\|", r"\\lvert \1 \\rvert", inner)
+            # Paired simple `|term|` -> `\lvert term \rvert`; everything else
+            # (e.g. `P(A|B)`) is a relation -> `\mid`.
+            inner = re.sub(r"(?<!\\)\|([^|\n()]+?)(?<!\\)\|",
+                           r"\\lvert \1 \\rvert", inner)
             inner = re.sub(r"(?<!\\)\|", r" \\mid ", inner)
             inner = re.sub(r"\s{2,}", " ", inner).strip()
             return f"${inner}$"
@@ -573,16 +605,33 @@ def escape_currency_dollars(text: str) -> tuple[str, int]:
     count = 0
     out_lines: list[str] = []
     for line in protected.split("\n"):
-        if len(re.findall(r"(?<!\\)\$", line)) % 2 == 0:
+        if "$" not in line:
             out_lines.append(line)
             continue
+
+        # Hold balanced inline math spans so a currency-looking token inside
+        # one (`$5$`, `$1\text{ MSS}$`, `$\$300\text{ billion/year}$`) is kept.
+        held: list[str] = []
+
+        def _hold(m: re.Match) -> str:
+            inner = m.group(1)
+            if not re.search(r"[\\^_=<>]|\d\s*[-+*/]\s*\d", inner):
+                return m.group(0)  # plain prose/counts such as `$5 per unit and`
+            held.append(m.group(0))
+            return f"\x00SPAN{len(held) - 1}\x00"
+
+        stash_line = re.sub(r"(?<!\\)\$(?!\$)([^$\n]+?)(?<!\\)\$(?!\$)",
+                            _hold, line)
 
         def _repl(m: re.Match) -> str:
             nonlocal count
             count += 1
             return r"\$" + m.group(1)
 
-        out_lines.append(CURRENCY_RE.sub(_repl, line))
+        fixed = CURRENCY_RE.sub(_repl, stash_line)
+        for idx, span in enumerate(held):
+            fixed = fixed.replace(f"\x00SPAN{idx}\x00", span)
+        out_lines.append(fixed)
 
     restored = "\n".join(out_lines)
     for idx, blk in enumerate(blocks):
@@ -596,12 +645,17 @@ def sanitize_obsidian_markdown(text: str) -> str:
         return text
     fm, body = _split_frontmatter(text)
     prot, bkt = _stash_protected(body, keep_inline_math=False)
+    outer_len = len(bkt)
     cleaned = _deindent_display_math(prot)
     cleaned = _convert_latex_delimiters(cleaned)
     cleaned = _inline_bullet_double_dollar(cleaned)
     cleaned = _wrap_bare_latex(cleaned, bucket=bkt)
-    cleaned = _restore_protected(cleaned, bkt)
+    # Restore ONLY the inline-math tokens added by `_wrap_bare_latex`; code
+    # spans, wikilinks, URLs and drive paths stay stashed until the very end.
+    cleaned = _restore_protected(cleaned, bkt, start=outer_len)
+    del bkt[outer_len:]
     cleaned = _trim_inline_dollar_spaces(cleaned)
     cleaned = _fix_table_math_pipes(cleaned)
     cleaned, _ = escape_currency_dollars(cleaned)
+    cleaned = _restore_protected(cleaned, bkt)
     return fm + cleaned

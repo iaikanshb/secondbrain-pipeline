@@ -448,6 +448,50 @@ class OverhaulProvidersTests(unittest.TestCase):
         self.assertEqual(config.AI_PAID_MONTHLY_BUDGET_INR, 800.0)
         self.assertFalse(config.AI_PAID_DEFAULT_ENABLED)
 
+    def test_audit_reports_zero_inr_cap_instead_of_the_default(self):
+        self._write_policy(max_paid_inr_month=0.0)
+        Path(self.ledger).touch()
+        report = config.audit_keys()
+        self.assertEqual(report["paid_spend_inr"]["cap_inr"], 0.0)
+        self.assertEqual(report["budget"]["max_paid_inr_month"], 0.0)
+
+    def test_pace_free_key_never_drifts_the_global_target(self):
+        gemini_client._LAST_KEY_USE.clear()
+        gemini_client._KEY_USE_COUNT.clear()
+        gemini_client._LAST_GLOBAL_FREE_USE = 0.0
+        now = 1_000_000.0
+        ceiling = now + max(0.5, 0.1) + 0.5
+        sleeps: list[float] = []
+        with patch.object(config, "AI_FREE_MIN_GAP_S", 0.5), \
+             patch.object(config, "AI_GLOBAL_MIN_GAP_S", 0.1), \
+             patch.object(gemini_client.time, "time", return_value=now), \
+             patch.object(gemini_client.time, "sleep", side_effect=sleeps.append):
+            for _ in range(20):
+                gemini_client._pace_free_key("free-key-1", config.GEMINI_MODEL)
+                self.assertLessEqual(gemini_client._LAST_GLOBAL_FREE_USE, ceiling)
+        self.assertTrue(sleeps)
+        self.assertLessEqual(max(sleeps), max(0.5, 0.1) + 0.5)
+
+    def test_sticky_key_index_points_at_raw_keys_not_sorted_order(self):
+        model = config.GEMINI_MODEL
+        gemini_client._LAST_KEY_USE.clear()
+        gemini_client._KEY_USE_COUNT.clear()
+        gemini_client._KEY_429_STREAK.clear()
+        gemini_client._sticky_key_idx = 0
+        keys = ["free-a", "free-b", "free-c"]
+        # free-c is least used, so the sorted rotation tries it first even
+        # though its raw index in `keys` is 2
+        gemini_client._KEY_USE_COUNT[gemini_client._key_id("free-a", model)] = 3
+        gemini_client._KEY_USE_COUNT[gemini_client._key_id("free-b", model)] = 3
+        ok_body = {
+            "candidates": [{"content": {"parts": [{"text": "ok"}]}, "finishReason": "STOP"}],
+            "usageMetadata": {"promptTokenCount": 1, "candidatesTokenCount": 1, "totalTokenCount": 2},
+        }
+        with patch.object(gemini_client.requests, "post", return_value=_resp(200, ok_body)):
+            gemini_client._try_model(model, keys, {"contents": []}, 5, role="text")
+        self.assertEqual(gemini_client._sticky_key_idx, keys.index("free-c"))
+        self.assertEqual(keys[gemini_client._sticky_key_idx], "free-c")
+
     def test_lru_round_robin_spreads_load_across_free_keys(self):
         gemini_client._LAST_KEY_USE.clear()
         gemini_client._KEY_USE_COUNT.clear()

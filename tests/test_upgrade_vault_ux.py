@@ -233,7 +233,7 @@ class UpgradeNoteTests(unittest.TestCase):
         self.assertIn(r"\$100/kg", text)
         self.assertIn(r"\$40 billion", text)
         self.assertEqual(text.count("## Sources"), 1)
-        self.assertIn("status: partial" if False else "mastery: 0", text)
+        self.assertIn("mastery: 0", text)
 
         second = u.upgrade_note(self.note, self.vault)
         self.assertFalse(second["changed"], "upgrade_note must be idempotent")
@@ -308,7 +308,7 @@ class UpgradeNoteTests(unittest.TestCase):
         cleaned = oh.sanitize_obsidian_markdown(raw)
         self.assertIn(r"\lvert \beta_j \rvert", cleaned)
         self.assertIn("$\\text{(Name, Type)}$", cleaned)
-        self.assertIn("\n$$K_A^+ = R$$\n", cleaned)
+        self.assertIn("\n  $$K_A^+ = R$$\n", cleaned)
         self.assertIn("echo $1000 $ not math $", cleaned)
         self.assertEqual(cleaned, oh.sanitize_obsidian_markdown(cleaned))
 
@@ -370,6 +370,73 @@ class ReadOnlyRealVaultTests(unittest.TestCase):
                 i += 1
         self.assertEqual(bare, 44)
         self.assertGreaterEqual(split, 90)  # 94 with the widened marker regex
+class HygieneSurgicalFixTests(unittest.TestCase):
+    def test_even_currency_count_line_is_still_escaped(self):
+        line = "It costs $5 per unit and $10 per box."
+        out, n = u._escape_currency_dollars(line)
+        self.assertEqual(n, 2)
+        self.assertEqual(out, r"It costs \$5 per unit and \$10 per box.")
+
+    def test_inline_code_wikilink_and_windows_path_survive_sanitize(self):
+        import obsidian_hygiene as oh
+        raw = ("Run `echo $100/kg` and `$ x $` now.\n"
+               "See [[$5 note]] at C:\\text\\bin\\file.\n")
+        cleaned = oh.sanitize_obsidian_markdown(raw)
+        self.assertIn("`echo $100/kg`", cleaned)
+        self.assertIn("`$ x $`", cleaned)
+        self.assertIn("[[$5 note]]", cleaned)
+        self.assertIn(r"C:\text\bin\file", cleaned)
+        self.assertEqual(cleaned, oh.sanitize_obsidian_markdown(cleaned))
+
+    def test_table_math_pipes_convert_paired_and_mid(self):
+        import obsidian_hygiene as oh
+        raw = ("| a | $\\|x\\| + |y|$ |\n"
+               "| b | $P(A|B) \\cdot P(C|D)$ |\n")
+        cleaned = oh.sanitize_obsidian_markdown(raw)
+        self.assertIn(r"$\|x\| + \lvert y \rvert$", cleaned)
+        self.assertIn(r"$P(A \mid B) \cdot P(C \mid D)$", cleaned)
+
+    def test_multiline_display_math_inside_blockquote(self):
+        import obsidian_hygiene as oh
+        raw = "> [!note] Step\n> \\[\n> E = mc^2\n> \\]\n"
+        cleaned = oh.sanitize_obsidian_markdown(raw)
+        self.assertIn("> $$\n> E = mc^2\n> $$", cleaned)
+        self.assertEqual(cleaned, oh.sanitize_obsidian_markdown(cleaned))
+
+    def test_deindent_display_math_in_list_and_nested_callout(self):
+        import obsidian_hygiene as oh
+        self.assertEqual(oh._deindent_display_math("- item\n     $$x = 1$$"),
+                         "- item\n  $$x = 1$$")
+        self.assertEqual(oh._deindent_display_math("> >     $$E = mc^2$$"),
+                         "> > $$E = mc^2$$")
+        self.assertEqual(oh._deindent_display_math("$$y$$"), "$$y$$")
+
+
+class AreaSelectionTests(unittest.TestCase):
+    def test_area_for_orders_dates_and_isolates_prefix(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        names = ("v2-concepts-CN", "v2-concepts-CN-20261127",
+                 "v2-concepts-CN-20261127b",
+                 "v2-concepts-CN-20261128-hotfix",
+                 "v2-concepts-CNX-20270101",
+                 "v2-concepts-CNEXTRA-20270101")
+        for name in names:
+            (root / name).mkdir()
+            (root / name / "syllabus-manifest.json").write_text(
+                "{}", encoding="utf-8")
+        old = u.STATE_ROOT
+        u.STATE_ROOT = root
+        try:
+            for expected in ("v2-concepts-CN-20261128-hotfix",
+                             "v2-concepts-CN-20261127b",
+                             "v2-concepts-CN-20261127",
+                             "v2-concepts-CN"):
+                self.assertEqual(u._area_for("CN").name, expected)
+                (root / expected / "syllabus-manifest.json").unlink()
+        finally:
+            u.STATE_ROOT = old
 
 
 if __name__ == "__main__":

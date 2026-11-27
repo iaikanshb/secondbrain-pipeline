@@ -296,6 +296,47 @@ class ConceptMappingAndRendering(unittest.TestCase):
         self.assertIn("$R = 2\\text{ Mbps}$", text)
         self.assertEqual(ip.inject_exam_problems_into_notes(
             self.vault, "CN", rows), 0)
+class SurgicalFixTests(unittest.TestCase):
+    def test_strip_item_label_handles_letter_numbered_prompts(self):
+        self.assertEqual(ip._strip_item_label("Q1: find it"), "find it")
+        self.assertEqual(ip._strip_item_label("A1: yes"), "yes")
+        self.assertEqual(ip._strip_item_label("Q3: find it"), "find it")
+        for keep in ("Arrow labeled '<--- Past'", "Questions are hard"):
+            self.assertEqual(ip._strip_item_label(keep), keep)
+
+    def test_unpunctuated_numbered_prompts_are_question_slides(self):
+        self.assertTrue(ip.looks_like_question_slide(
+            ["Question 3 Determine the transmit efficiency."], doc="CN_L4.pdf"))
+        self.assertTrue(ip.looks_like_question_slide(
+            ["Q2 Compute the CRC for 1101."], doc="CN_L4.pdf"))
+        self.assertTrue(ip.looks_like_question_slide(
+            ["Q3 x"], doc="CN_L4.pdf"))
+        self.assertTrue(ip.looks_like_question_slide(
+            ["Q3a Find x"], doc="CN_L4.pdf"))
+        self.assertFalse(ip.looks_like_question_slide(
+            ["Q3xyz is a label"], doc="CN_L4.pdf"))
+        self.assertFalse(ip.looks_like_question_slide(
+            ["Q3x"], doc="CN_L4.pdf"))
+        self.assertFalse(ip.looks_like_question_slide(
+            ["THE DEGREES OF FREEDOM PROBLEM"], doc="CMM_L4.pdf"))
+        self.assertFalse(ip.looks_like_question_slide(
+            ["Two different problems appear here"], doc="CMM_L4.pdf"))
+
+    def test_strip_injected_block_keeps_following_human_callout(self):
+        text = (
+            "Intro\n\n"
+            "<!-- exam-bank: eb-1 -->\n"
+            "> [!example] [EXAM: E Q1] ([[E.pdf#page=1|E p.1]])\n"
+            "> injected body\n>\n"
+            "> > [!tip]- Solution\n> > answer\n\n"
+            "> [!warning] Human note\n> keep me\n"
+        )
+        out = ip._strip_injected_exam_bank_blocks(text)
+        self.assertNotIn("exam-bank: eb-1", out)
+        self.assertNotIn("injected body", out)
+        self.assertNotIn("answer", out)
+        self.assertIn("> [!warning] Human note", out)
+        self.assertIn("> keep me", out)
 
 
 if __name__ == "__main__":
