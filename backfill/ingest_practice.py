@@ -566,14 +566,29 @@ def rescue_inbuilt_questions(course: str, *, state_root: str | None = None,
     areas = _state_areas(course, root)
     assess_docs = _assessment_basenames(course, catalog)
     slide_to_note: dict[str, str] = {}
-    source_maps: dict[str, dict[str, str]] = {}
-    for area in areas:
-        source_maps[area] = _source_names(area)
+    doc_by_sha: dict[str, str] = {}
+    res_root = os.environ.get("SECONDBRAIN_V2_RESOURCES") or os.path.join(
+        os.path.expanduser("~"), "Documents", "second-brain-v2", "02-Resources")
+    existing_pdfs: set[str] = set()
+    if os.path.isdir(res_root):
+        for _root, _dirs, files in os.walk(res_root):
+            existing_pdfs.update(files)
+    # Prefer dated/newer areas and filenames that still exist in 02-Resources.
+    ordered_areas = sorted(areas, key=lambda p: (
+        os.path.basename(p).endswith("-20261127"),
+        "2026" in os.path.basename(p),
+        os.path.basename(p),
+    ))
+    for area in ordered_areas:
+        for sha_k, fname in _source_names(area).items():
+            if sha_k not in doc_by_sha or (
+                fname in existing_pdfs and doc_by_sha[sha_k] not in existing_pdfs
+            ) or fname in existing_pdfs:
+                doc_by_sha[sha_k] = fname
         slides, _concepts = _syllabus_concepts(area)
         slide_to_note.update(slides)
     for area in areas:
         results_dir = os.path.join(area, "results")
-        sources = source_maps[area]
         if not os.path.isdir(results_dir):
             continue
         for name in sorted(os.listdir(results_dir)):
@@ -586,8 +601,8 @@ def rescue_inbuilt_questions(course: str, *, state_root: str | None = None,
             if not isinstance(result, dict):
                 continue
             sha = str(result.get("document_sha256") or "")
-            doc = sources.get(sha) or str(result.get("source")
-                                          or f"{sha[:12]}.pdf")
+            doc = doc_by_sha.get(sha) or str(result.get("source")
+                                             or f"{sha[:12]}.pdf")
             if os.path.basename(doc) in assess_docs:
                 continue
             items = _page_items(result)
