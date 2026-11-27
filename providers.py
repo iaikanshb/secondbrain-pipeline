@@ -85,6 +85,7 @@ def call_detailed(
                     role=role,
                     course=course,
                     stage=stage or role,
+                    allow_paid_spillover=(role in ("author_heavy", "plan_deep")),
                 )
                 if index:
                     print(f"  [fallback] {role}: served by gemini", flush=True)

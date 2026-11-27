@@ -107,15 +107,18 @@ AI_RETRY_BASE_S = 5.0         # 429 without RetryInfo: base * (attempt + 1)
 # Smart free-key RPM pacing (overnight-friendly: wait out short RPM cooldowns
 # up to AI_FREE_WAIT_MAX_S rather than burning paid credits on a 30s blip).
 AI_FREE_WAIT_MAX_S = 180.0
-AI_FREE_MIN_GAP_S = 1.5       # gentle per-key spacing to avoid burst 429s
+AI_FREE_MIN_GAP_S = 3.0       # gentle per-key spacing to avoid burst 429s
+AI_GLOBAL_MIN_GAP_S = 0.75    # global IP spacing + jitter to prevent flagging
 AI_BATCH_THRESHOLD = 40       # auto-batch threshold when paid batch is enabled
 
 # Paid credit key budget ceilings (also overridable in logs/request_budget.json).
-# Hard-capped below Rs. 850/month (~$8.50 at ~Rs. 93-94/USD) with $0.50/day
+# Hard-capped at Rs. 800/month (~$8.50 at ~Rs. 94/USD) with $0.50/day
 # spillover pacing so monthly Google AI Pro credits last the full cycle.
 AI_PAID_DEFAULT_ENABLED = False
 AI_PAID_DAILY_BUDGET_USD = 0.50
 AI_PAID_MONTHLY_BUDGET_USD = 8.50
+AI_PAID_MONTHLY_BUDGET_INR = 800.0
+AI_INR_PER_USD = 94.0
 
 # Role-based routing table (the single place every stage resolves its lane).
 ROLE_CONFIG: dict[str, dict] = {
@@ -352,12 +355,22 @@ if __name__ == "__main__":
         import request_ledger
 
         report = classify_configured_keys()
-        report["paid_spend"] = request_ledger.paid_spend()
+        spend = request_ledger.paid_spend()
+        report["paid_spend"] = spend
         limits = request_ledger.load_limits()
+        month_inr = round(float(spend["month_usd"]) * AI_INR_PER_USD, 2)
+        cap_inr = float(limits.get("max_paid_inr_month") or AI_PAID_MONTHLY_BUDGET_INR)
+        report["paid_spend_inr"] = {
+            "day_inr": round(float(spend["day_usd"]) * AI_INR_PER_USD, 2),
+            "month_inr": month_inr,
+            "cap_inr": cap_inr,
+            "remaining_inr": round(max(0.0, cap_inr - month_inr), 2),
+        }
         report["budget"] = {
             field: limits.get(field) for field in (
                 "paid_enabled", "paid_not_before",
-                "max_paid_usd_day", "max_paid_usd_month")
+                "max_paid_usd_day", "max_paid_usd_month",
+                "max_paid_inr_month", "paid_status_note")
         }
         print(json.dumps(report, indent=2, sort_keys=True))
     else:
