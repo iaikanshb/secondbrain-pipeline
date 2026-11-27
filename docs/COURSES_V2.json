@@ -58,19 +58,19 @@
   },
   "CN": {
     "decks": [
-      "L1.pdf",
-      "L2.pdf",
-      "L3.pdf",
-      "L4_CN.pdf",
-      "L5_CN.pdf",
+      "CN_L1.pdf",
+      "CN_L2.pdf",
+      "CN_L3.pdf",
+      "CN_L4.pdf",
+      "CN_L5.pdf",
       "CN_L6.pdf",
       "CN_L7.pdf",
       "CN_L8.pdf",
       "CN_L9.pdf",
       "CN_L10-1.pdf",
       "CN_L10-2.pdf",
-      "CN_L11-RDT-bit error.pdf",
-      "CN_L12- RDT-loss, GBN.pdf",
+      "CN_L11_RDT_Bit_Error.pdf",
+      "CN_L12_RDT_Loss_GBN.pdf",
       "CN_L13.pdf",
       "CN_L14.pdf",
       "CN_L15_TCP_Performance.pdf",
@@ -78,6 +78,7 @@
       "CN_L17_Buffering_Subnets.pdf",
       "CN_L18_DHCP_NAT.pdf",
       "CN_L19_IPv6_Middleboxes.pdf",
+      "CN_L20_Routing.pdf",
       "CN_L20_BGP_OSPF_ICMP.pdf",
       "CN_L21_LinkLayer_Intro.pdf",
       "CN_L22_Aloha_CSMA-CD.pdf",
@@ -89,14 +90,17 @@
       "CN_L25_WirelessIntro_CSMA-CA.pdf"
     ],
     "tutorials": [
-      "CN Section A Tutorial 1.pdf",
-      "CN TUTORIAL 2 25 August 2026.pdf",
+      "CN_Tutorial1.pdf",
+      "CN_Tutorial2.pdf",
       "CN_Tutorial3.pdf",
       "CN_Tutorial4.pdf",
       "CN_Tutorial6.pdf",
-      "CN_Tutorial7.pdf"
+      "CN_Tutorial7.pdf",
+      "CN_Tutorial8.pdf"
     ],
-    "tutorial_solutions": [],
+    "tutorial_solutions": [
+      "CN_Tutorial9_Solution.pdf"
+    ],
     "quizzes": [
       "CN_SEC_A__QUIZ_1_SOLUTION.pdf"
     ],
