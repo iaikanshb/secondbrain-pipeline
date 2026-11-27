@@ -243,6 +243,60 @@ class ConceptMappingAndRendering(unittest.TestCase):
                         text.index("> [!example]- Drill (collapsed)"))
         self.assertNotIn("Real professor problem 3.", text)
 
+    def test_strip_label_preserves_words_and_hygiene_renders_latex(self):
+        self.assertEqual(ip._strip_item_label("Question 2: Compute."), "Compute.")
+        self.assertEqual(ip._strip_item_label("Answer: 42"), "42")
+        self.assertEqual(ip._strip_item_label("Arrow labeled '<--- Past'"),
+                         "Arrow labeled '<--- Past'")
+        self.assertFalse(ip.looks_like_question_slide(
+            ["Title: 'THE DEGREES OF FREEDOM PROBLEM'",
+             "Diagram: arm sketch", "Section heading: Traditional Solutions"],
+            doc="CMM_L4.pdf",
+        ))
+        self.assertFalse(ip.looks_like_question_slide(
+            ["Text block: For all a: if a adjacent to u then D(a) = c_{u,a}"],
+            doc="CN_L20_Routing.pdf",
+        ))
+        blk = "\n".join(ip._problem_block({
+            "category": "exams", "doc": "CN_MIDSEM.pdf", "source_page": 1,
+            "q_num": "Q1", "marks": "",
+            "problem": r"Cost is $1000/month and \(x = 1\) with A_{10\times 2}.",
+            "solution": r"Formula: 's = \begin{bmatrix} 1 \\ 2 \end{bmatrix}'",
+            "concept_note": "CSMA CD", "qid": "eb-latex",
+        }, {"CSMA CD"}))
+        self.assertIn(r"\$1000/month", blk)
+        self.assertIn("$x = 1$", blk)
+        self.assertIn("$A_{10\\times 2}$", blk)
+        self.assertNotIn(r"\(", blk)
+        self.assertIn(r"$s = \begin{bmatrix} 1 \\ 2 \end{bmatrix}$", blk)
+
+    def test_stale_quoted_exam_bank_blocks_are_cleaned_on_reinject(self):
+        path = os.path.join(self.vault, "01-Notes", "CSMA CD.md")
+        with open(path, encoding="utf-8") as handle:
+            base = handle.read()
+        base += (
+            "\n> [!example] Drill (constructed)\n> Work\n>\n"
+            "> > [!tip]- Solution\n> > Done.\n"
+            "> > <!-- exam-bank: ib-stale -->\n"
+            "> > [!example] [INBUILT: Stale Slide 1] ([[x.pdf#page=1|x p.1]])\n"
+            "> > junk\n"
+        )
+        _write(path, base)
+        rows = [{
+            "course": "CN", "category": "tutorials", "doc": "CN_T1.pdf",
+            "source_page": 1, "q_num": "Q1", "marks": "",
+            "problem": r"Evaluate \(R = 2\text{ Mbps}\).",
+            "solution": "Done.", "concept_note": "CSMA CD", "qid": "eb-clean",
+        }]
+        self.assertGreater(ip.inject_exam_problems_into_notes(
+            self.vault, "CN", rows), 0)
+        text = open(path, encoding="utf-8").read()
+        self.assertNotIn("ib-stale", text)
+        self.assertIn("<!-- exam-bank: eb-clean -->", text)
+        self.assertIn("$R = 2\\text{ Mbps}$", text)
+        self.assertEqual(ip.inject_exam_problems_into_notes(
+            self.vault, "CN", rows), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

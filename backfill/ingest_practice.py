@@ -34,6 +34,8 @@ REPO = os.path.dirname(HERE)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
+import obsidian_hygiene  # noqa: E402
+
 COURSES = ("BDA", "CMM", "CN", "EML", "EVS")
 ASSESSMENT_CATEGORIES = ("exams", "quizzes", "tutorials",
                          "tutorial_solutions", "assignments")
@@ -373,8 +375,23 @@ _ADMIN_PATTERNS = (
     r"\bchapter overview\b",
 )
 _ADMIN_RE = re.compile("|".join(_ADMIN_PATTERNS), re.IGNORECASE)
-_Q_RE = re.compile(r"(^|[\s|])(q\s*[:.]|a\s*:|question\s*\d+|"
-                   r"exercise\s*\d*|problem\s*\d*)", re.IGNORECASE)
+_Q_RE = re.compile(
+    r"(^|\|\s*)(?:[-*•]\s+)?(?:(?:question|exercise|problem)\s*(?:\d+[a-z]?|[a-z])?\s*[:.\-]|"
+    r"q\s*\d*\s*[:.\-])\s*\S",
+    re.IGNORECASE,
+)
+_Q_ITEM_RE = re.compile(
+    r"^\s*(?:[-*•]\s+)?(?:(?:question|exercise|problem)\s*(?:\d+[a-z]?|[a-z])?\s*[:.\-]|"
+    r"q\s*\d*\s*[:.\-])\s*\S",
+    re.IGNORECASE,
+)
+_OCR_LAYOUT_RE = re.compile(
+    r"^\s*(?:panel\b|illustration\b|diagram\b|slide\s+(?:title|heading|footer|page)|"
+    r"section\s+(?:heading|header)|title:|subtitle:|footer:|"
+    r"(?:left|right|top|bottom)(?:[-\s]+(?:top|bottom|text|bullet|pseudocode))?\s*:|"
+    r"text\s+block:|boxed\s+bullet|bullet\b|sub-?bullet\b)",
+    re.IGNORECASE,
+)
 _PROBLEM_DECK_RE = re.compile(r"problems|crcexample", re.IGNORECASE)
 _QUIZ_DECK_RE = re.compile(r"quiz\d", re.IGNORECASE)
 
@@ -396,22 +413,31 @@ def is_admin_slide(items: list[Any], doc: str = "") -> bool:
 def looks_like_question_slide(items: list[Any], doc: str = "") -> bool:
     if not items or is_admin_slide(items, doc):
         return False
-    text = _items_text(items)
-    if _Q_RE.search(text):
-        return True
     stem = os.path.splitext(os.path.basename(doc))[0]
     if _PROBLEM_DECK_RE.search(stem):
         return len([i for i in items if str(i).strip()]) >= 2
-    if _QUIZ_DECK_RE.search(stem) and re.search(
-            r"question\s*\d+|exercise|problem", text, re.I):
+    cleaned = [str(i).strip() for i in items if str(i).strip()]
+    if _QUIZ_DECK_RE.search(stem) and any(
+        _Q_ITEM_RE.match(item) or re.search(r"\bquestion\s*\d+\b", item, re.I)
+        for item in cleaned
+    ):
         return True
+    if any(_Q_ITEM_RE.match(item) for item in cleaned):
+        # Skip pure slide-layout OCR dumps unless they actually ask/solve a prompt.
+        non_layout = [item for item in cleaned if not _OCR_LAYOUT_RE.match(item)]
+        return bool(non_layout)
     return False
 
 
 def _strip_item_label(item: str) -> str:
     clean = str(item).strip().lstrip("-*• ").strip()
-    return re.sub(r"^(q|a|question|answer|solution|exercise|problem)"
-                  r"\s*\d*\s*[:.\-]?\s*", "", clean, flags=re.I).strip()
+    return re.sub(
+        r"^(?:(?:question|answer|solution|exercise|problem)\b\s*\d*\s*[:.\-]?"
+        r"|(?:q|a)\b\s*\d*\s*[:.\-])\s*",
+        "",
+        clean,
+        flags=re.I,
+    ).strip()
 
 
 def _split_question(items: list[Any]) -> tuple[str, str]:
@@ -515,14 +541,30 @@ def _page_items(result: dict) -> list[str]:
     return []
 
 
+def _assessment_basenames(course: str, catalog: dict | None = None) -> set[str]:
+    if catalog is None:
+        cat_path = catalog_path()
+        if os.path.exists(cat_path):
+            try:
+                catalog = _read_json(cat_path)
+            except (OSError, ValueError):
+                catalog = {}
+        else:
+            catalog = {}
+    return {os.path.basename(d["file"])
+            for d in course_documents(catalog, course)}
+
+
 def rescue_inbuilt_questions(course: str, *, state_root: str | None = None,
-                             concept_notes: list[dict] | None = None
+                             concept_notes: list[dict] | None = None,
+                             catalog: dict | None = None
                              ) -> list[dict]:
     """Rescue inbuilt lecture Q&A / worked-problem slides from page caches."""
     root = state_root or STATE_ROOT
     rescued: list[dict] = []
     seen: set[str] = set()
     areas = _state_areas(course, root)
+    assess_docs = _assessment_basenames(course, catalog)
     slide_to_note: dict[str, str] = {}
     source_maps: dict[str, dict[str, str]] = {}
     for area in areas:
@@ -543,13 +585,14 @@ def rescue_inbuilt_questions(course: str, *, state_root: str | None = None,
                 continue
             if not isinstance(result, dict):
                 continue
-            items = _page_items(result)
-            if not looks_like_question_slide(items, sources.get(
-                    str(result.get("document_sha256")), "")):
-                continue
             sha = str(result.get("document_sha256") or "")
             doc = sources.get(sha) or str(result.get("source")
                                           or f"{sha[:12]}.pdf")
+            if os.path.basename(doc) in assess_docs:
+                continue
+            items = _page_items(result)
+            if not looks_like_question_slide(items, doc):
+                continue
             try:
                 page = int(result.get("physical_page") or 1)
             except (TypeError, ValueError):
@@ -705,14 +748,17 @@ def _problem_block(row: dict, valid_notes: set[str] | None = None) -> list[str]:
     anchor = f"#page={page}" if ext == ".pdf" else ""
     link = f"[[{doc}{anchor}|{stem} p.{page}]]"
     lines = [f"> [!example] {title} ({link})"]
-    lines += _quote_lines(row.get("problem") or "", "> ")
+    prob_clean = obsidian_hygiene.sanitize_obsidian_markdown(
+        row.get("problem") or "")
+    sol_clean = obsidian_hygiene.sanitize_obsidian_markdown(
+        row.get("solution") or "Solution not stated in the source.")
+    lines += _quote_lines(prob_clean, "> ")
     lines.append(">")
     concept = str(row.get("concept_note") or "")
     valid = valid_notes if valid_notes is not None else set()
     target = f" ([[{concept}]])" if concept and concept in valid else ""
     lines.append(f"> > [!tip]- Solution{target}")
-    lines += _quote_lines(row.get("solution") or
-                          "Solution not stated in the source.", "> > ")
+    lines += _quote_lines(sol_clean, "> > ")
     return lines
 
 
@@ -779,25 +825,65 @@ def _insert_index(lines: list[str]) -> int:
     return len(lines)
 
 
+def _strip_injected_exam_bank_blocks(text: str) -> str:
+    """Remove prior `<!-- exam-bank: ... -->` callout injections so stale
+    formatting or pruned inbuilt slides are refreshed deterministically."""
+    lines = text.split("\n")
+    out: list[str] = []
+    i = 0
+    n = len(lines)
+    while i < n:
+        if re.match(r"^(?:>\s*)*<!--\s*exam-bank:\s*[^\s>]+\s*-->\s*$", lines[i]):
+            i += 1
+            while i < n and lines[i].lstrip().startswith(">"):
+                i += 1
+            while i < n and not lines[i].strip() and out and not out[-1].strip():
+                i += 1
+            continue
+        out.append(lines[i])
+        i += 1
+    return "\n".join(out)
+
+
 def inject_exam_problems_into_notes(vault: str, course: str,
                                     questions: list[dict],
                                     cap: int = 2) -> int:
     """Inject up to ``cap`` real problems above each note's constructed drill."""
     by_note: dict[str, list[dict]] = defaultdict(list)
+    seen_qids: dict[str, set[str]] = defaultdict(set)
     for row in questions:
         note = str(row.get("concept_note") or "").strip()
-        if note:
+        qid = str(row.get("qid") or "")
+        if note and qid not in seen_qids[note]:
+            seen_qids[note].add(qid)
             by_note[note].append(row)
     changed = 0
-    for note, rows in by_note.items():
+    notes_dir = os.path.join(vault, "01-Notes")
+    candidates = set(by_note.keys())
+    if os.path.isdir(notes_dir):
+        for fname in sorted(os.listdir(notes_dir)):
+            if not fname.endswith(".md"):
+                continue
+            note = fname[:-3]
+            if note in candidates:
+                continue
+            p = os.path.join(notes_dir, fname)
+            with open(p, encoding="utf-8") as handle:
+                head = handle.read(600)
+            fm = _parse_frontmatter(head)
+            if str(fm.get("course") or "").strip() == course:
+                candidates.add(note)
+    for note in sorted(candidates):
         path = os.path.join(vault, "01-Notes", f"{note}.md")
         if not os.path.exists(path):
             continue
         with open(path, encoding="utf-8") as handle:
-            text = handle.read()
+            orig_text = handle.read()
+        rows = by_note.get(note, [])
+        stripped = _strip_injected_exam_bank_blocks(orig_text)
+        text = stripped
+        inserted = 0
         for row in rows[:cap]:
-            if f"<!-- exam-bank: {row['qid']} -->" in text:
-                continue
             lines = text.split("\n")
             block = _injection_block(row)
             index = _insert_index(lines)
@@ -805,12 +891,16 @@ def inject_exam_problems_into_notes(vault: str, course: str,
             after = lines[index:]
             if before and before[-1].strip():
                 block = [""] + block
+            if after and after[0].strip() and block[-1].strip():
+                block = block + [""]
             lines = before + block + after
             text = "\n".join(lines)
-            if not text.endswith("\n"):
-                text += "\n"
-            changed += 1
-        _atomic_write_text(path, text)
+            inserted += 1
+        if not text.endswith("\n"):
+            text += "\n"
+        if text != orig_text:
+            _atomic_write_text(path, text)
+            changed += inserted or 1
     return changed
 
 

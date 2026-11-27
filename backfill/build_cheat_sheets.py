@@ -24,6 +24,8 @@ REPO = os.path.dirname(HERE)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
+import obsidian_hygiene  # noqa: E402
+
 COURSES = ("BDA", "CMM", "CN", "EML", "EVS")
 SECTIONS = (
     "Master Comparison Tables",
@@ -196,6 +198,7 @@ def render_cheat_sheet(course: str, body: str,
         body = rest
     body = defuse_dangling_links(body.strip(), valid_basenames)
     body = ensure_sections(body)
+    body = obsidian_hygiene.sanitize_obsidian_markdown(body)
     if not re.match(r"^#\s+", body):
         body = f"# {course} Cheat Sheet\n\n{body}"
     return "\n".join([

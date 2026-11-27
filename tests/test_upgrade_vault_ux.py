@@ -267,6 +267,51 @@ class UpgradeNoteTests(unittest.TestCase):
         self.assertNotIn("Exam Bank", text)
         self.assertNotIn("Cheat Sheet", text)
 
+    def test_mixed_drills_skips_injected_ocr_blocks_and_fixes_latex(self):
+        body = (
+            "> [!question] Recall check\n> Q?\n>\n> > [!success]- Answer\n> > A.\n\n"
+            "<!-- exam-bank: ib-123 -->\n"
+            "> [!example] [INBUILT: EML Slide 3] ([[EML.pdf#page=3|EML p.3]])\n"
+            "> Diagram: confusing OCR dump\n>\n> > [!tip]- Solution\n> > Worked solution is on the lecture slide.\n\n"
+            "> [!example] Drill — Matrix\n"
+            "> Compute A_{2\\times 2} with \\(x = 1\\).\n>\n"
+            "> > [!tip]- Solution\n"
+            "> >      $$x = 1$$\n"
+        )
+        recall, drill = u._extract_qa_and_drill(body)
+        self.assertIsNotNone(recall)
+        self.assertIsNotNone(drill)
+        self.assertEqual(drill[0], "Drill — Matrix")
+        md_out = self.vault / "04-Practice" / "EVS Mixed Drills.md"
+        u.build_mixed_drills(
+            "EVS",
+            [{"note_basename": "Test Note", "canonical_title": "Test Note"}],
+            {"Test Note": drill},
+            md_out,
+        )
+        mixed = md_out.read_text(encoding="utf-8")
+        self.assertNotIn("confusing OCR dump", mixed)
+        self.assertIn("$A_{2\\times 2}$", mixed)
+        self.assertIn("$x = 1$", mixed)
+        self.assertNotIn("> >      $$", mixed)
+
+    def test_obsidian_hygiene_fixes_table_pipes_inline_dd_and_code_blocks(self):
+        import obsidian_hygiene as oh
+        raw = (
+            "---\ntitle: t\n---\n\n"
+            "| Estimator | Penalty |\n|---|---|\n"
+            "| Adaptive | $\\lambda \\sum_{j=1}^p w_j |\\beta_j|$ |\n\n"
+            "- DNS record: $$\\text{(Name, Type)}$$.\n"
+            "     $$K_A^+ = R$$\n"
+            "```bash\necho $1000 $ not math $\n```\n"
+        )
+        cleaned = oh.sanitize_obsidian_markdown(raw)
+        self.assertIn(r"\lvert \beta_j \rvert", cleaned)
+        self.assertIn("$\\text{(Name, Type)}$", cleaned)
+        self.assertIn("\n$$K_A^+ = R$$\n", cleaned)
+        self.assertIn("echo $1000 $ not math $", cleaned)
+        self.assertEqual(cleaned, oh.sanitize_obsidian_markdown(cleaned))
+
 
 @unittest.skipUnless(TEST_VAULT.is_dir(), "test vault not present")
 class ReadOnlyRealVaultTests(unittest.TestCase):
