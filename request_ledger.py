@@ -274,8 +274,10 @@ DEFAULT_LIMITS: dict[str, Any] = {
     "paid_not_before": "",
     "max_paid_usd_day": config.AI_PAID_DAILY_BUDGET_USD,
     "max_paid_usd_month": config.AI_PAID_MONTHLY_BUDGET_USD,
+    "max_paid_inr_month": config.AI_PAID_MONTHLY_BUDGET_INR,
     "paid_key_sha256": "",
     "paid_key_label": "",
+    "paid_status_note": "",
 }
 
 BUDGET_POLICY_PATH = os.environ.get(
@@ -304,15 +306,37 @@ def load_limits(path: str | None = None) -> dict[str, Any]:
         limits["paid_enabled"] = data["paid_enabled"]
     if isinstance(data.get("paid_not_before"), str):
         limits["paid_not_before"] = data["paid_not_before"].strip()
-    for key in ("max_paid_usd_day", "max_paid_usd_month"):
+    for key in ("max_paid_usd_day", "max_paid_usd_month", "max_paid_inr_month"):
         value = data.get(key)
         if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
             limits[key] = float(value)
-    for key in ("paid_key_sha256", "paid_key_label"):
+    for key in ("paid_key_sha256", "paid_key_label", "paid_status_note"):
         value = data.get(key)
         if isinstance(value, str):
             limits[key] = value.strip()
     return limits
+
+
+def mark_paid_exhausted(reason: str = "HTTP 402 prepayment depleted",
+                        path: str | None = None) -> None:
+    """Persistently disable paid spillover when Google reports 0 credit left."""
+    target = path or BUDGET_POLICY_PATH
+    if not os.path.exists(target):
+        return
+    try:
+        with open(target, encoding="utf-8") as handle:
+            data = json.load(handle)
+        if not isinstance(data, dict):
+            return
+        data["paid_enabled"] = False
+        data["paid_status_note"] = str(reason or "0 credit left")[:200]
+        tmp = target + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=2)
+            handle.write("\n")
+        os.replace(tmp, target)
+    except (OSError, ValueError):
+        pass
 
 
 def liabilities(path: str | None = None, window_seconds: int | None = None,

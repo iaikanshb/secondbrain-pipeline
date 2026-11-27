@@ -3,6 +3,7 @@ import hashlib
 import itertools
 import json
 import os
+import random
 import re
 import threading
 import time
@@ -20,6 +21,9 @@ _DAILY_QUOTA_RE = re.compile(
 )
 _COOLDOWN_LOCK = threading.Lock()
 _LAST_KEY_USE: dict[str, float] = {}
+_KEY_USE_COUNT: dict[str, int] = {}
+_KEY_429_STREAK: dict[str, int] = {}
+_LAST_GLOBAL_FREE_USE = 0.0
 
 
 class ProviderExhaustedError(RuntimeError):
@@ -96,18 +100,75 @@ def _is_cooling_down(key: str, model: str) -> bool:
 
 
 def _pace_free_key(key: str, model: str) -> None:
-    """Gentle per-key spacing to avoid triggering burst RPM 429s."""
-    gap = float(getattr(config, "AI_FREE_MIN_GAP_S", 0.0) or 0.0)
-    if gap <= 0:
+    """Per-key AND global IP spacing with jitter to avoid burst 429s and
+    automated multi-key abuse flagging from one IP."""
+    key_gap = float(getattr(config, "AI_FREE_MIN_GAP_S", 0.0) or 0.0)
+    if key_gap <= 0:
         return
+    global_gap = float(getattr(config, "AI_GLOBAL_MIN_GAP_S", 0.0) or 0.0)
     kid = _key_id(key, model)
     with _COOLDOWN_LOCK:
-        last = _LAST_KEY_USE.get(kid, 0.0)
+        global _LAST_GLOBAL_FREE_USE
         now = time.time()
-        wait = (last + gap) - now
-        _LAST_KEY_USE[kid] = max(now, last + gap)
+        last_key = _LAST_KEY_USE.get(kid, 0.0)
+        key_wait = (last_key + key_gap) - now
+        global_wait = ((_LAST_GLOBAL_FREE_USE + global_gap) - now) if global_gap > 0 else 0.0
+        jitter = random.uniform(0.05, 0.25) if global_gap > 0 else 0.0
+        wait = max(0.0, key_wait, global_wait)
+        if wait > 0:
+            wait += jitter
+        target = now + wait
+        _LAST_KEY_USE[kid] = target
+        _LAST_GLOBAL_FREE_USE = target
+        _KEY_USE_COUNT[kid] = _KEY_USE_COUNT.get(kid, 0) + 1
     if wait > 0:
-        time.sleep(min(wait, gap))
+        time.sleep(min(wait, max(key_gap, global_gap) + 0.5))
+
+
+def _ordered_free_keys(keys: list[str], model: str) -> list[str]:
+    """Spread load across non-cooling keys by least-recently-used + session
+    count (tie-breaking by original index so 1-shot/first calls stay orderly)."""
+    with _COOLDOWN_LOCK:
+        ranked = [
+            (_KEY_USE_COUNT.get(_key_id(k, model), 0),
+             _LAST_KEY_USE.get(_key_id(k, model), 0.0),
+             idx,
+             k)
+            for idx, k in enumerate(keys)
+        ]
+    ranked.sort(key=lambda item: (item[0], item[1], item[2]))
+    return [item[3] for item in ranked]
+
+
+def _record_free_success(key: str, model: str) -> None:
+    kid = _key_id(key, model)
+    with _COOLDOWN_LOCK:
+        _KEY_429_STREAK.pop(kid, None)
+
+
+def _cooldown_for_error(key: str, model: str, status_code: int,
+                        resp_text: str = "", retry_after: float | None = None,
+                        daily_exhausted: bool = False) -> float:
+    """Anti-flagging cooldown schedule:
+      - 401/403/402 (revoked, permission denied, prepayment depleted): 24h
+        so dead keys are never repeatedly poked.
+      - 429 daily exhausted: >= 6h + jitter.
+      - 429 transient: RetryInfo + jitter, else exponential backoff by streak.
+      - 503: 5m + jitter.
+    """
+    kid = _key_id(key, model)
+    if status_code in (401, 402, 403):
+        return 86400.0
+    if status_code == 429:
+        if daily_exhausted or _is_daily_quota_error(resp_text, retry_after):
+            return max(float(retry_after or 0.0), 21600.0) + random.uniform(5.0, 25.0)
+        with _COOLDOWN_LOCK:
+            streak = _KEY_429_STREAK.get(kid, 0) + 1
+            _KEY_429_STREAK[kid] = streak
+        if isinstance(retry_after, (int, float)) and retry_after > 0:
+            return float(retry_after) + random.uniform(0.5, 2.5)
+        return min(1800.0, 60.0 * (2 ** min(streak - 1, 5))) + random.uniform(1.0, 5.0)
+    return 300.0 + random.uniform(1.0, 5.0)
 
 
 def _is_daily_quota_error(resp_text: str, retry_after: float | None) -> bool:
@@ -178,20 +239,17 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
     if _model_breaker_open(model):
         return None, (f"{model}: circuit breaker open (repeated 503s) "
                       "and the free key rotation is the only lane")
-    if all(_is_cooling_down(k, model) for k in keys):
+    ordered_keys = _ordered_free_keys(keys, model)
+    active_keys = [k for k in ordered_keys if not _is_cooling_down(k, model)]
+    if not active_keys:
         return None, f"{model}: every free key is cooling down"
-    key_idx = _sticky_key_idx if 0 <= _sticky_key_idx < len(keys) else 0
-    if _is_cooling_down(keys[key_idx], model):
-        for idx, candidate_key in enumerate(keys):
-            if not _is_cooling_down(candidate_key, model):
-                key_idx = idx
-                break
-    _sticky_key_idx = key_idx
+    key_idx = 0
 
     for attempt in range(max_attempts):
-        current_key = keys[key_idx]
+        current_key = active_keys[key_idx % len(active_keys)]
         request_ledger.enforce()
         request_ledger.guard_key_tier(current_key, tier="free")
+        _pace_free_key(current_key, model)
         url, headers = _request_url_and_headers(url_template, model, current_key)
 
         attempt_id = request_ledger.begin_attempt(
@@ -221,6 +279,7 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             ct = int(usage_meta.get("candidatesTokenCount") or 0) + thoughts
             if problem is None:
                 _sticky_key_idx = key_idx
+                _record_free_success(current_key, model)
                 _clear_free_503(model)
                 request_ledger.settle_attempt(
                     attempt_id, outcome="ok", status=resp.status_code,
@@ -237,17 +296,18 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
                 continue
             return None, last_err
 
-        if resp.status_code in (429, 401, 403):
-            delay = _retry_delay(resp, attempt) if resp.status_code == 429 else 300.0
-            if resp.status_code == 429 and _is_daily_quota_error(resp.text, delay):
-                delay = max(delay, 3600.0)
+        if resp.status_code in (429, 401, 402, 403):
+            raw_delay = _retry_delay(resp, attempt) if resp.status_code == 429 else None
+            delay = _cooldown_for_error(
+                current_key, model, resp.status_code,
+                resp_text=resp.text, retry_after=raw_delay)
             _mark_cooldown(current_key, model, delay)
             last_err = resp.text.replace(current_key, "[redacted]")
             request_ledger.settle_attempt(
                 attempt_id, outcome="failed", status=resp.status_code,
                 error=last_err)
-            if keys_tried < len(keys) - 1:
-                key_idx = (key_idx + 1) % len(keys)
+            if keys_tried < len(active_keys) - 1:
+                key_idx = (key_idx + 1) % len(active_keys)
                 _sticky_key_idx = key_idx
                 keys_tried += 1
                 continue
@@ -842,25 +902,24 @@ def native_text_call_detailed(
 
     for wait_round in range(2):
         tried_any = False
-        for key in keys:
+        for key in _ordered_free_keys(keys, model):
             if _is_cooling_down(key, model):
                 continue
             tried_any = True
             _pace_free_key(key, model)
             res = _run_one(key, "gemini", max_tokens, retry_truncated)
             if res.get("status_code") == 200 and res.get("text"):
+                _record_free_success(key, model)
                 _clear_free_503(model)
                 return {**res, "provider": "gemini"}
             sc = res.get("status_code")
             failures.append(f"{sc} {str(res.get('status'))[:60]}")
-            if sc in (401, 403, 429, 503):
-                delay = res.get("retry_after")
-                if sc == 429 and res.get("daily_exhausted"):
-                    cd = max(float(delay or 0.0), 3600.0)
-                elif isinstance(delay, (int, float)) and delay > 0:
-                    cd = float(delay)
-                else:
-                    cd = 60.0 if sc == 429 else 300.0
+            if sc in (401, 402, 403, 429, 503):
+                cd = _cooldown_for_error(
+                    key, model, int(sc),
+                    retry_after=res.get("retry_after"),
+                    daily_exhausted=bool(res.get("daily_exhausted")),
+                )
                 _mark_cooldown(key, model, cd)
                 continue
             # Non-quota error (e.g. 400): stop immediately
@@ -876,18 +935,23 @@ def native_text_call_detailed(
 
     # Tier 2: Strictly Gated Paid Credit Key Spillover (ONLY if genuinely daily-exhausted & enabled!)
     paid_key = config.load_gemini_paid_key()
-    if allow_paid_spillover and not free_only_env and paid_key:
+    if (allow_paid_spillover and not free_only_env and paid_key
+            and not _is_cooling_down(paid_key, model)):
         ok_paid, _reason = request_ledger.paid_allowed()
         if ok_paid:
             res = _run_one(paid_key, "gemini_paid", max_tokens, retry_truncated)
             if res.get("status_code") == 200 and res.get("text"):
                 return {**res, "provider": "gemini_paid"}
-            failures.append(f"paid:{res.get('status_code')} {str(res.get('status'))[:60]}")
+            psc = res.get("status_code")
+            if psc == 402:
+                _mark_cooldown(paid_key, model, 86400.0)
+                request_ledger.mark_paid_exhausted("HTTP 402 prepayment depleted")
+            failures.append(f"paid:{psc} {str(res.get('status'))[:60]}")
 
     if not failures:
         raise ProviderExhaustedError(
             f"native call: every free key is cooling down for {model}")
-    if all(f.split(" ", 1)[0].replace("paid:", "") in ("401", "403", "429", "503")
+    if all(f.split(" ", 1)[0].replace("paid:", "") in ("401", "402", "403", "429", "503")
            for f in failures):
         raise ProviderExhaustedError(
             f"native call failed for {model}: {'; '.join(failures)}")

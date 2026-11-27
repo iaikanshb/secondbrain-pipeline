@@ -445,7 +445,88 @@ class OverhaulProvidersTests(unittest.TestCase):
         self.assertEqual(config.ROLE_CONFIG["plan_deep"]["gemini_thinking"], "HIGH")
         self.assertEqual(config.AI_PAID_DAILY_BUDGET_USD, 0.50)
         self.assertEqual(config.AI_PAID_MONTHLY_BUDGET_USD, 8.50)
+        self.assertEqual(config.AI_PAID_MONTHLY_BUDGET_INR, 800.0)
         self.assertFalse(config.AI_PAID_DEFAULT_ENABLED)
+
+    def test_lru_round_robin_spreads_load_across_free_keys(self):
+        gemini_client._LAST_KEY_USE.clear()
+        gemini_client._KEY_USE_COUNT.clear()
+        gemini_client._KEY_429_STREAK.clear()
+        keys = ["free-a", "free-b", "free-c"]
+        seen = []
+
+        def fake_native(**kwargs):
+            seen.append(kwargs["api_key"])
+            return {"status_code": 200, "status": "stop", "text": "ok",
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1}, "retry_after": None}
+
+        with patch.object(gemini_client, "_get_keys", return_value=keys), \
+             patch.object(config, "AI_FREE_MIN_GAP_S", 0.5), \
+             patch.object(config, "AI_GLOBAL_MIN_GAP_S", 0.0), \
+             patch.object(gemini_client.time, "sleep"), \
+             patch.object(gemini_client, "native_chat_detailed", side_effect=fake_native):
+            for _ in range(3):
+                gemini_client.native_text_call_detailed("hi")
+        self.assertEqual(seen, ["free-a", "free-b", "free-c"])
+
+    def test_402_on_free_key_cools_24h_and_rotates_and_paid_402_auto_disables(self):
+        gemini_client._LAST_KEY_USE.clear()
+        gemini_client._KEY_USE_COUNT.clear()
+        gemini_client._KEY_429_STREAK.clear()
+        paid = "paid-key-1"
+        self._write_policy(pin_key=paid, paid_enabled=True, paid_not_before="2020-01-01")
+        calls = []
+
+        def fake_post(url, headers=None, **kw):
+            key = (headers or {}).get("x-goog-api-key")
+            calls.append(key)
+            if key == "free-dead-402":
+                return _resp(402, {"error": {"message": "prepayment depleted"}})
+            if key == paid:
+                return _resp(402, {"error": {"message": "prepayment depleted"}})
+            return _resp(200, {
+                "candidates": [{"content": {"parts": [{"text": "ok"}]}, "finishReason": "STOP"}],
+                "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 2, "totalTokenCount": 7},
+            })
+
+        # Free key 402 cools 24h and rotates cleanly to next free key
+        with patch.object(gemini_client, "_get_keys", return_value=["free-dead-402", "free-ok"]), \
+             patch.object(gemini_client.requests, "post", side_effect=fake_post):
+            res = gemini_client.native_text_call_detailed("hi")
+        self.assertEqual(res["text"], "ok")
+        self.assertEqual(calls, ["free-dead-402", "free-ok"])
+        self.assertGreater(gemini_client._cooldown_remaining("free-dead-402", config.GEMINI_MODEL), 80000.0)
+
+        # Paid key 402 auto-latches paid_enabled=False so Rs 800 depleted key is locked
+        calls.clear()
+        with self._env(GEMINI_PAID_API_KEY=paid, REQUEST_BUDGET_PATH=self.policy), \
+             patch.object(gemini_client, "_get_keys", return_value=["free-429"]), \
+             patch.object(gemini_client.requests, "post",
+                          side_effect=lambda url, headers=None, **kw: _resp(402, {"error": {"message": "prepayment depleted"}})
+                          if (headers or {}).get("x-goog-api-key") == paid
+                          else _resp(429, {"error": {"message": "GenerateRequestsPerDay exceeded"}}, text="GenerateRequestsPerDay exceeded")), \
+             patch.object(gemini_client.time, "sleep"):
+            with self.assertRaises(gemini_client.ProviderExhaustedError):
+                gemini_client.native_text_call_detailed("hi")
+        policy_after = json.loads(Path(self.policy).read_text())
+        self.assertFalse(policy_after["paid_enabled"])
+        self.assertIn("402", policy_after["paid_status_note"])
+
+    def test_vision_roles_never_spill_to_paid_key(self):
+        import providers
+        seen = {}
+
+        def fake_native(*a, **kw):
+            seen["allow_paid"] = kw.get("allow_paid_spillover")
+            return {"text": "{}", "status_code": 200, "provider": "gemini"}
+
+        with patch.object(config, "ROLE_CONFIG", {
+                "vision_assess": {"chain": ("gemini",), "gemini_model": "m", "gemini_thinking": "LOW",
+                                  "opencode_thinking": "low", "max_tokens": 100, "gemini_max_tokens": 100,
+                                  "temperature": 0.1, "json_mode": True}}), \
+             patch.object(gemini_client, "native_text_call_detailed", side_effect=fake_native):
+            providers.call_detailed("vision_assess", "hi")
+        self.assertFalse(seen["allow_paid"])
 
 
 if __name__ == "__main__":

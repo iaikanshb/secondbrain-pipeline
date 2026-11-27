@@ -31,6 +31,9 @@ class NativeTextCall(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         cooldowns = os.path.join(self.tmp.name, "key_cooldowns.json")
+        gemini_client._LAST_KEY_USE.clear()
+        gemini_client._KEY_USE_COUNT.clear()
+        gemini_client._KEY_429_STREAK.clear()
         for patcher in (
             mock.patch.object(gemini_client, "COOLDOWN_FILE", cooldowns),
             mock.patch.object(gemini_client, "_get_keys",
