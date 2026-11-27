@@ -387,7 +387,7 @@ def repair_one(area: str, proposal_id: str, omissions: list[str]) -> str:
                  "the note stays dense and conceptual.")
     import providers
     prose = providers.call(
-        "author_heavy", prompt, json_mode=False,
+        "plan_deep", prompt, json_mode=False,
         course=syllabus.get("course", ""), stage="repair_concepts",
     )
     prose = (prose or "").strip()

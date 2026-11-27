@@ -286,7 +286,7 @@ def run(area: str, refresh: bool = False,
     def _default_spine_call(p: str) -> Any:
         import providers
         raw_txt = providers.call(
-            "author_heavy", p, json_mode=True, max_tokens=32768, timeout=900,
+            "plan_deep", p, json_mode=True, max_tokens=32768, timeout=900,
             course=str(manifest.get("course") or ""), stage="build_spine",
         )
         return json.loads(gemini_client._extract_json_block(raw_txt))
@@ -362,7 +362,7 @@ def extend(area: str, new_page_ids: list[str] | set[str] | None = None,
     def _default_spine_call(p: str) -> Any:
         import providers
         raw_txt = providers.call(
-            "author_heavy", p, json_mode=True, max_tokens=32768, timeout=900,
+            "plan_deep", p, json_mode=True, max_tokens=32768, timeout=900,
             course=str(manifest.get("course") or ""), stage="build_spine",
         )
         return json.loads(gemini_client._extract_json_block(raw_txt))
