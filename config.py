@@ -344,6 +344,34 @@ def load_opencode_go_key() -> str | None:
     return None
 
 
+def audit_keys() -> dict:
+    """Redacted free/paid key + budget report (printed by --audit-keys)."""
+    import request_ledger  # local import: request_ledger imports config
+
+    report = classify_configured_keys()
+    spend = request_ledger.paid_spend()
+    report["paid_spend"] = spend
+    limits = request_ledger.load_limits()
+    month_inr = round(float(spend["month_usd"]) * AI_INR_PER_USD, 2)
+    # explicit None check: a 0.0 INR ceiling is a real ceiling, not "unset"
+    inr_limit = limits.get("max_paid_inr_month")
+    cap_inr = (float(AI_PAID_MONTHLY_BUDGET_INR) if inr_limit is None
+               else float(inr_limit))
+    report["paid_spend_inr"] = {
+        "day_inr": round(float(spend["day_usd"]) * AI_INR_PER_USD, 2),
+        "month_inr": month_inr,
+        "cap_inr": cap_inr,
+        "remaining_inr": round(max(0.0, cap_inr - month_inr), 2),
+    }
+    report["budget"] = {
+        field: limits.get(field) for field in (
+            "paid_enabled", "paid_not_before",
+            "max_paid_usd_day", "max_paid_usd_month",
+            "max_paid_inr_month", "paid_status_note")
+    }
+    return report
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -352,26 +380,6 @@ if __name__ == "__main__":
                         help="print redacted free/paid key status and budgets")
     args = parser.parse_args()
     if args.audit_keys:
-        import request_ledger
-
-        report = classify_configured_keys()
-        spend = request_ledger.paid_spend()
-        report["paid_spend"] = spend
-        limits = request_ledger.load_limits()
-        month_inr = round(float(spend["month_usd"]) * AI_INR_PER_USD, 2)
-        cap_inr = float(limits.get("max_paid_inr_month") or AI_PAID_MONTHLY_BUDGET_INR)
-        report["paid_spend_inr"] = {
-            "day_inr": round(float(spend["day_usd"]) * AI_INR_PER_USD, 2),
-            "month_inr": month_inr,
-            "cap_inr": cap_inr,
-            "remaining_inr": round(max(0.0, cap_inr - month_inr), 2),
-        }
-        report["budget"] = {
-            field: limits.get(field) for field in (
-                "paid_enabled", "paid_not_before",
-                "max_paid_usd_day", "max_paid_usd_month",
-                "max_paid_inr_month", "paid_status_note")
-        }
-        print(json.dumps(report, indent=2, sort_keys=True))
+        print(json.dumps(audit_keys(), indent=2, sort_keys=True))
     else:
         parser.print_help()

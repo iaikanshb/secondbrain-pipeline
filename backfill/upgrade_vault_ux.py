@@ -56,17 +56,26 @@ COURSES = ("BDA", "CMM", "CN", "EML", "EVS")
 STATE_ROOT = Path(os.path.expanduser("~/.local/state/secondbrain-development"))
 
 
+def _area_key(name: str, course: str) -> tuple[int, str]:
+    """(date_int, suffix): `20261128-hotfix` > `20261127b` > `20261127` > base."""
+    rest = name[len(f"v2-concepts-{course}"):].lstrip("-")
+    m = re.match(r"(\d{8})(.*)$", rest)
+    return (int(m.group(1)), m.group(2)) if m else (0, rest)
+
+
 def _area_for(course: str) -> Path:
-    # Prefer the newest dated concept area that contains a syllabus manifest
-    # (e.g. `v2-concepts-CN-20261127b` > `v2-concepts-CN-20261127` > base).
-    cands = sorted(
-        (p for p in STATE_ROOT.glob(f"v2-concepts-{course}*")
-         if p.is_dir() and (p / "syllabus-manifest.json").exists()),
-        key=lambda p: p.name,
-    )
+    # Newest concept area holding a syllabus manifest. Only the exact
+    # `v2-concepts-<course>` prefix (optionally `-<suffix>`) may match, so
+    # `CN` never picks up `CN2`/`CNEXTRA` state dirs.
+    base = f"v2-concepts-{course}"
+    cands = [
+        (_area_key(p.name, course), p) for p in STATE_ROOT.glob(f"{base}*")
+        if p.is_dir() and (p / "syllabus-manifest.json").exists()
+        and (p.name == base or p.name.startswith(base + "-"))
+    ]
     if cands:
-        return cands[-1]
-    return STATE_ROOT / f"v2-concepts-{course}"
+        return max(cands, key=lambda item: item[0])[1]
+    return STATE_ROOT / base
 
 
 def _parse_coverage_refs(text: str) -> list[tuple[str, int]]:
@@ -395,7 +404,6 @@ def upgrade_note(note_path: Path, vault: Path, textbook_ref: str = "") -> dict[s
 
     # 4) Fix broken [!danger] callout bullets & normalize Obsidian MathJax/Markdown
     new_body, danger_fixed = _fix_broken_danger_callout(new_body)
-    pre_currency_body = new_body
     new_body, currency_fixed = _escape_currency_dollars(new_body)
     new_body = obsidian_hygiene.sanitize_obsidian_markdown(new_body)
 
@@ -687,7 +695,6 @@ def run_upgrade(vault_path: str) -> dict[str, Any]:
     practice_dir.mkdir(parents=True, exist_ok=True)
 
     # Load syllabus metadata for textbook refs and topological ordering
-    syllabi: dict[str, dict] = {}
     ordered_by_course: dict[str, list[dict]] = {}
     tb_ref_by_base: dict[str, str] = {}
     for c in COURSES:
@@ -697,8 +704,11 @@ def run_upgrade(vault_path: str) -> dict[str, Any]:
         if not sp.exists():
             continue
         syl = json.loads(sp.read_text(encoding="utf-8"))
-        syllabi[c] = syl
-        connections.apply(str(area), str(vault))
+        if (vault / "01-Notes").is_dir():
+            try:
+                connections.apply(str(area), str(vault))
+            except OSError as exc:
+                print(f"  [skip] connections {c}: {exc}", flush=True)
         ordered = list(syl.get("concepts") or [])
         if mp.exists():
             try:

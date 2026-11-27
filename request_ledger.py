@@ -318,25 +318,34 @@ def load_limits(path: str | None = None) -> dict[str, Any]:
 
 
 def mark_paid_exhausted(reason: str = "HTTP 402 prepayment depleted",
-                        path: str | None = None) -> None:
-    """Persistently disable paid spillover when Google reports 0 credit left."""
+                        path: str | None = None) -> bool:
+    """Persistently disable paid spillover when Google reports 0 credit left.
+
+    The temp file is unique per writer so concurrent workers never collide;
+    returns True only when the policy file was actually rewritten.
+    """
     target = path or BUDGET_POLICY_PATH
     if not os.path.exists(target):
-        return
+        return False
+    tmp = f"{target}.tmp.{os.getpid()}.{uuid.uuid4().hex[:6]}"
     try:
         with open(target, encoding="utf-8") as handle:
             data = json.load(handle)
         if not isinstance(data, dict):
-            return
+            return False
         data["paid_enabled"] = False
         data["paid_status_note"] = str(reason or "0 credit left")[:200]
-        tmp = target + ".tmp"
         with open(tmp, "w", encoding="utf-8") as handle:
             json.dump(data, handle, indent=2)
             handle.write("\n")
         os.replace(tmp, target)
     except (OSError, ValueError):
-        pass
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        return False
+    return True
 
 
 def liabilities(path: str | None = None, window_seconds: int | None = None,
@@ -440,6 +449,10 @@ def enforce_paid_budget(estimated_usd: float = 0.0,
     spent = paid_spend(path)
     day_cap = float(eff.get("max_paid_usd_day", config.AI_PAID_DAILY_BUDGET_USD))
     month_cap = float(eff.get("max_paid_usd_month", config.AI_PAID_MONTHLY_BUDGET_USD))
+    inr_cap = eff.get("max_paid_inr_month")
+    if inr_cap is not None:
+        inr_usd_cap = float(inr_cap) / float(config.AI_INR_PER_USD)
+        month_cap = min(month_cap, inr_usd_cap)
     est = max(0.0, float(estimated_usd or 0.0))
     if spent["day_usd"] + est > day_cap:
         raise BudgetExceeded(

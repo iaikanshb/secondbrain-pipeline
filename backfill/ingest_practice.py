@@ -381,8 +381,11 @@ _Q_RE = re.compile(
     re.IGNORECASE,
 )
 _Q_ITEM_RE = re.compile(
-    r"^\s*(?:[-*•]\s+)?(?:(?:question|exercise|problem)\s*(?:\d+[a-z]?|[a-z])?\s*[:.\-]|"
-    r"q\s*\d*\s*[:.\-])\s*\S",
+    r"^\s*(?:[-*•]\s+)?(?:"
+    r"(?:question|exercise|problem|q)\s*\d+[a-z]?\s+(?=\S)"
+    r"|(?:question|exercise|problem)\s*(?:\d+[a-z]?|[a-z])?\s*[:.\-]\s*"
+    r"|q\s*\d*\s*[:.\-]\s*"
+    r")\S",
     re.IGNORECASE,
 )
 _OCR_LAYOUT_RE = re.compile(
@@ -433,7 +436,7 @@ def _strip_item_label(item: str) -> str:
     clean = str(item).strip().lstrip("-*• ").strip()
     return re.sub(
         r"^(?:(?:question|answer|solution|exercise|problem)\b\s*\d*\s*[:.\-]?"
-        r"|(?:q|a)\b\s*\d*\s*[:.\-])\s*",
+        r"|(?:q|a)(?:\s*\d+)?\s*[:.\-])\s*",
         "",
         clean,
         flags=re.I,
@@ -575,19 +578,24 @@ def rescue_inbuilt_questions(course: str, *, state_root: str | None = None,
             existing_pdfs.update(files)
     # Prefer dated/newer areas and filenames that still exist in 02-Resources.
     ordered_areas = sorted(areas, key=lambda p: (
-        os.path.basename(p).endswith("-20261127"),
-        "2026" in os.path.basename(p),
+        bool(re.search(r"-20\d{6}", os.path.basename(p))),
         os.path.basename(p),
     ))
+    doc_area: dict[str, str] = {}
     for area in ordered_areas:
+        area_name = os.path.basename(area)
         for sha_k, fname in _source_names(area).items():
-            if sha_k not in doc_by_sha or (
-                fname in existing_pdfs and doc_by_sha[sha_k] not in existing_pdfs
-            ) or fname in existing_pdfs:
+            current = doc_by_sha.get(sha_k)
+            if current is None or (
+                fname in existing_pdfs
+                and (current not in existing_pdfs
+                     or doc_area.get(sha_k, "") < area_name)
+            ):
                 doc_by_sha[sha_k] = fname
+                doc_area[sha_k] = area_name
         slides, _concepts = _syllabus_concepts(area)
         slide_to_note.update(slides)
-    for area in areas:
+    for area in ordered_areas:
         results_dir = os.path.join(area, "results")
         if not os.path.isdir(results_dir):
             continue
@@ -636,7 +644,12 @@ def rescue_inbuilt_questions(course: str, *, state_root: str | None = None,
             if concept_notes and not row["concept_note"]:
                 row["concept_note"] = map_question_to_concept(row, concept_notes)
             rescued.append(row)
-    return rescued
+    # One slide per (course, doc, page); the newest area's version wins so
+    # the same slide cached in several state dirs appears exactly once.
+    by_page: dict[tuple[str, str, int], dict] = {}
+    for row in rescued:
+        by_page[(row["course"], row["doc"], row["source_page"])] = row
+    return list(by_page.values())
 
 
 # ------------------------------------------------------------ concept mapping
@@ -850,8 +863,14 @@ def _strip_injected_exam_bank_blocks(text: str) -> str:
     while i < n:
         if re.match(r"^(?:>\s*)*<!--\s*exam-bank:\s*[^\s>]+\s*-->\s*$", lines[i]):
             i += 1
-            while i < n and lines[i].lstrip().startswith(">"):
+            # Consume ONLY the injected `> [!example]` callout; a human
+            # `> [!warning]` / `> [!danger]` callout below it must survive.
+            if i < n and re.match(r"^(?:>\s*)*\[!example\]", lines[i]):
                 i += 1
+                while i < n and lines[i].lstrip().startswith(">"):
+                    if re.match(r"^>\s*\[!", lines[i]):
+                        break
+                    i += 1
             while i < n and not lines[i].strip() and out and not out[-1].strip():
                 i += 1
             continue
@@ -942,7 +961,8 @@ def run(vault: str, courses: list[str], max_pages: int = DEFAULT_MAX_PAGES,
                     vault=vault, max_pages=max_pages,
                     extract_fn=extract_fn, force=force)
         rescued = rescue_inbuilt_questions(
-            course, state_root=state_root, concept_notes=concepts)
+            course, state_root=state_root, concept_notes=concepts,
+            catalog=catalog)
         questions += rescued
         map_all_questions(questions, concepts)
         published = publish_exam_bank(vault, course, questions)

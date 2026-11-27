@@ -117,12 +117,15 @@ def _pace_free_key(key: str, model: str) -> None:
         wait = max(0.0, key_wait, global_wait)
         if wait > 0:
             wait += jitter
-        target = now + wait
+        # clamp before recording: an unclamped target lets concurrent callers
+        # push _LAST_GLOBAL_FREE_USE arbitrarily far ahead of the wall clock
+        clamped_wait = min(wait, max(key_gap, global_gap) + 0.5)
+        target = now + clamped_wait
         _LAST_KEY_USE[kid] = target
         _LAST_GLOBAL_FREE_USE = target
         _KEY_USE_COUNT[kid] = _KEY_USE_COUNT.get(kid, 0) + 1
-    if wait > 0:
-        time.sleep(min(wait, max(key_gap, global_gap) + 0.5))
+    if clamped_wait > 0:
+        time.sleep(clamped_wait)
 
 
 def _ordered_free_keys(keys: list[str], model: str) -> list[str]:
@@ -278,7 +281,8 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
             thoughts = int(usage_meta.get("thoughtsTokenCount") or 0)
             ct = int(usage_meta.get("candidatesTokenCount") or 0) + thoughts
             if problem is None:
-                _sticky_key_idx = key_idx
+                _sticky_key_idx = (keys.index(current_key)
+                                   if current_key in keys else 0)
                 _record_free_success(current_key, model)
                 _clear_free_503(model)
                 request_ledger.settle_attempt(
@@ -308,7 +312,9 @@ def _try_model(model: str, keys: list[str], payload: dict, timeout: int,
                 error=last_err)
             if keys_tried < len(active_keys) - 1:
                 key_idx = (key_idx + 1) % len(active_keys)
-                _sticky_key_idx = key_idx
+                next_key = active_keys[key_idx]
+                _sticky_key_idx = (keys.index(next_key)
+                                   if next_key in keys else 0)
                 keys_tried += 1
                 continue
             return None, last_err
