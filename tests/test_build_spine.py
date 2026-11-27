@@ -187,11 +187,20 @@ class BuildSpineTests(unittest.TestCase):
     def test_secret_named_canonical_title_rejected(self):
         def caller(prompt):
             out = _caller_ok(self.page_ids)(prompt)
-            out[0]["canonical_title"] = "Token Passing MAC Protocol"
+            out[0]["canonical_title"] = "Secret Credential Dump"
             return out
         with self.assertRaises(ValueError) as ctx:
             build_spine.run(self.area, caller=caller)
         self.assertIn("secret/excluded", str(ctx.exception))
+
+    def test_academic_token_title_allowed(self):
+        def caller(prompt):
+            out = _caller_ok(self.page_ids)(prompt)
+            out[0]["canonical_title"] = "Token Passing MAC Protocol"
+            return out
+        syl = build_spine.run(self.area, caller=caller)
+        self.assertEqual(syl["concepts"][0]["canonical_title"],
+                         "Token Passing MAC Protocol")
 
     def test_extend_clusters_only_new_pages_and_preserves_existing(self):
         first = build_spine.run(self.area, caller=_caller_ok(self.page_ids))

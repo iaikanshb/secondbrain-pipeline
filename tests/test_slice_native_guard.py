@@ -93,7 +93,8 @@ class SliceNativeWiringTests(unittest.TestCase):
         keys_patch.start()
         self.addCleanup(keys_patch.stop)
         self.count = mock.Mock(return_value={"total_tokens": 10})
-        count_patch = mock.patch("zai_client.count_gemini_tokens", self.count)
+        count_patch = mock.patch("gemini_client.count_gemini_tokens",
+                                 self.count)
         count_patch.start()
         self.addCleanup(count_patch.stop)
         self.state_dir = os.path.join(self.root, "runs", "assessment-001")

@@ -127,6 +127,7 @@ class GuardedAuthorRequestTests(unittest.TestCase):
                 attempt = next(iter(
                     ledger["tasks"].values()))["attempts"][0]
                 observed.update(endpoint=endpoint, payload=kw.get("json"),
+                                headers=kw.get("headers"),
                                 state=attempt["state"])
                 return _resp(body=_stop_body())
 
@@ -135,7 +136,8 @@ class GuardedAuthorRequestTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(observed["state"], h1_request.SENT_AMBIGUOUS)
         self.assertIn(":generateContent", observed["endpoint"])
-        self.assertIn(KEY_A, observed["endpoint"])  # private actual URL
+        self.assertNotIn(KEY_A, observed["endpoint"])  # header auth, no key URL
+        self.assertEqual(observed["headers"].get("x-goog-api-key"), KEY_A)
         self.assertNotIn(KEY_A, json.dumps(observed["payload"]))
         self.assertEqual(observed["payload"]["generationConfig"],
                          {"temperature": 0.1, "maxOutputTokens": 512,

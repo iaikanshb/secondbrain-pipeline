@@ -42,32 +42,54 @@ DRILL_MARKERS = ("tutorial", "quiz", "assignment", "midsem", "solution")
 
 CONCEPT_PROMPT = """You are writing ONE concept note for exam study -- part of a sequential course spine, not a slide summary. The evidence below is the course's own material: per-page analysis of the lecture/tutorial pages assigned to THIS concept, plus optional textbook passages.
 
-Write MARKDOWN BODY ONLY (no frontmatter, no code fences around the whole answer). Structure it for an ADHD student: grab in 10 seconds, challenge before reading, then dense theory. REQUIRED shape:
+Write MARKDOWN BODY ONLY (no frontmatter, no code fences around the whole answer). Structure it for an ADHD student: grab in 10 seconds, challenge before reading, scannable core theory with long proofs collapsed, and rapid-fire non-spoiler retrieval checks built right into the note. REQUIRED shape:
 
 > [!abstract]
-2-3 plain sentences: what this concept is and why it matters for the exam. No filler.
+> 2-3 plain sentences: what this concept is and why it matters for the exam. No filler.
 
-> [!question]- Recall primer (collapsed -- try to answer before reading)
-ONE question that tests the core invariant of the concept, then, still inside the callout, a one-paragraph answer the student compares against after reading.
+> [!question] Recall check (try to answer before reading)
+> ONE crisp question testing the core invariant of the concept.
+>
+> > [!success]- Answer
+> > One-paragraph answer the student compares against after thinking.
 
 ## Core mechanism
-The theory: definitions, formulas, state transitions, algorithms -- whatever THIS concept actually is. Dense beats long: every sentence must teach. Use short paragraphs, lists, and inline math as the material warrants. If the pages build a narrative, build it; do not fragment per slide.
+The theory: definitions, formulas, state transitions, algorithms, and key contrasts -- whatever THIS concept actually is. Dense and scannable beats long walls of text: use short paragraphs, bolded lead-in bullets, comparison tables, and inline/display math as the material warrants. Do NOT use bare currency `$` signs (write USD or escape `\\$`) so MathJax never breaks. If the pages build a narrative, build it; do not fragment per slide.
 
 Then ONLY the sections the content supports, in a natural order (omit any that does not apply):
-## Worked derivation or example -- when the pages carry one
-> [!danger] Exam traps -- the confusions this concept actually causes (mixing up X and Y, forgetting the precondition on Z); only traps the material supports, not invented ones
-> [!example]- Drill (collapsed) -- one worked problem. Prefer a real tutorial/quiz problem from the evidence (say which); otherwise write one and mark it (constructed). End with the solution inside the callout.
+> [!note]- Step-by-step derivation / proof (collapsed -- expand for full algebra)
+> Put multi-step algebraic derivations or long proofs here so Pass 1 has complete rigor while pre-exam scans stay fast.
+
+> [!danger] Exam traps
+> - Bullet each confusion this concept actually causes (mixing up X and Y, forgetting precondition Z); every line MUST start with `> `. Only traps the material supports, never invented ones.
+
+> [!example] Drill -- <source deck & question label, or (constructed)>
+> Put the problem statement VISIBLE here. ALWAYS prefer an inbuilt lecture question, class exercise, worked example, or tutorial/quiz problem from the evidence (cite exact deck & page); only write a `(constructed)` problem if the evidence truly has none.
+>
+> > [!tip]- Solution
+> > Compact step-by-step solution (one line per step is fine) preserving exact numbers from the evidence.
+
+> [!question] Quick exit check (3 questions -- answer from memory before closing)
+> 1. **Core invariant:** <one short question>
+>    > [!success]- Answer
+>    > <1-2 sentence answer>
+> 2. **Edge case / precondition:** <when does this break or fail?>
+>    > [!success]- Answer
+>    > <1-2 sentence answer>
+> 3. **Why / contrast:** <why this mechanism instead of a near-neighbor?>
+>    > [!success]- Answer
+>    > <1-2 sentence answer>
 
 Rules:
 - Ground every claim in the evidence. Anything beyond it: mark (inferred). Cite textbook passages inline exactly as given, e.g. (Kurose p.268).
 - Never invent numbers, standards names, or history.
 - NO [[wikilinks]] anywhere (a link to a missing note fails the whole build), and NO <angle-bracket> placeholders like <name> -- plain text only.
 - Do NOT write a "Sources" section, a "Central question" heading, any frontmatter, or any per-slide breakdown -- the pipeline adds Sources and owns the title.
-- Length: as long as the concept needs, typically 200-600 words.
+- Length: scale cleanly with the {page_count} assigned pages (~{target_words} words in visible prose; derivations and solutions sit inside collapsed callouts so never omit a formula, invariant, or worked-example step to chase brevity).
 
 CONCEPT: {title}
 Prerequisites (already studied): {prereqs}
-PAGES ASSIGNED TO THIS CONCEPT:
+PAGES ASSIGNED TO THIS CONCEPT ({page_count} pages):
 {pages}
 TEXTBOOK PASSAGES (optional aid):
 {textbook}"""
@@ -80,17 +102,26 @@ def _page_evidence(record: dict[str, Any]) -> str:
     figures = "; ".join(
         " ".join(str(v) for v in (f.values() if isinstance(f, dict) else [f]))
         for f in (record.get("figure_observations") or [])[:3])
+    inbuilt = record.get("inbuilt_questions") or []
     deck = os.path.basename(str(record.get("source_name") or "?"))
     page = "?"
     page_ids = record.get("page_ids") or [""]
     tail = str(page_ids[0]).rsplit(":p", 1)
     if len(tail) == 2 and tail[1].isdigit():
         page = str(int(tail[1]))
-    drill = " [DRILL MATERIAL]" if any(
-        m in deck.lower() for m in DRILL_MARKERS) else ""
+    drill = " [DRILL MATERIAL]" if (
+        any(m in deck.lower() for m in DRILL_MARKERS) or bool(inbuilt)
+    ) else ""
     body = f"- {deck} p.{page}{drill} -- {record.get('title', '?')}: {explanation[:1200]}"
     if figures:
         body += f" Figures: {figures[:400]}"
+    if inbuilt:
+        q_str = "; ".join(
+            f"Q: {q.get('prompt', '')[:220]} (Sol: {q.get('solution', '')[:220]})"
+            for q in inbuilt[:3] if isinstance(q, dict)
+        )
+        if q_str:
+            body += f" Inbuilt questions: {q_str[:500]}"
     return body
 
 
@@ -113,9 +144,14 @@ def concept_prompt(area: str, concept: dict[str, Any],
              if assigned & {str(p) for p in r.get("page_ids") or []}]
     owned.sort(key=lambda r: str((r.get("page_ids") or [""])[0]))
     prereqs = concept.get("prerequisites") or []
+    n_pages = max(1, len(assigned))
+    lo = max(300, min(900, n_pages * 35))
+    hi = max(550, min(1400, n_pages * 65))
     return CONCEPT_PROMPT.format(
         title=concept["canonical_title"],
         prereqs=", ".join(prereqs) or "(none)",
+        page_count=n_pages,
+        target_words=f"{lo}-{hi}",
         pages="\n".join(_page_evidence(r) for r in owned) or "(none)",
         textbook=_textbook_block(concept.get("_course", ""), concept))
 
@@ -123,21 +159,19 @@ def concept_prompt(area: str, concept: dict[str, Any],
 def assemble(concept: dict[str, Any], body: str,
              records: list[dict[str, Any]],
              syllabus: dict[str, Any] | None = None) -> str:
-    """Frontmatter + Coverage Seal + model body + deterministic Sources,
-    plus the connection callout: prerequisite/leads-to wikilinks resolved
-    from the syllabus, each carrying the reason the edge exists, so the
-    spine renders as graph edges and reads as prose."""
-    decks: dict[str, list[int]] = {}
+    """Assemble ADHD-scannable concept note: Connections breadcrumb + model body
+    (starting with [!abstract]) + deterministic deduplicated Sources + collapsed
+    Coverage Seal at the bottom."""
+    decks: dict[str, set[int]] = {}
     for page_id in concept["assigned_slide_ids"]:
         for record in records:
             if page_id in [str(p) for p in record.get("page_ids") or []]:
                 deck = os.path.basename(str(record.get("source_name") or "?"))
                 tail = page_id.rsplit(":p", 1)
                 number = int(tail[1]) if len(tail) == 2 and tail[1].isdigit() else 0
-                decks.setdefault(deck, []).append(number)
-    # plain "deck p.N" text: link_enrichment converts these to
-    # wikilinks + page embeds AFTER publish (staged wikilinks to PDFs
-    # would fail the dangling-link gate, which resolves only .md targets)
+                decks.setdefault(deck, set()).add(number)
+                break
+    unique_count = sum(len(nums) for nums in decks.values()) or len(concept["assigned_slide_ids"])
     seal = " ".join(
         f"{deck} p.{n}"
         for deck, numbers in sorted(decks.items())
@@ -147,22 +181,21 @@ def assemble(concept: dict[str, Any], body: str,
                for n in sorted(numbers)]
     if concept.get("textbook_ref"):
         sources.append(f"- Textbook: {concept['textbook_ref']}")
-    # one connection surface: prerequisites, children, and (when the
-    # link pass judged one) genuine side-links -- each with its reason
     connected = connections.render_callout(syllabus or {}, concept) \
         if syllabus else ""
-    return (f"> [!info] Coverage -- {len(concept['assigned_slide_ids'])} "
-            f"pages: {seal}\n\n"
-            + (connected + "\n" if connected else "")
-            + body.strip()
-            + "\n\n## Sources\n" + "\n".join(sources) + "\n")
+    parts = []
+    if connected:
+        parts.append(connected.strip())
+    parts.append(body.strip())
+    parts.append(
+        "## Sources\n" + "\n".join(sources)
+        + f"\n\n> [!info]- Coverage -- {unique_count} pages\n> {seal}\n"
+    )
+    return "\n\n".join(parts)
 
 
 def _extra_frontmatter(concept: dict[str, Any],
                        records: list[dict[str, Any]]) -> list[str]:
-    """Literal YAML lines beyond the fixed schema (validated single lines
-    by stage_markdown): concept identity + spine prerequisites + the full
-    deck list (the fixed source field carries only the primary deck)."""
     decks = sorted({
         os.path.basename(str(r.get("source_name") or "?"))
         for r in records
@@ -173,6 +206,7 @@ def _extra_frontmatter(concept: dict[str, Any],
     lines.append("prerequisites:"
                  + (" [" + ", ".join(prereqs) + "]" if prereqs else " []"))
     lines.append("decks: [" + ", ".join(decks) + "]")
+    lines.extend(["mastery: 0", "last_reviewed: null", "next_review: null"])
     return lines
 
 
@@ -205,7 +239,14 @@ def run(area: str, limit: int = 10 ** 6,
         concept = dict(concept, _course=course)
         prompt = concept_prompt(area, concept, records)
         try:
-            body = (caller or gemini_client.native_text_call)(prompt)
+            if caller is not None:
+                body = caller(prompt)
+            else:
+                import providers
+                body = providers.call(
+                    "author_heavy", prompt, json_mode=False,
+                    course=course, stage="author_concepts",
+                )
         except (request_ledger.BudgetExceeded,
                 gemini_client.ProviderExhaustedError):
             raise
@@ -286,7 +327,7 @@ def _stage_concept(area: str, proposal_id: str, concept: dict[str, Any],
             "note", title=concept["canonical_title"],
             course=concept.get("_course", "?"), tags=["concept"],
             source=primary_deck,
-            created="2026-01-01", status="clean", body=note,
+            created=time.strftime("%Y-%m-%d"), status="clean", body=note,
             stage_root=os.path.join(area, "stage"),
             proposal_id=proposal_id + "-prose",
             extra_frontmatter=extra_frontmatter)
@@ -344,7 +385,11 @@ def repair_one(area: str, proposal_id: str, omissions: list[str]) -> str:
                  "> [!example]- drill callout, compactly (one line per "
                  "step is fine) -- that callout may be long; the rest of "
                  "the note stays dense and conceptual.")
-    prose = gemini_client.native_text_call(prompt)
+    import providers
+    prose = providers.call(
+        "author_heavy", prompt, json_mode=False,
+        course=syllabus.get("course", ""), stage="repair_concepts",
+    )
     prose = (prose or "").strip()
     if len(prose) < 80:
         return ""

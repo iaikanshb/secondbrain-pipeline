@@ -68,37 +68,35 @@ def _model_label() -> str:
     return config.GEMINI_MODEL
 
 
-def _native_caller(prompt: str, image: bytes) -> str:
-    """One native vision call on the FREE key rotation.
-    2026-11-09: the ordinary gemini route was unusable for this sweep --
-    its rolling-hour failure ceiling self-perpetuates (every refusal
-    counts as a new failed attempt, so once tripped by the day's storms
-    it can never drain while callers keep trying).  native_text_call
-    bypasses that route and rotates the free AI Studio keys, cooling a
-    (key, model) pair that answers 429/503 so the next page is not sent
-    into the same dry bucket.  The bound is STRUCTURAL: one call per
-    page, <=515 calls per sweep.
-    """
-    import gemini_client
-    return gemini_client.native_text_call(
-        prompt, max_tokens=8192,
-        images=[("image/png", base64.b64encode(image).decode())],
-        timeout=240)
+def _native_caller(prompt: str, image: bytes, *,
+                   session_id: str | None = None,
+                   course: str = "") -> dict[str, Any]:
+    """One vision-assessment call routed through the 2-model chain
+    (opencode-go/deepseek-v4.1-flash low primary with per-concept session affinity
+    for 98% cacheRead -> gemini-4-hydrogen MEDIUM fallback)."""
+    import providers
+    return providers.call_detailed(
+        "vision_assess",
+        prompt,
+        images=[("image/png", image)],
+        json_mode=True,
+        timeout=240,
+        session_id=session_id,
+        course=course,
+        stage="direct_assess",
+    )
 
 
 def _assess_one(area, full_id, ident, spec, results_dir, call,
-                anp, slice_assess, selection) -> str:
-    """Assess ONE page and write its receipt. Returns done/failed/skip.
+                anp, slice_assess, selection,
+                session_id: str | None = None, course: str = "") -> str:
+    """Assess ONE page and write its receipt (including token usage metadata).
     selection comes from the caller's IN-MEMORY sections (race-free)."""
     import json as _json
     pre = os.path.join(results_dir, full_id + ".json")
     if os.path.exists(pre):
-        # an unreadable prior receipt is not evidence: fall through and
-        # re-assess the page instead of trusting a broken file
         with contextlib.suppress(Exception):
             prior = _read_json(pre)
-            # a receipt from an empty-prompt read race self-identifies
-            # (note_sections == []) and is poison, never settled evidence
             if (prior.get("note_sections")
                     and anp._raw_record(pre, ident) is not None
                     and anp._read_result(pre) is not None):
@@ -109,25 +107,30 @@ def _assess_one(area, full_id, ident, spec, results_dir, call,
         concept_bar=slice_assess.concept_area(area))
     image = slice_assess.source_page_image(spec, page)
     text = None
+    usage = None
+    model_used = _model_label()
+    provider_used = "direct-client"
     last = ""
     for attempt in range(3):
         try:
-            text = call(prompt, image)
+            if call is _native_caller:
+                res = _native_caller(prompt, image, session_id=session_id, course=course)
+                text = res.get("text")
+                usage = res.get("usage")
+                model_used = res.get("model") or model_used
+                provider_used = res.get("provider") or provider_used
+            else:
+                text = call(prompt, image)
             break
         except Exception as exc:  # noqa: BLE001 -- one page never stops
             last = str(exc)[:110]
             if attempt < 2:
-                time.sleep(4 * (attempt + 1))  # ride 429 rate blips
+                time.sleep(4 * (attempt + 1))
     if text is None:
         print(f"dispatch_failed {full_id}: {last}", flush=True)
         return "failed"
     if not text or len(text.strip()) < 20:
         return "failed"
-    # The identity carries the trusted render's digest, but a stale slice
-    # manifest can leave it out (BDA, 2026-11-11).  The image just rendered
-    # IS the trusted page image (source_page_image verified the PDF bytes
-    # and the declared page), so bind to its hash instead of failing the
-    # whole course on a KeyError.
     import hashlib
     image_sha = ident.get("image_sha256") \
         or hashlib.sha256(image).hexdigest()
@@ -139,11 +142,13 @@ def _assess_one(area, full_id, ident, spec, results_dir, call,
         "image_bytes": len(image),
         "prompt_sha256": ident["prompt_sha256"],
         "note_sections": [s.get("title") for s in selection],
-        "model": _model_label(),
+        "model": model_used,
+        "provider": provider_used,
         "transport": "direct-client",
         "status": "completed",
         "deferred": False,
         "replayed": False,
+        "usage": usage,
         "text": text,
         "dispatched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
@@ -193,24 +198,39 @@ def dispatch(area: str, limit: int = 10 ** 6,
         todo.append((full_id, ident, spec))
 
     workers = max(1, min(int(os.environ.get("SECONDBRAIN_ASSESS_WORKERS",
-                                               "6")), len(todo[:limit]) or 1))
+                                               "3")), len(todo[:limit]) or 1))
     done = failed = 0
     import concurrent.futures
+    import uuid
 
-    # per-page selections from the IN-MEMORY sections: no file reads in
-    # the workers (the file race poisoned empty-prompt assessments)
-    # keyed by the SHORT id form the identities/workers use (a full/short
-    # mismatch here fed every worker an empty selection -- the 2026-11-08
-    # all-INCOMPLETE sweep)
     by_page: dict[str, list[dict]] = {}
     for section in sections:
         for pid in section.get("page_ids") or []:
             by_page.setdefault(_short(str(pid)), []).append(section)
 
+    # Group pending pages BY CONCEPT so consecutive requests share the exact
+    # ASSESS_PROMPT + concept_note prefix and stable per-concept session_id
+    # (unlocking 98% DeepSeek cacheRead and 95% Gemini implicit caching).
+    concept_sessions: dict[str, str] = {}
+    course_name = str(manifest.get("course") or "")
+
+    def _concept_key(item):
+        sel = by_page.get(item[0], [])
+        return (sel[0].get("title") if sel else "", item[0])
+
+    todo.sort(key=_concept_key)
+    for item in todo:
+        ck = _concept_key(item)[0]
+        if ck not in concept_sessions:
+            concept_sessions[ck] = str(uuid.uuid5(uuid.NAMESPACE_URL, f"sb:{course_name}:{ck}"))
+
     def _one(item):
+        ck = _concept_key(item)[0]
         return _assess_one(area, item[0], item[1], item[2], results_dir,
                            caller or _native_caller, anp, slice_assess,
-                           by_page.get(item[0], []))
+                           by_page.get(item[0], []),
+                           session_id=concept_sessions[ck],
+                           course=course_name)
 
     if todo[:limit]:
         with concurrent.futures.ThreadPoolExecutor(
@@ -326,9 +346,16 @@ def curate_figures(area: str, limit: int = 10 ** 6,
                   + f"\n\nCONCEPT: {payload['title']}\nCANDIDATE FIGURES:\n"
                   + "\n".join(lines))
         try:
-            raw = (caller(prompt) if caller is not None
-                   else gemini_client.native_json_call(
-                       prompt, max_tokens=4096, timeout=180))
+            if caller is not None:
+                raw = caller(prompt)
+            else:
+                import providers
+                txt = providers.call(
+                    "text_fast", prompt, json_mode=True, timeout=180,
+                    course=str(syllabus.get("course") or ""),
+                    stage="curate_figures",
+                )
+                raw = json.loads(gemini_client._extract_json_block(txt))
         except Exception as exc:  # noqa: BLE001
             print(f"figure_curation_failed {cid}: {str(exc)[:90]}", flush=True)
             continue

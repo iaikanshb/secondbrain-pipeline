@@ -6,14 +6,13 @@ what isn't broken.
 
 ## What this is
 
-The V2 teaching pipeline: lecture PDFs (in the fresh vault's
-`02-Resources/`, catalog in `docs/COURSES_V2.json`) become a verified,
-cross-linked Obsidian vault at `~/Notes` (moved 2026-11-16 from
-`~/Documents/second-brain-v2`; `.env` carries
-`SECONDBRAIN_VAULT`/`SECONDBRAIN_V2_RESOURCES` overrides). The
-pre-V2 vault (`~/Documents/second-brain`) is a **read-only archive** —
-never written by anything. The legacy backfill pipeline was removed
-(2026-10-30); V2 is the only pipeline.
+The V3/V2 teaching pipeline: lecture PDFs, textbooks, and assessments (in the
+vault's `02-Resources/`, catalog in `docs/COURSES_V2.json`) become a verified,
+cross-linked Obsidian vault (`.env` carries `SECONDBRAIN_VAULT` /
+`SECONDBRAIN_V2_RESOURCES` overrides; default `~/Documents/second-brain-v2`).
+The pre-V2 vault (`~/Documents/second-brain`) is a **read-only archive** —
+never written by anything. The legacy OCR backfill pipeline and `zai_client.py`
+are retired.
 
 ## Branches: release vs development
 
@@ -106,51 +105,58 @@ git diff experimental HEAD -- . ':(exclude)tests' ':(exclude)AGENTS.md' \
 - Two lanes, one set of gates. The CURRENT lane is V3 (theory-first),
   policy `docs/TEACHING_POLICY_V3.md`: `backfill/build_course_concepts.py`
   seeds page-truth caches from the v2 area (zero model calls) →
-  `build_spine.py` clusters every page into 25-45 concepts →
+  `build_spine.py` clusters every page into adaptive concepts →
   `coverage_audit.py` (deterministic, fails the build on an unassigned
   page) → `author_concepts.py` authors one note per concept → the per-page
-  SUPPORTED gate, capped repairs, publish, enrichment and concept linking
-  are REUSED from `backfill/build_course_v2.py` → `study_plan.py` writes
-  the daily study plan. Finishing passes: `backfill/finish_publish.py
-  <COURSE>` (publish what a stalled run left) and `backfill/finish_course.py
-  <COURSE>` (`direct_assess` figure curation, `integrate_figures`,
-  `polish_cn`, `moc_metadata`, `connections`).
-- The V2 per-page lane is still live and is what feeds V3: `whole_course.py`
-  (page analysis) → `author_prose_notes.py` (policy
-  `docs/TEACHING_POLICY_V2.md`, superseded but kept as history) →
-  `assess_prose_notes.py`/`slice_assess.py` (SUPPORTED gate against page
-  images) → `repair_prose_notes.py` (capped) → `backfill/build_course_v2.py`
-  (gates + publish; `bin/secondbrain-build <COURSE>` wraps it) →
-  `concept_linking.py` (model-judged links, policy
-  `docs/LINKING_POLICY_V2.md`; registry lives in the vault's `linking/`).
-- All model calls go through the existing clients
-  (`gemini_client.py`/`providers.py`/`zai_client.py`) with their retry/
-  rotation logic — never call APIs raw from a new script. The lane is
-  configured in exactly one place: the `CLOUD AI` block in `config.py`
-  (endpoint, model, key files, cooldown/ledger paths, timeouts, breaker).
-  Modules import `config.AI_MODEL`; never pin a model tag of their own,
-  and never add an alias/fallback tag. The rotation is the whole lane: a
-  dry quota leaves work undone and retryable rather than paying for it.
+  SUPPORTED gate, capped repairs, publish, enrichment and V3 concept linking
+  (`concept_linking.py --stage v3`, policy `docs/LINKING_POLICY_V2.md`) run →
+  finishing & UX passes: `backfill/finish_publish.py <COURSE>`,
+  `backfill/finish_course.py <COURSE>`, `backfill/upgrade_vault_ux.py` (0-LLM
+  non-spoiler Recall/Drill upgrade, Sources repair, Dashboard, sessionized
+  Study Plans with inline Spaced Warmups, Mixed Drills),
+  `backfill/ingest_practice.py` (exam/quiz/tutorial/assignment PDFs + photos +
+  inbuilt lecture rescue → `04-Practice/<COURSE> Exam Bank.md` + note
+  injection), and `backfill/build_cheat_sheets.py` (1-call-per-course
+  `05-MOCs/<COURSE> Cheat Sheet.md`).
+- The V2 per-page lane (`whole_course.py` → `author_prose_notes.py` →
+  `assess_prose_notes.py`/`slice_assess.py` → `repair_prose_notes.py` →
+  `backfill/build_course_v2.py`) still seeds page-truth caches for V3;
+  `docs/TEACHING_POLICY_V2.md` is kept as history.
+- **Strictly 2 models, single config source (`config.py` `CLOUD AI` block):**
+  1. `gemini-4-hydrogen` (`gemini_client.py` / `gemini_batch.py`) — header
+     auth (`x-goog-api-key`, never in URLs), smart overnight free-key pacing
+     (`AI_FREE_WAIT_MAX_S=180s`), optional fail-closed paid credit key gated
+     by SHA-256 fingerprint (`request_ledger.guard_key_tier`,
+     `config.py --audit-keys`) and `logs/request_budget.json` (`paid_enabled`
+     default `false`, `$1/day`, `$8.50/month`).
+  2. `opencode-go/deepseek-v4.1-flash` (`opencode_client.py`, `thinking` in
+     `low|high|max` only, mandatory `x-opencode-session` header, `max_tokens
+     >= 16384`) — handles bulk vision extraction, page-image `SUPPORTED`
+     assessment, figure curation, and assessment PDF ingestion.
+  All model calls go through `providers.py` / `gemini_client.py` /
+  `opencode_client.py` / `gemini_batch.py` (never raw HTTP; `zai_client.py`
+  and `gemini-3.8-flash` are retired). Modules import `config.AI_MODEL` /
+  `config.ROLE_CONFIG`; never pin a model tag of their own.
 - Vault writes go through `vault_staging.py`/`protected_route.py` (staged,
-  journaled) or `vault.py` helpers — never raw file writes.
+  journaled) or `vault.py` helpers — never raw unguarded writes on core
+  publishing paths.
 - Fail loudly: a missing backend or bad page leaves work undone and
   retryable, never silently skipped. Resumable state files
-  (`done.json`, `prose-authored.json`, `prose-repairs.json`, the linking
-  registry) are append-only truth: never delete or rewrite them; reruns
-  must make zero model calls for already-done work.
+  (`done.json`, `prose-authored.json`, `prose-repairs.json`,
+  `linking/v3-cache/`, `04-Practice/.cache/`, `05-MOCs/.cache/`) ensure reruns
+  make zero model calls for already-done work.
 - No string-matching or similarity heuristics may decide note links
-  (`inject_wikilinks` was removed for exactly that); links are model
-  judged + audited, full stop.
+  (`inject_wikilinks` was removed for exactly that); links are model-judged
+  whole-vault synthesis with deterministic anchor verification, full stop.
 
 ## Operational rules
 
 - One-off scripts live in `backfill/` and may be deleted when done — but
   `build_course_concepts`, `finish_course`, `finish_publish`, `direct_assess`,
   `integrate_figures`, `moc_metadata`, `polish_cn`, `mark_review`,
-  `apply_dag_spine`, `study_plan_all` and `reconcile_stale_receipts` are the
-  V3 lane's own scripts, not one-offs: check before deleting them. The
-  pre-V2 OCR backfill (`backfill/backfill.py`, `backfill/OCR_HANDOFF.md`) is
-  what was removed.
+  `apply_dag_spine`, `study_plan_all`, `reconcile_stale_receipts`,
+  `upgrade_vault_ux`, `ingest_practice`, and `build_cheat_sheets` are the
+  V3 lane's own permanent scripts, not one-offs: check before deleting them.
 - Cache expensive model outputs to disk; scope one-off scripts to the
   minimum pages/items that answer the question.
 - Agent-session supervision (`secondbrain-development.service` +

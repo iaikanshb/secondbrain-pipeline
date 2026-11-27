@@ -16,8 +16,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 import gemini_client
+import opencode_client
 import request_ledger
-import zai_client
 
 
 class FakeResponse:
@@ -146,22 +146,17 @@ class RequestLedgerTests(unittest.TestCase):
         self.assertNotIn("PROMPT TEXT", raw)
 
     def test_the_fallback_route_is_counted_too(self):
-        with patch.object(zai_client.requests, "post",
-                          return_value=FakeResponse(body={"choices": []})):
-            with patch.dict(os.environ, {"ZAI_API_KEY": "k"}):
-                zai_client.chat_detailed("PROMPT", url="http://example.invalid")
+        fake = FakeResponse(body={
+            "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+        })
+        with patch.object(opencode_client.requests, "post", return_value=fake):
+            opencode_client.chat_detailed("PROMPT", thinking="low", api_key="k")
         records = self._records()
         self.assertEqual([r["event"] for r in records], ["attempt", "result"])
-        self.assertEqual(records[0]["provider"], "zai")
-
-    def test_the_guarded_research_path_is_not_counted_twice(self):
-        # the guard owns its own reservation ledger (a pre_send hook marks it)
-        with patch.object(zai_client.requests, "post",
-                          return_value=FakeResponse(body={"choices": []})):
-            with patch.dict(os.environ, {"ZAI_API_KEY": "k"}):
-                zai_client.chat_detailed("PROMPT", url="http://example.invalid",
-                                         pre_send=lambda payload, url: None)
-        self.assertFalse(os.path.exists(self.ledger))
+        self.assertEqual(records[0]["provider"], "opencode-go")
+        self.assertEqual(records[1]["prompt_tokens"], 10)
+        self.assertEqual(records[1]["completion_tokens"], 5)
 
     def test_an_unwritable_ledger_fails_closed(self):
         broken = str(Path(self.tmp.name) / "missing-dir" / "x" / "ledger.jsonl")

@@ -96,7 +96,7 @@ class AuthorConceptsTests(unittest.TestCase):
         self.assertIn("**Leads to** [[TCP Congestion Control]]", base_note)
         self.assertNotIn("[!info] Spine", note)
         self.assertNotIn("---\ntitle:", note)  # no frontmatter in the body
-        self.assertIn("[!info] Coverage -- 2 pages:", note)
+        self.assertIn("[!info]- Coverage -- 2 pages", note)
         self.assertIn("CN_L15_TCP_Performance.pdf p.3", note)
         self.assertNotIn("[[CN_L15", note)  # links arrive post-publish
         self.assertIn("## Sources", note)

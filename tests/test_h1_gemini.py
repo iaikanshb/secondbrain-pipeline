@@ -31,7 +31,6 @@ from pathlib import Path
 
 from unittest.mock import patch
 
-import zai_client
 
 from h1_request import RequestGuard, ReconcileRequired, GuardDenied
 
@@ -133,16 +132,9 @@ def _401():
 class GeminiGuardTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="h1gemini-test-")
-        self.old_key = os.environ.get("ZAI_API_KEY")
-        os.environ["ZAI_API_KEY"] = "fake-zai-key-not-a-gemini-key"
         self.clock = FakeClock()
         self.img = base64.b64encode(b"\x89PNG-fake-gemini-001").decode()
 
-    def tearDown(self):
-        if self.old_key is None:
-            os.environ.pop("ZAI_API_KEY", None)
-        else:
-            os.environ["ZAI_API_KEY"] = self.old_key
 
     def guard(self, client):
         return RequestGuard(state_dir=self.dir, rates=RATES,
@@ -419,29 +411,6 @@ class Probes(unittest.TestCase):
    self.assertEqual(len(self.c.sends),1)
 
 
-class ActualTransportProbes(unittest.TestCase):
- def test_actual_payload_reasoning_and_no_retry(self):
-  from unittest.mock import patch
-  import zai_client
-  class Resp:
-   status_code=429;ok=False;headers={"Retry-After":"600"}
-   def json(self):return {"error":{"message":"quota","details":[{"retryDelay":"1800s"}]}}
-  with patch.object(zai_client.requests,"post",return_value=Resp()) as post:
-   d=zai_client.chat_detailed("prompt",api_key="fake-gemini",model="fake-model",url=RequestGuard.GEMINI_OPENAI_URL,reasoning_effort="low",max_tokens=100,allow_redirects=False)
-   post.assert_called_once();a,k=post.call_args
-   self.assertEqual(a[0],RequestGuard.GEMINI_OPENAI_URL);self.assertEqual(k["headers"]["Authorization"],"Bearer fake-gemini");self.assertEqual(k["json"]["reasoning_effort"],"low");self.assertFalse(k["allow_redirects"]);self.assertGreaterEqual(d["retry_after"],1800)
- def test_http_date_delay(self):
-  from unittest.mock import patch
-  from email.utils import formatdate
-  import time, zai_client
-  class Resp:
-   status_code=429;ok=False;headers={"Retry-After":formatdate(time.time()+1200,usegmt=True)}
-   def json(self):return {"error":{"message":"quota"}}
-  with patch.object(zai_client.requests,"post",return_value=Resp()):
-   d=zai_client.chat_detailed("prompt",api_key="fake-gemini")
-   self.assertGreater(d["retry_after"],1190)
-
-
 
 # ---- merged from test_h1_quiz_recovery.py ----
 class Response:
@@ -452,58 +421,3 @@ class Response:
         return {'choices': [{'message': {'content': 'notes'}, 'finish_reason': 'stop'}],
                 'usage': {'prompt_tokens': 5939, 'completion_tokens': 10, 'total_tokens': 5949}}
 
-
-class QuizRecoveryTest(unittest.TestCase):
-    def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.state = Path(self.temp.name) / 'state.json'
-    def guard(self):
-        g = RequestGuard(self.temp.name, {'input_per_1k': .00075, 'output_per_1k': .00375},
-                         True, 1, 20480, .05, {'document': 'trusted-fake'})
-        g.bind_input_bound('quiz', 12288)
-        return g
-    def call(self, g):
-        return g.gemini_request('prompt', 'quiz', ['fake-secret'], 'gemini-3.8-flash',
-                                [], 8192, 'low', timeout=(15, 300))
-    def test_real_client_sees_guard_intent_before_one_http_send(self):
-        g = self.guard()
-        def send(*args, **kwargs):
-            ledger = json.loads(self.state.read_text())
-            self.assertEqual(ledger['tasks']['quiz']['attempts'][0]['state'], 'sent_ambiguous')
-            self.assertEqual(kwargs['timeout'], (15, 300))
-            self.assertFalse(kwargs['allow_redirects'])
-            return Response()
-        with patch.object(zai_client.requests, 'post', side_effect=send) as post:
-            self.assertEqual(self.call(g)['text'], 'notes')
-            self.assertEqual(post.call_count, 1)
-    def test_real_read_timeout_keeps_full_liability_and_denies_restart(self):
-        g = self.guard()
-        with patch.object(zai_client.requests, 'post',
-                          side_effect=zai_client.requests.ReadTimeout('fake-secret')) as post:
-            result = self.call(g)
-            self.assertTrue(result['ambiguous'])
-            self.assertNotIn('fake-secret', result['error'])
-            st = json.loads(self.state.read_text())
-            self.assertEqual(st['totals']['tokens'], 20480)
-            self.assertAlmostEqual(st['totals']['spend'], .039936)
-            before = self.state.read_bytes()
-            with self.assertRaises(ReconcileRequired):
-                self.call(self.guard())
-            self.assertEqual(post.call_count, 1)
-            self.assertEqual(self.state.read_bytes(), before)
-    def test_success_reopens_and_replays_without_another_send(self):
-        with patch.object(zai_client.requests, 'post', return_value=Response()) as post:
-            self.call(self.guard())
-            self.assertTrue(self.call(self.guard())['replayed'])
-            self.assertEqual(post.call_count, 1)
-    def test_reconcile_unknown_retains_liability_and_cannot_reset_cap(self):
-        g = self.guard()
-        with patch.object(zai_client.requests, 'post',
-                          side_effect=zai_client.requests.ReadTimeout('unavailable')) as post:
-            result = self.call(g)
-            g.reconcile('quiz', result['identity'], None)
-            with self.assertRaises(GuardDenied):
-                self.call(self.guard())
-            self.assertEqual(post.call_count, 1)
-            self.assertEqual(json.loads(self.state.read_text())['totals']['tokens'], 20480)

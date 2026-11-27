@@ -17,11 +17,9 @@ import os
 import tempfile
 import threading
 import unittest
-from contextlib import ExitStack
 from unittest import mock
 
 import h1_request
-import zai_client
 from h1_request import (GuardDenied, GuardError, ReconcileRequired,
                         RequestGuard)
 
@@ -31,7 +29,7 @@ TASK = "logical-task-1"
 
 
 class FakeClient:
-    """Stands in for zai_client; records sends and hook payloads."""
+    """Injected transport stand-in; records sends and hook payloads."""
 
     DEFAULT_MODEL = "glm-5.3-flash"
     DEFAULT_URL = "https://api.z.ai/api/paas/v4/chat/completions"
@@ -97,8 +95,8 @@ def make_guard(state_dir: str, client, **over) -> RequestGuard:
 
 class H1GuardTest(unittest.TestCase):
     def setUp(self):
-        blocker = mock.patch.object(zai_client.requests, "post",
-                                    side_effect=AssertionError("network forbidden in offline tests"))
+        blocker = mock.patch("requests.post",
+                             side_effect=AssertionError("network forbidden in offline tests"))
         blocker.start()
         self.addCleanup(blocker.stop)
         self.dir = tempfile.mkdtemp(prefix="h1guard-test-")
@@ -406,24 +404,7 @@ class H1GuardTest(unittest.TestCase):
         self.assertEqual(st["tasks"][TASK]["attempts"][-1]["overage"]["kind"],
                          "output")
 
-    # ---------- redirects / hook payload / secrets ----------
-    def test_requests_post_disables_redirects(self):
-        class Body:
-            status_code = 200
-            ok = True
-
-            @staticmethod
-            def json():
-                return {"choices": [{"message": {"content": "x",
-                                                 "finish_reason": "stop"}}],
-                        "usage": {"prompt_tokens": 1, "completion_tokens": 1,
-                                  "total_tokens": 2}}
-
-        with mock.patch.object(zai_client.requests, "post",
-                               return_value=Body()) as p:
-            zai_client.chat_detailed("hi", allow_redirects=False)
-        self.assertFalse(p.call_args.kwargs.get("allow_redirects", True))
-
+    # ---------- hook payload / secrets ----------
     def test_hook_payload_matches_request_settings(self):
         client = FakeClient()
         g = make_guard(self.dir, client)
@@ -662,37 +643,6 @@ class H1GuardTest(unittest.TestCase):
                 with open(os.path.join(root, fn), "rb") as f:
                     self.assertNotIn(FAKE_KEY.encode(), f.read(),
                                      f"credential leaked into {fn}")
-
-    # ---------- legacy chat compatibility ----------
-    def test_legacy_chat_valid_response_unchanged(self):
-        class Body:
-            status_code = 200
-            ok = True
-
-            @staticmethod
-            def json():
-                return {"choices": [{"message": {"content": "legacy ok"}}]}
-
-        with mock.patch.object(zai_client.requests, "post",
-                               return_value=Body()) as p:
-            self.assertEqual(zai_client.chat("hi"), "legacy ok")
-            self.assertEqual(p.call_count, 1)
-            self.assertTrue(p.call_args.kwargs.get("allow_redirects", True))
-
-    def test_legacy_chat_malformed_content_fails_loudly(self):
-        class Body:
-            status_code = 200
-            ok = True
-
-            @staticmethod
-            def json():
-                return {"choices": [{"message": {}}]}
-
-        with ExitStack() as stack:
-            stack.enter_context(mock.patch.object(
-                zai_client.requests, "post", return_value=Body()))
-            with self.assertRaises(ValueError):
-                zai_client.chat("hi")
 
     def test_isolated_state_dir_required(self):
         with self.assertRaises(GuardError):

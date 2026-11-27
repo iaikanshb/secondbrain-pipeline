@@ -16,8 +16,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 import gemini_client
+import opencode_client
 import request_ledger
-import zai_client
 
 
 class FakeResponse:
@@ -128,25 +128,45 @@ class BudgetEnforcementTests(unittest.TestCase):
                           return_value={"window_seconds": 3600,
                                         "max_failed": 0, "max_held": 0,
                                         "max_attempts": 100}):
-            with patch.object(zai_client.requests, "post") as post:
-                with patch.dict(os.environ, {"ZAI_API_KEY": "k"}):
-                    with self.assertRaises(request_ledger.BudgetExceeded):
-                        zai_client.chat_detailed("PROMPT",
-                                                 url="http://example.invalid")
+            with patch.object(opencode_client.requests, "post") as post:
+                with self.assertRaises(request_ledger.BudgetExceeded):
+                    opencode_client.chat_detailed("PROMPT", thinking="low",
+                                                  api_key="test-key")
                 self.assertFalse(post.called)
 
-    def test_the_guarded_research_path_is_not_gated(self):
-        # the guard owns its own reservation ledger and ceiling
+    def test_paid_route_blocked_when_disabled(self):
         with patch.object(request_ledger, "load_limits",
                           return_value={"window_seconds": 3600,
-                                        "max_failed": 0, "max_held": 0,
-                                        "max_attempts": 0}):
-            with patch.object(zai_client.requests, "post",
-                              return_value=FakeResponse(body={"choices": []})):
-                with patch.dict(os.environ, {"ZAI_API_KEY": "k"}):
-                    zai_client.chat_detailed("PROMPT",
-                                             url="http://example.invalid",
-                                             pre_send=lambda p, u: None)
+                                        "max_failed": 250, "max_held": 15,
+                                        "max_attempts": 1500,
+                                        "paid_enabled": False,
+                                        "paid_not_before": "2026-12-01",
+                                        "max_paid_usd_day": 1.0,
+                                        "max_paid_usd_month": 8.5}):
+            with self.assertRaises(request_ledger.BudgetExceeded):
+                request_ledger.enforce_paid_budget(estimated_usd=0.01)
+
+    def test_paid_route_enforces_daily_and_monthly_caps(self):
+        aid = request_ledger.begin_attempt(
+            provider="gemini_paid", model="gemini-4-hydrogen",
+            key_id="paid:abc", role="test")
+        request_ledger.settle_attempt(
+            aid, outcome="ok", status=200, prompt_tokens=1000,
+            completion_tokens=1000, cost_usd=0.95)
+        with patch.object(request_ledger, "load_limits",
+                          return_value={"window_seconds": 3600,
+                                        "max_failed": 250, "max_held": 15,
+                                        "max_attempts": 1500,
+                                        "paid_enabled": True,
+                                        "paid_not_before": "",
+                                        "max_paid_usd_day": 1.0,
+                                        "max_paid_usd_month": 8.5}):
+            # 0.95 + 0.10 > 1.00 daily ceiling -> fail closed!
+            with self.assertRaises(request_ledger.BudgetExceeded):
+                request_ledger.enforce_paid_budget(estimated_usd=0.10)
+            # 0.95 + 0.02 <= 1.00 -> allowed!
+            spent = request_ledger.enforce_paid_budget(estimated_usd=0.02)
+            self.assertAlmostEqual(spent["day_usd"], 0.95, places=4)
 
 
 if __name__ == "__main__":

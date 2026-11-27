@@ -361,5 +361,221 @@ class TestMocSelection(unittest.TestCase):
             self.assertIn("\nstatus: clean\n", text)
 
 
+def v3_note(title: str, course: str, abstract: str, mechanism: str) -> str:
+    lines = [f'---\ntitle: "{title}"\ncourse: {course}\n---',
+             "> [!abstract]"]
+    lines += [f"> {line}" for line in abstract.splitlines()]
+    lines += ["", "## Core mechanism", mechanism, "",
+              "## Sources", f"- {course}_L1.pdf p.1", ""]
+    return "\n".join(lines)
+
+
+class TestNoteInfoV3(unittest.TestCase):
+    def test_abstract_callout_summary_and_headings(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        body = ("> [!abstract]\n> TCP congestion control keeps the network busy\n"
+                "> without overflowing it.\n\n## Core mechanism\ncwnd grows.\n\n"
+                "## Sources\n- CN_L1.pdf p.1\n")
+        vault = make_vault(tmp, {"TCP.md": "---\ntitle: \"TCP\"\n"
+                                         "course: CN\n---\n" + body})
+        info = cl.note_info(vault, "TCP.md")
+        self.assertEqual(info["question"],
+                         "TCP congestion control keeps the network busy "
+                         "without overflowing it.")
+        self.assertEqual(info["summary"], info["question"])
+        self.assertEqual(info["headings"], ["Core mechanism", "Sources"])
+        self.assertEqual(info["course"], "CN")
+        self.assertEqual(info["title"], "TCP")
+
+    def test_central_question_fallback_and_vanished_note(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        vault = make_vault(tmp, {"A.md": NOTE_A})
+        info = cl.note_info(vault, "A.md")
+        self.assertEqual(info["question"],
+                         "How does recruitment order emerge?")
+        gone = cl.note_info(vault, "Missing.md")
+        self.assertEqual(gone["basename"], "Missing")
+        self.assertEqual(gone["body"], "")
+
+
+class TestPruneRegistry(unittest.TestCase):
+    def test_zombie_v2_entries_are_removed(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        vault = make_vault(tmp, {"A.md": NOTE_A})
+        cl._dump_json(cl._reg_path(vault, "concepts.json"), {
+            "A": {"keys": [{"name": "motor recruitment",
+                              "kind": "concept"}]},
+            "Old Slide 3": {"keys": [{"name": "zombie key"}]}})
+        cl._dump_json(cl._reg_path(vault, "link-decisions.json"), {
+            "A": {"candidates_hash": "x", "links": []},
+            "Old Slide 3": {"candidates_hash": "y", "links": []}})
+        cl._dump_json(cl._reg_path(vault, "canon.json"), {
+            "motor recruitment": "motor recruitment",
+            "zombie key": "zombie key",
+            "orphan": "orphan"})
+        stats = cl.prune_registry(vault)
+        self.assertEqual(stats, {"pruned_concepts": 1, "pruned_decisions": 1,
+                                 "pruned_canon": 2})
+        self.assertEqual(sorted(json.load(open(cl._reg_path(
+            vault, "concepts.json")))), ["A"])
+        self.assertEqual(sorted(json.load(open(cl._reg_path(
+            vault, "link-decisions.json")))), ["A"])
+        self.assertEqual(sorted(json.load(open(cl._reg_path(
+            vault, "canon.json")))), ["motor recruitment"])
+
+
+class TestMocKindAndGloss(unittest.TestCase):
+    def test_analogies_never_moc_and_canonical_gloss_survives(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        vault = make_vault(tmp, {"A.md": NOTE_A,
+                                 "B.md": NOTE_B.replace("CMM", "CMM")})
+        concepts = {}
+        for base in "AB":
+            concepts[base] = {"keys": [
+                {"name": "size principle", "gloss": "recruitment order",
+                 "kind": "concept"},
+                {"name": "greedy prioritisation", "kind": "analogy",
+                 "gloss": "analogy gloss"}]}
+        cl._dump_json(cl._reg_path(vault, "concepts.json"), concepts)
+        cl._dump_json(cl._reg_path(vault, "canon.json"),
+                      {"size principle": "motor recruitment"})
+        cl.write_concept_mocs(vault)
+        mocs = os.path.join(vault, "05-MOCs")
+        self.assertFalse(os.path.exists(
+            os.path.join(mocs, "Concept - greedy prioritisation.md")))
+        text = open(os.path.join(
+            mocs, "Concept - motor recruitment.md"), encoding="utf-8").read()
+        self.assertIn("recruitment order", text)
+        index = open(os.path.join(mocs, "Concept Index.md"),
+                     encoding="utf-8").read()
+        self.assertNotIn("greedy prioritisation", index)
+        self.assertIn("## Within-Course Recurring Themes", index)
+
+
+class TestFooterBeforeSources(unittest.TestCase):
+    def test_related_notes_heading_precedes_sources(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        vault = make_vault(tmp, {"A.md": NOTE_A, "B.md": NOTE_B})
+        cl._dump_json(cl._reg_path(vault, "concepts.json"), {
+            "A": {"keys": [{"name": "motor recruitment"}]},
+            "B": {"keys": [{"name": "motor recruitment"}]}})
+        cl._dump_json(cl._reg_path(vault, "canon.json"),
+                      {"motor recruitment": "motor recruitment"})
+        cl._dump_json(cl._reg_path(vault, "link-decisions.json"), {
+            "A": {"candidates_hash": cl._hash_candidates(["B"]),
+                  "applied": False,
+                  "links": [{"target": "B", "anchor": "no such phrase",
+                             "reason": "deeper framing", "same_concept": False,
+                             "placement": "footer",
+                             "audit": {"verdict": "help", "why": "ok"}}]}})
+        cl.stage6_inject(vault)
+        text = open(os.path.join(vault, "01-Notes", "A.md"),
+                    encoding="utf-8").read()
+        self.assertIn("- [[B]] — deeper framing", text)
+        self.assertLess(text.index("## Related notes"), text.index("## Sources"))
+        cl.stage6_inject(vault)
+        text = open(os.path.join(vault, "01-Notes", "A.md"),
+                    encoding="utf-8").read()
+        self.assertEqual(text.count("[[B]]"), 1)
+
+
+class TestRunV3(unittest.TestCase):
+    def _vault(self, tmp):
+        return make_vault(tmp, {
+            "TCP Congestion Control.md": v3_note(
+                "TCP Congestion Control", "CN",
+                "TCP congestion control keeps the network busy.\nAIMD converges to fairness.",
+                "cwnd grows additively and halves on loss."),
+            "Queueing Delay.md": v3_note(
+                "Queueing Delay", "CN", "Queues fill when arrivals exceed service.",
+                "M/M/1 mean wait is 1/(mu-lambda)."),
+            "Queueing Delay Analysis.md": v3_note(
+                "Queueing Delay Analysis", "BDA",
+                "Batch jobs wait in a scheduler queue.",
+                "Little's law relates wait to queue length.")})
+
+    def _responses(self):
+        return {
+            "CN": {"links": [
+                {"source": "TCP Congestion Control", "target": "Queueing Delay",
+                 "anchor": "cwnd grows additively",
+                 "reason": "both derive from a shared queueing model"},
+                {"source": "TCP Congestion Control", "target": "Ghost Note",
+                 "anchor": "invented", "reason": "invalid target"}],
+                "themes": [{"name": "additive increase", "gloss": "g",
+                            "notes": ["TCP Congestion Control",
+                                      "Queueing Delay"]}]},
+            "BDA": {"links": [], "themes": []},
+            "CROSS_COURSE": {"links": [
+                {"source": "TCP Congestion Control",
+                 "target": "Queueing Delay Analysis",
+                 "anchor": "phrase that is not in the note",
+                 "reason": "shared queueing formalism across courses"}],
+                "themes": [{"name": "queueing delay model",
+                            "gloss": "mean wait from arrival and service rates",
+                            "notes": ["Queueing Delay",
+                                      "Queueing Delay Analysis"]}]}}
+
+    def test_end_to_end_validation_caching_and_idempotency(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        vault = self._vault(tmp)
+        responses = self._responses()
+        seen = []
+
+        def llm(prompt, label):
+            seen.append(label)
+            return responses[label]
+
+        stats = cl.run_v3(vault, llm_fn=llm)
+        self.assertEqual(stats["rejected"], 1)   # Ghost Note
+        self.assertEqual(stats["calls"], 3)      # CN, BDA, CROSS_COURSE
+        self.assertEqual(stats["cached"], 0)
+        cache = os.path.join(vault, "linking", "v3-cache")
+        for name in ("CN.json", "BDA.json", "CROSS_COURSE.json"):
+            self.assertTrue(os.path.exists(os.path.join(cache, name)), name)
+
+        tcp = open(os.path.join(vault, "01-Notes",
+                                "TCP Congestion Control.md"),
+                   encoding="utf-8").read()
+        self.assertIn("[[Queueing Delay|cwnd grows additively]]", tcp)
+        self.assertNotIn("Ghost Note", tcp)
+        self.assertLess(tcp.index("## Related notes"), tcp.index("## Sources"))
+        self.assertIn("- [[Queueing Delay Analysis]]", tcp)
+
+        mocs = os.path.join(vault, "05-MOCs")
+        self.assertTrue(os.path.exists(
+            os.path.join(mocs, "Concept - queueing delay model.md")))
+        index = open(os.path.join(mocs, "Concept Index.md"),
+                     encoding="utf-8").read()
+        self.assertIn("## Cross-Course Themes", index)
+        self.assertIn("[[Concept - queueing delay model]] (2 notes, 2 courses)",
+                      index)
+        self.assertIn(
+            "#", index)
+        self.assertIn("status: clean", index)
+
+        # rerun: cache hit, zero model calls, zero new links
+        seen.clear()
+        stats2 = cl.run_v3(vault, llm_fn=llm)
+        self.assertEqual(seen, [])
+        self.assertEqual(stats2["calls"], 0)
+        self.assertEqual(stats2["cached"], 3)
+        self.assertEqual(stats2["inject"]["inline"], 0)
+        self.assertEqual(stats2["inject"]["footer"], 0)
+        tcp2 = open(os.path.join(vault, "01-Notes",
+                                 "TCP Congestion Control.md"),
+                    encoding="utf-8").read()
+        self.assertEqual(tcp2.count("[[Queueing Delay|"), 1)
+        self.assertNotIn("[[Queueing Delay]]", tcp2)
+        self.assertEqual(tcp2.count("## Related notes"), 1)
+        self.assertEqual(tcp2.count("[[Queueing Delay Analysis]]"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

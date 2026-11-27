@@ -129,7 +129,10 @@ class NativeGuardTests(unittest.TestCase):
         self.assertEqual(observed["state"], hr.SENT_AMBIGUOUS)
         self.assertGreater(observed["reserved"], 0)
         self.assertIn(":generateContent", observed["endpoint"])
-        self.assertIn(KEY_A, observed["endpoint"])  # private actual URL
+        # Header auth: the key never rides in the URL.
+        self.assertNotIn(KEY_A, observed["endpoint"])
+        self.assertEqual(observed["kw"]["headers"],
+                         {"x-goog-api-key": KEY_A})
         self.assertNotIn(KEY_A, json.dumps(observed["payload"]))
         self.assertIs(observed["kw"]["allow_redirects"], False)
         self.assertEqual(observed["payload"], {
@@ -156,22 +159,6 @@ class NativeGuardTests(unittest.TestCase):
         self.assertTrue(second["replayed"])
         post.assert_called_once()
         self.assertEqual(first["identity"], second["identity"])
-
-    def test_native_identity_is_distinct_from_openai(self):
-        with mock.patch("gemini_client.requests.post",
-                        return_value=_resp(body=_stop_body())):
-            native = self._native()
-        with mock.patch("zai_client.requests.post",
-                        return_value=_resp(body={"choices": [
-                            {"finish_reason": "stop",
-                             "message": {"content": "hello"}}],
-                            "usage": {"prompt_tokens": 10,
-                                      "completion_tokens": 8,
-                                      "total_tokens": 18}})):
-            openai = self.guard.gemini_request(
-                "prompt text", "t1", [KEY_A], MODEL,
-                images_b64=["QUJD"], max_tokens=50)
-        self.assertNotEqual(native["identity"], openai["identity"])
 
     def test_tampered_endpoint_denied_before_any_http(self):
         import types
@@ -323,22 +310,6 @@ class NativeGuardTests(unittest.TestCase):
                 images_b64=["QUJD"], max_tokens=50,
                 reasoning_effort="low", transport="native")
         post.assert_not_called()
-
-    def test_default_openai_transport_unchanged(self):
-        with mock.patch("zai_client.requests.post",
-                        return_value=_resp(body={"choices": [
-                            {"finish_reason": "stop",
-                             "message": {"content": "hello"}}],
-                            "usage": {"prompt_tokens": 10,
-                                      "completion_tokens": 8,
-                                      "total_tokens": 18}})):
-            result = self.guard.gemini_request(
-                "prompt text", "t1", [KEY_A], MODEL,
-                images_b64=["QUJD"], max_tokens=50)
-        self.assertEqual(result["text"], "hello")
-        self.assertFalse(result["replayed"])
-        self._assert_no_keys()
-
 
 
 # ---- merged from test_h1_native_contract.py ----

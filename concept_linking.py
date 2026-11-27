@@ -15,6 +15,9 @@ Stages (each resumable; zero model calls for unchanged work):
   4 judge   — per note: accept/reject candidates, anchors + reasons
   5 audit   — independent batched judge of every accepted link
   6 inject  — validated anchors wrapped inline; Related-notes footer
+  v3        — whole-vault synthesis: one call per course + one cross-
+              course call, then the same deterministic validation and
+              injection (no candidates heuristics, no V2 zombies)
 
 Registry lives WITH the vault, in <vault>/linking/:
   concepts.json      note -> declared keys (+canonical forms)
@@ -52,11 +55,17 @@ CANON_BATCH = 150          # names per canon call
 AUDIT_BATCH = 10           # links per audit call
 BODY_LIMIT = 6000          # chars of note body sent to the model
 
-_FRONTMATTER = re.compile(r"\A---\n.*?\n---\n", re.S)
+_FRONTMATTER = re.compile(r"\A---\r?\n.*?\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
 _CODE = re.compile(r"(```.*?```|`[^`]+`|\$\$.*?\$\$|\$[^$\n]+\$)", re.S)
 _EXISTING_LINK = re.compile(r"\[\[[^\]]+\]\]|\[[^\]]*\]\([^)]*\)")
 _HEADING = re.compile(r"^#{1,6} .*$", re.M)
 _WIKILINK = re.compile(r"(!?)\[\[([^\]|#]+)(?:\|([^\]]*))?\]\]")
+_ABSTRACT = re.compile(r"^>\s*\[!abstract\][ \t]*(.*)$", re.I | re.M)
+_INFO_CALLOUT = re.compile(r"^>\s*\[!info\][^\n]*$", re.I | re.M)
+_QUESTION_HEADING = re.compile(r"^#{1,6}\s*central question\b[^\n]*$",
+                               re.I | re.M)
+_ANY_HEADING = re.compile(r"^#{1,6}\s", re.M)
+_H2 = re.compile(r"^##\s+(.+?)\s*$", re.M)
 
 
 # --------------------------------------------------------------------------
@@ -86,32 +95,133 @@ def _dump_json(path: str, data: Any) -> None:
 def _manifest(vault: str, stage: str, stats: dict[str, Any]) -> None:
     entry = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "stage": stage}
     entry.update(stats)
-    with open(_reg_path(vault, "runs.jsonl"), "a", encoding="utf-8") as h:
+    path = _reg_path(vault, "runs.jsonl")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a", encoding="utf-8") as h:
         h.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
 def note_files(vault: str) -> list[str]:
     notes = os.path.join(vault, "01-Notes")
-    return sorted(f for f in os.listdir(notes) if f.endswith(".md"))
+    try:
+        return sorted(f for f in os.listdir(notes) if f.endswith(".md"))
+    except OSError:
+        return []
 
 
-def note_info(vault: str, fname: str) -> dict[str, str]:
-    """title / course / central question / body of one note."""
+def _collapse(text: str, limit: int) -> str:
+    return " ".join(str(text or "").split())[:limit]
+
+
+def _callout_lines(body: str, marker: re.Match[str]) -> list[str]:
+    """The marker line plus the contiguous `> ...` lines that follow it."""
+    lines = body[marker.start():].splitlines()
+    block = [lines[0]] if lines else []
+    for line in lines[1:]:
+        if line.strip().startswith(">"):
+            block.append(line)
+        else:
+            break
+    return block
+
+
+def _abstract_body(body: str) -> str:
+    """Text of the first `> [!abstract]` callout (V3 note summary)."""
+    marker = _ABSTRACT.search(body)
+    if marker is None:
+        return ""
+    parts = [marker.group(1)]
+    for line in _callout_lines(body, marker)[1:]:
+        parts.append(line.strip().lstrip(">").strip())
+    return _collapse(" ".join(parts), 350)
+
+
+def _section_text(body: str, marker: re.Match[str]) -> str:
+    """Body between a heading match and the next heading of same-or-higher
+    level."""
+    head = marker.group(0)
+    level = len(head) - len(head.lstrip("#"))
+    rest = body[marker.end():]
+    end = len(rest)
+    for nxt in _ANY_HEADING.finditer(rest):
+        if len(nxt.group(0).strip()) <= level:
+            end = nxt.start()
+            break
+    return rest[:end]
+
+
+def _first_paragraph(body: str) -> str:
+    """First substantive non-callout prose paragraph (fallback summary)."""
+    paragraphs: list[str] = []
+    current: list[str] = []
+    fenced = False
+    for line in body.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            fenced = not fenced
+            current = []
+            continue
+        if fenced:
+            continue
+        if not stripped:
+            if current:
+                paragraphs.append(" ".join(current))
+                current = []
+            continue
+        if (stripped.startswith(("#", ">", "|", "!", "-", "*", "+"))
+                or re.match(r"^\d+[.)]\s", stripped)):
+            if current:
+                paragraphs.append(" ".join(current))
+                current = []
+            continue
+        current.append(stripped)
+    if current:
+        paragraphs.append(" ".join(current))
+    for para in paragraphs:
+        if len(para) >= 60:
+            return _collapse(para, 350)
+    return _collapse(paragraphs[0], 350) if paragraphs else ""
+
+
+def _empty_info(fname: str) -> dict[str, Any]:
+    base = fname[:-3] if fname.endswith(".md") else fname
+    return {"basename": base, "title": base, "course": "", "question": "",
+            "summary": "", "headings": [], "body": ""}
+
+
+def note_info(vault: str, fname: str) -> dict[str, Any]:
+    """title / course / summary (central question) / headings / body.
+
+    Works for both V2 notes (`## Central question`) and V3 concept notes
+    (`> [!abstract]`).  A vanished note yields an empty record instead of
+    raising: every caller already treats a missing note as stale.
+    """
     path = os.path.join(vault, "01-Notes", fname)
-    text = open(path, encoding="utf-8").read()
+    if not os.path.exists(path):
+        return _empty_info(fname)
+    with open(path, encoding="utf-8") as handle:
+        text = handle.read()
     fm = _FRONTMATTER.match(text)
     head = fm.group(0) if fm else ""
     body = text[fm.end():] if fm else text
     title = re.search(r'^title:\s*"?(.+?)"?\s*$', head, re.M)
-    course = re.search(r"^course:\s*(\S+)", head, re.M)
-    q = re.search(r"^## Central question\s*$(.*?)(?=^## |\Z)", body,
-                  re.M | re.S)
-    question = " ".join((q.group(1) or "").split())[:300] if q else ""
+    course = re.search(r"^course:\s*\"?([^\"\n]+)\"?\s*$", head, re.M)
+    question = (_abstract_body(body)
+                or _central_question(body)
+                or _first_paragraph(body))
+    headings = [_collapse(h, 80) for h in _H2.findall(body) if h.strip()]
     return {"basename": fname[:-3],
             "title": title.group(1).strip() if title else fname[:-3],
-            "course": course.group(1) if course else "",
-            "question": question,
-            "body": body}
+            "course": course.group(1).strip() if course else "",
+            "question": question, "summary": question,
+            "headings": headings, "body": body}
+
+
+def _central_question(body: str) -> str:
+    marker = _QUESTION_HEADING.search(body)
+    if marker is None:
+        return ""
+    return _collapse(_section_text(body, marker), 350)
 
 
 def title_map(vault: str) -> dict[str, str]:
@@ -121,6 +231,42 @@ def title_map(vault: str) -> dict[str, str]:
         out[info["title"]] = info["basename"]
         out[info["basename"]] = info["basename"]
     return out
+
+
+def prune_registry(vault: str) -> dict[str, int]:
+    """Drop registry entries whose note no longer exists on disk.
+
+    V2 leftovers (superseded per-slide notes) kept joining against live
+    notes and poisoned every candidate/dedupe pass.  canon keys with no
+    surviving note referencing them are dropped too.
+    """
+    live = {f[:-3] for f in note_files(vault)}
+    concepts = _load_json(_reg_path(vault, "concepts.json"), {})
+    decisions = _load_json(_reg_path(vault, "link-decisions.json"), {})
+    canon = _load_json(_reg_path(vault, "canon.json"), {})
+    pruned_concepts = [b for b in concepts if b not in live]
+    for base in pruned_concepts:
+        concepts.pop(base, None)
+    pruned_decisions = [b for b in decisions if b not in live]
+    for base in pruned_decisions:
+        decisions.pop(base, None)
+    referenced = {str(key.get("name"))
+                  for entry in concepts.values()
+                  for key in _keys_of(entry) if key.get("name")}
+    pruned_canon = [name for name in canon if name not in referenced]
+    for name in pruned_canon:
+        canon.pop(name, None)
+    if pruned_concepts:
+        _dump_json(_reg_path(vault, "concepts.json"), concepts)
+    if pruned_decisions:
+        _dump_json(_reg_path(vault, "link-decisions.json"), decisions)
+    if pruned_canon:
+        _dump_json(_reg_path(vault, "canon.json"), canon)
+    stats = {"pruned_concepts": len(pruned_concepts),
+             "pruned_decisions": len(pruned_decisions),
+             "pruned_canon": len(pruned_canon)}
+    _manifest(vault, "prune", stats)
+    return stats
 
 
 # --------------------------------------------------------------------------
@@ -492,6 +638,11 @@ def _masked(body: str) -> list[tuple[int, int]]:
     for pat in (_CODE, _EXISTING_LINK, _HEADING):
         for m in pat.finditer(body):
             masks.append((m.start(), m.end()))
+    # `> [!info] Connections` blocks are authored prerequisite links; an
+    # anchor may never be wrapped inside one.
+    for m in _INFO_CALLOUT.finditer(body):
+        block = _callout_lines(body, m)
+        masks.append((m.start(), m.start() + len("\n".join(block))))
     return masks
 
 
@@ -527,6 +678,46 @@ def _linked_targets(body: str, basenames: set[str]) -> set[str]:
     return out
 
 
+def _related_section(body: str) -> re.Match[str] | None:
+    return re.search(r"^##\s+Related notes\s*$", body, re.M | re.I)
+
+
+def _link_target(line: str) -> str:
+    m = _WIKILINK.search(line)
+    return m.group(2).strip() if m else ""
+
+
+def _place_related(body: str, lines: list[str]) -> str:
+    """Insert Related-notes bullets before `## Sources`; never duplicate a
+    `[[target]]` bullet already present in the section."""
+    existing = _related_section(body)
+    if existing is not None:
+        rest_start = existing.end()
+        rest = body[rest_start:]
+        nxt = re.search(r"^##\s+", rest, re.M)
+        end = rest_start + (nxt.start() if nxt else len(rest))
+        section = body[rest_start:end]
+        keep = []
+        for line in lines:
+            target = _link_target(line)
+            if target and re.search(r"\[\[" + re.escape(target)
+                                    + r"(?:\||\]\])", section):
+                continue
+            keep.append(line)
+        if not keep:
+            return body
+        new_section = (section.rstrip("\n") + "\n" + "\n".join(keep) + "\n")
+        tail = body[end:]
+        return body[:rest_start] + new_section + ("\n" + tail if tail else "")
+    block = "## Related notes\n" + "\n".join(lines) + "\n"
+    sources = re.search(r"^##\s+Sources\s*$", body, re.M | re.I)
+    if sources is not None:
+        before = body[:sources.start()].rstrip()
+        after = body[sources.start():]
+        return before + "\n\n" + block + "\n" + after
+    return body.rstrip() + "\n\n" + block
+
+
 def stage6_inject(vault: str, only: list[str] | None = None) -> dict[str, Any]:
     decisions = _load_json(_reg_path(vault, "link-decisions.json"), {})
     cands = candidates_for(vault)
@@ -547,7 +738,8 @@ def stage6_inject(vault: str, only: list[str] | None = None) -> dict[str, Any]:
             # per-slide ones); its decisions are simply obsolete
             skipped_stale += 1
             continue
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
         fm = _FRONTMATTER.match(text)
         body = text[fm.end():] if fm else text
         linked = _linked_targets(body, basenames)
@@ -583,13 +775,9 @@ def stage6_inject(vault: str, only: list[str] | None = None) -> dict[str, Any]:
         out.append(body[last:])
         body = "".join(out)
         if footer_lines:
-            block = "## Related notes\n" + "\n".join(footer_lines) + "\n"
-            if "## Related notes" in body:
-                body = body.rstrip() + "\n" + "\n".join(footer_lines) + "\n"
-            else:
-                body = body.rstrip() + "\n\n" + block
-        open(path, "w", encoding="utf-8").write(
-            (fm.group(0) if fm else "") + body)
+            body = _place_related(body, footer_lines)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write((fm.group(0) if fm else "") + body)
         decision["applied"] = True
         _dump_json(_reg_path(vault, "link-decisions.json"), decisions)
     stats = {"inline": injected, "footer": footer_added,
@@ -767,13 +955,29 @@ def _moc_frontmatter(title: str, courses: list[str],
 def write_concept_mocs(vault: str) -> dict[str, Any]:
     ckeys = canonical_keys(vault)
     concepts = _load_json(_reg_path(vault, "concepts.json"), {})
-    by_key: dict[str, list[dict[str, str]]] = {}
+    canon = _load_json(_reg_path(vault, "canon.json"), {})
     notes_dir = os.path.join(vault, "01-Notes")
+    by_key: dict[str, list[dict[str, str]]] = {}
+    glosses: dict[str, str] = {}
     for base in sorted(ckeys):
         if not os.path.exists(os.path.join(notes_dir, base + ".md")):
             continue  # the note was superseded/deleted; skip, never crash
         info = note_info(vault, base + ".md")
-        for canonical in sorted(ckeys[base]):
+        seen: set[str] = set()
+        for key in _keys_of(concepts.get(base) or {}):
+            # ONLY declared concepts become MOCs.  Analogy keys are a
+            # metaphor, not a concept page (user decision 2027-01-15).
+            if str(key.get("kind") or "concept") != "concept":
+                continue
+            name = str(key.get("name") or "")
+            if not name:
+                continue
+            canonical = canon.get(name, name)
+            if canonical not in ckeys[base] or canonical in seen:
+                continue
+            seen.add(canonical)
+            if key.get("gloss"):
+                glosses.setdefault(canonical, str(key["gloss"]))
             by_key.setdefault(canonical, []).append(
                 {"base": base, "title": info["title"],
                  "course": info["course"]})
@@ -781,21 +985,15 @@ def write_concept_mocs(vault: str) -> dict[str, Any]:
     os.makedirs(mocs, exist_ok=True)
     written = removed = 0
     seen_files: set[str] = set()
-    index_lines = []
+    cross: list[dict[str, Any]] = []
+    within: list[dict[str, Any]] = []
     for canonical in sorted(by_key):
         recs = by_key[canonical]
-        courses = sorted({r["course"] for r in recs})
         # user decision 2026-10-29: index every concept held by >= 2 notes
         if len(recs) < 2:
             continue
-        gloss = ""
-        for entry in concepts.values():
-            for key in _keys_of(entry):
-                if key["name"] == canonical and key["gloss"]:
-                    gloss = key["gloss"]
-                    break
-            if gloss:
-                break
+        courses = sorted({r["course"] for r in recs if r["course"]})
+        gloss = glosses.get(canonical, "")
         body = [f"# {canonical}", ""]
         if gloss:
             body += [gloss, ""]
@@ -820,11 +1018,20 @@ def write_concept_mocs(vault: str) -> dict[str, Any]:
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(content)
             written += 1
-        index_lines.append(f"- [[{fname[:-3]}]] ({len(recs)} notes, "
-                           f"{len(courses)} courses)")
-    index = "# Concept index\n\n" + "\n".join(index_lines) + "\n"
+        entry = {"name": fname[:-3], "notes": len(recs), "courses": courses,
+                 "line": f"- [[{fname[:-3]}]] ({len(recs)} notes, "
+                         f"{len(courses)} courses)"}
+        (cross if len(courses) >= 2 else within).append(entry)
+    cross.sort(key=lambda e: (-len(e["courses"]), -e["notes"], e["name"]))
+    within.sort(key=lambda e: (-e["notes"], e["name"]))
+    index_courses = sorted({c for e in cross + within for c in e["courses"]})
+    index = "# Concept index\n\n## Cross-Course Themes\n\n"
+    index += "\n".join(e["line"] for e in cross) + "\n"
+    index += "\n## Within-Course Recurring Themes\n\n"
+    index += "\n".join(e["line"] for e in within) + "\n"
     ipath = os.path.join(mocs, "Concept Index.md")
-    index = _moc_frontmatter("Concept Index", [], kind="index") + index
+    index = _moc_frontmatter("Concept Index", index_courses,
+                             kind="index") + index
     icurrent = ""
     if os.path.exists(ipath):
         with open(ipath, encoding="utf-8") as handle:
@@ -858,7 +1065,8 @@ def strip_note_links(vault: str) -> dict[str, int]:
         if not fn.endswith(".md"):
             continue
         path = os.path.join(notes, fn)
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
         out, last, n = [], 0, 0
         for m in _WIKILINK.finditer(text):
             tgt = m.group(2).strip()
@@ -875,6 +1083,303 @@ def strip_note_links(vault: str) -> dict[str, int]:
             stripped += n
             files += 1
     return {"stripped": stripped, "files": files}
+
+
+# --------------------------------------------------------------------------
+# v3 — whole-vault synthesis (one call per course + one cross-course call)
+# --------------------------------------------------------------------------
+
+V3_CACHE = "v3-cache"
+MAX_V3_LINKS = 5
+
+_V3_COURSE_PROMPT = """You are building the concept graph of ONE course in a
+study vault.
+
+COURSE: @@COURSE@@
+
+NOTES (basename | title | summary | headings):
+@@CARDS@@
+
+Find links between notes of THIS course and the concepts they share.
+
+Rules:
+- A link must express a REAL relationship: a deeper mechanism, a formal
+definition the other note uses, a prerequisite, a proof technique, or a
+contrasting case.
+- BAN vague metaphors and surface analogies. If two notes only resemble
+each other poetically ("feedback", "flow", "balance"), DO NOT link them.
+- "source" and "target" must be exact note basenames from the list above.
+- "anchor" must be a short phrase copied EXACTLY from the source note, or
+"" when you cannot quote it exactly. Never invent text.
+- "reason" states the precise technical/mathematical link, <=180 chars.
+- Themes are recurring technical concepts: a canonical name <=50 chars, a
+one-sentence gloss <=160 chars, and >=2 note basenames that teach them.
+
+Answer with JSON only, exactly:
+{"links": [{"source": "...", "target": "...", "anchor": "...", "reason": "..."}],
+ "themes": [{"name": "...", "gloss": "...", "notes": ["..."]}]}"""
+
+_V3_CROSS_PROMPT = """You are linking study notes ACROSS several university
+courses in one vault.
+
+NOTES grouped by course (basename | title | summary | headings):
+@@CARDS@@
+
+Permit ONLY genuine formal connections: the same mathematical object or
+theorem, the same algorithm or data structure, a shared statistical
+estimator or identifiability argument, a systems-engineering mechanism
+(congestion/feedback control, queueing, error correction, scheduling), or
+a prerequisite relationship.
+
+STRICTLY BANNED — poetic or surface analogies. For example: DO NOT equate
+biological motor control with TCP congestion control; DO NOT equate an
+ecosystem with network protocol layers; DO NOT equate market forces with
+gradient descent; DO NOT link two notes merely because both mention
+"feedback" or "optimisation". If the shared structure is not formally the
+same thing, DO NOT link.
+
+- "source" and "target" must be exact note basenames from the list above.
+- "anchor" must be a short phrase copied EXACTLY from the source note, or
+"" when you cannot quote it exactly. Never invent text.
+- "reason" states the precise shared formalism, <=180 chars.
+- A theme must be taught by notes from >=2 DIFFERENT courses; name
+<=50 chars, gloss <=160 chars.
+
+Answer with JSON only, exactly:
+{"links": [{"source": "...", "target": "...", "anchor": "...", "reason": "..."}],
+ "themes": [{"name": "...", "gloss": "...", "notes": ["..."]}]}"""
+
+
+def _v3_cache_path(vault: str, cache_dir: str | None, label: str) -> str:
+    root = cache_dir or os.path.join(vault, REGISTRY_DIR, V3_CACHE)
+    return os.path.join(root, f"{label}.json")
+
+
+def _course_slug(course: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", course or "UNKNOWN").strip("_") \
+        or "UNKNOWN"
+
+
+def _base_of(value: Any) -> str:
+    name = " ".join(str(value or "").split())
+    for wrapper in ("[[", "]]"):
+        name = name.replace(wrapper, "")
+    if name.lower().endswith(".md"):
+        name = name[:-3]
+    if "|" in name:
+        name = name.split("|", 1)[0]
+    return name.replace("#", "").strip()
+
+
+def _json_from_text(raw: str) -> Any:
+    text = str(raw or "").strip()
+    try:
+        return json.loads(text)
+    except ValueError:
+        pass
+    start = text.find("{")
+    while start >= 0:
+        depth = 0
+        for i in range(start, len(text)):
+            if text[i] == "{":
+                depth += 1
+            elif text[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    try:
+                        return json.loads(text[start:i + 1])
+                    except ValueError:
+                        break
+        start = text.find("{", start + 1)
+    return {}
+
+
+def _v3_payload(llm_fn: Any, prompt: str, label: str) -> dict[str, Any]:
+    if llm_fn is None:
+        import providers
+        raw = providers.call("author_heavy", prompt, json_mode=True,
+                             course=label, stage="concept_linking_v3")
+    else:
+        raw = llm_fn(prompt, label)
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, list):
+        return {"links": raw, "themes": []}
+    parsed = _json_from_text(raw)
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _v3_cards(vault: str) -> list[dict[str, Any]]:
+    cards = []
+    for fname in note_files(vault):
+        if fname.startswith("Bridge - "):
+            continue
+        info = note_info(vault, fname)
+        cards.append({"basename": info["basename"], "course": info["course"],
+                      "title": info["title"],
+                      "summary": info.get("summary") or info["question"],
+                      "headings": list(info.get("headings") or [])[:6]})
+    return cards
+
+
+def _render_cards(cards: list[dict[str, Any]]) -> str:
+    lines = []
+    for card in cards:
+        heads = "; ".join(card["headings"]) or "-"
+        lines.append(f"- {card['basename']} | {card['title']} | "
+                     f"{_collapse(card['summary'], 300)} | {heads}")
+    return "\n".join(lines)
+
+
+def _v3_signals(data: dict[str, Any]) -> tuple[list[Any], list[Any]]:
+    return (data.get("links") or [], data.get("themes") or [])
+
+
+def run_v3(vault: str, *, llm_fn: Any = None, force: bool = False,
+           cache_dir: str | None = None) -> dict[str, Any]:
+    """Clean whole-vault synthesis: prune zombies, one synthesis call per
+    course + one cross-course call, then deterministic validation,
+    registry rewrite, injection and MOC rendering."""
+    pruned = prune_registry(vault)
+    cards = _v3_cards(vault)
+    live = {card["basename"]: card for card in cards}
+    by_course: dict[str, list[dict[str, Any]]] = {}
+    for card in cards:
+        by_course.setdefault(card["course"], []).append(card)
+
+    calls = cached = 0
+    course_data: dict[str, dict[str, Any]] = {}
+    for course in sorted(by_course):
+        path = _v3_cache_path(vault, cache_dir, _course_slug(course))
+        data = None if force else _load_json(path, None)
+        if not isinstance(data, dict):
+            prompt = (_V3_COURSE_PROMPT.replace("@@COURSE@@", course)
+                      .replace("@@CARDS@@", _render_cards(by_course[course])))
+            data = _v3_payload(llm_fn, prompt, course)
+            _dump_json(path, data)
+            calls += 1
+        else:
+            cached += 1
+        course_data[course] = data
+
+    cross_path = _v3_cache_path(vault, cache_dir, "CROSS_COURSE")
+    cross = None if force else _load_json(cross_path, None)
+    if not isinstance(cross, dict):
+        grouped = []
+        for course in sorted(by_course):
+            grouped.append(f"## {course}")
+            grouped.append(_render_cards(by_course[course]))
+        cross = _v3_payload(llm_fn, _V3_CROSS_PROMPT.replace(
+            "@@CARDS@@", "\n".join(grouped)), "CROSS_COURSE")
+        _dump_json(cross_path, cross)
+        calls += 1
+    else:
+        cached += 1
+
+    # ---- deterministic validation -------------------------------------
+    raw: list[tuple[Any, bool]] = []
+    for course in sorted(course_data):
+        raw += [(link, False) for link in _v3_signals(course_data[course])[0]]
+    raw += [(link, True) for link in _v3_signals(cross)[0]]
+    seen: set[tuple[str, str]] = set()
+    per_source: dict[str, list[dict[str, Any]]] = {}
+    rejected = 0
+    for item, is_cross in raw:
+        if not isinstance(item, dict):
+            rejected += 1
+            continue
+        src = _base_of(item.get("source"))
+        tgt = _base_of(item.get("target"))
+        if not src or not tgt or src == tgt or src not in live or tgt not in live:
+            rejected += 1
+            continue
+        if (src, tgt) in seen:
+            continue
+        reason = _collapse(item.get("reason"), 180)
+        if not reason:
+            rejected += 1
+            continue
+        seen.add((src, tgt))
+        anchor = _collapse(item.get("anchor"), 120)
+        hit = _find_anchor_hit(note_info(vault, src + ".md")["body"],
+                               anchor) if anchor else None
+        src_course = live[src]["course"]
+        tgt_course = live[tgt]["course"]
+        per_source.setdefault(src, []).append({
+            "target": tgt, "anchor": anchor if hit else "", "reason": reason,
+            "cross": is_cross or bool(src_course and tgt_course
+                                      and src_course != tgt_course),
+            "inline": hit is not None})
+
+    decisions: dict[str, Any] = {}
+    accepted = 0
+
+    # ---- themes (kind "concept" only) ---------------------------------
+    theme_map: dict[str, dict[str, Any]] = {}
+    for data, need_cross in ([(d, False) for d in course_data.values()]
+                             + [(cross, True)]):
+        for theme in _v3_signals(data)[1]:
+            if not isinstance(theme, dict):
+                continue
+            name = _collapse(theme.get("name"), 50)
+            notes = []
+            for n in (theme.get("notes") or []):
+                base = _base_of(n)
+                if base in live and base not in notes:
+                    notes.append(base)
+            if not name or len(notes) < 2:
+                continue
+            courses = {live[n]["course"] for n in notes if live[n]["course"]}
+            if need_cross and len(courses) < 2:
+                continue
+            rec = theme_map.setdefault(name.lower(), {"name": name,
+                                                       "gloss": "",
+                                                       "notes": []})
+            if not rec["gloss"]:
+                rec["gloss"] = _collapse(theme.get("gloss"), 160)
+            for n in notes:
+                if n not in rec["notes"]:
+                    rec["notes"].append(n)
+    themes = [theme_map[k] for k in sorted(theme_map)]
+
+    concepts: dict[str, Any] = {}
+    for card in cards:
+        concepts[card["basename"]] = {"title": card["title"],
+                                       "course": card["course"], "keys": []}
+    for theme in themes:
+        for base in theme["notes"]:
+            concepts[base]["keys"].append({"name": theme["name"],
+                                            "gloss": theme["gloss"],
+                                            "kind": "concept"})
+    _dump_json(_reg_path(vault, "concepts.json"), concepts)
+    _dump_json(_reg_path(vault, "canon.json"),
+               {theme["name"]: theme["name"] for theme in themes})
+
+    cands = candidates_for(vault)
+    for src in sorted(per_source):
+        ranked = sorted(per_source[src], key=lambda r: (
+            0 if r["cross"] else 1, 0 if r["inline"] else 1, r["target"]))
+        decisions[src] = {
+            "candidates_hash": _hash_candidates(cands.get(src, [])),
+            "links": [{"target": rec["target"], "anchor": rec["anchor"],
+                       "reason": rec["reason"], "same_concept": rec["cross"],
+                       "placement": "inline" if rec["inline"] else "footer",
+                       "audit": {"verdict": "help",
+                                 "why": "v3 whole-vault synthesis"}}
+                      for rec in ranked[:MAX_V3_LINKS]],
+            "applied": False}
+        accepted += len(ranked[:MAX_V3_LINKS])
+    _dump_json(_reg_path(vault, "link-decisions.json"), decisions)
+
+    inject = stage6_inject(vault)
+    mocs = write_concept_mocs(vault)
+    stats = {"notes": len(cards), "courses": sorted(by_course),
+             "calls": calls, "cached": cached, "rejected": rejected,
+             "links": accepted, "sources": len(decisions),
+             "themes": len(themes), "pruned": pruned, "inject": inject,
+             "mocs": mocs}
+    _manifest(vault, "v3", {k: v for k, v in stats.items() if k != "inject"})
+    return stats
 
 
 # --------------------------------------------------------------------------
@@ -906,8 +1411,12 @@ if __name__ == "__main__":
     parser.add_argument("--vault", default=VAULT)
     parser.add_argument("--stage", default="all",
                         choices=("all", "map", "canon", "judge", "audit",
-                                 "inject", "bridges", "mocs", "strip"))
+                                 "inject", "bridges", "mocs", "strip", "v3"))
     parser.add_argument("--limit", type=int, default=10**9)
+    parser.add_argument("--force", action="store_true",
+                        help="v3: ignore the synthesis cache")
+    parser.add_argument("--cache-dir", default=None,
+                        help="v3: override <vault>/linking/v3-cache")
     parser.add_argument("--only", nargs="*", default=None,
                         help="note basenames")
     args = parser.parse_args()
@@ -928,5 +1437,8 @@ if __name__ == "__main__":
         print(json.dumps(write_bridges(vault), indent=1))
     elif args.stage == "mocs":
         print(json.dumps(write_concept_mocs(vault), indent=1))
+    elif args.stage == "v3":
+        print(json.dumps(run_v3(vault, force=args.force,
+                                cache_dir=args.cache_dir), indent=1))
     else:
         print(json.dumps(run(vault, args.only, args.limit), indent=1))

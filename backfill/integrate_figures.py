@@ -211,8 +211,13 @@ def integrate_note(area: str, vault: str, note_path: str,
                         for c in candidates)
     prompt = PROMPT.format(note=base_text, figures=listing)
     try:
-        raw = (caller or (lambda p: gemini_client.native_json_call(
-            p, max_tokens=4096, timeout=240)))(prompt)
+        if caller is not None:
+            raw = caller(prompt)
+        else:
+            import providers
+            text_out = providers.call("text_fast", prompt, json_mode=True,
+                                      timeout=240, stage="integrate_figures")
+            raw = json.loads(gemini_client._extract_json_block(text_out))
     except Exception as exc:  # noqa: BLE001 -- one note never stops the run
         return {"note": os.path.basename(note_path),
                 "result": f"failed: {str(exc)[:80]}"}
