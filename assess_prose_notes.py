@@ -24,6 +24,7 @@ import re
 import shutil
 from typing import Any
 
+import config
 import merge_topic_proposals as mtp
 import slice_assess
 
@@ -492,7 +493,7 @@ def run(area: str = AREA, limit: int = 20,
     else:
         result = slice_assess.run(root=area, dispatch=True,
                                   recovery_round=20, transport="native",
-                                  model="gemini-4-hydrogen",
+                                  model=config.AI_MODEL,
                                   only_pages=batch)
     verdicts: dict[str, Any] = {}
     for page_id in batch:

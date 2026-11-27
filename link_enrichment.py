@@ -185,21 +185,18 @@ def repair_source_lines(text: str, vault: str,
                     out_lines.append(new)
                     continue
             lm = _SRC_LINE.match(line)
-            if not lm:
-                continue
-            deck, page = lm.group(2).strip(), int(lm.group(3))
-            if not os.path.exists(os.path.join(vault, "02-Resources", deck)):
-                continue
-            rest = re.sub(r"\s*\(?sha256:[0-9a-f]{64}:p\d+\)?", "", lm.group(4))
-            rest = re.sub(r"^\s*[,:;]", "", rest)
-            rest = re.sub(r"\s*\b" + re.escape(deck[:-4]) + r"\b\s*p?\.?\s*N?\d*\b", "", rest)
-            label = f"{deck[:-4]} p.{page}"
-            new = (f"{lm.group(1)}[[{deck}#page={page}|{label}]]"
-                   f"{rest.rstrip()}")
-            fixed += 1
-            if (deck, page) not in cited:
-                cited.append((deck, page))
-            break
+            if lm:
+                deck, page = lm.group(2).strip(), int(lm.group(3))
+                if os.path.exists(os.path.join(vault, "02-Resources", deck)):
+                    rest = re.sub(r"\s*\(?sha256:[0-9a-f]{64}:p\d+\)?", "", lm.group(4))
+                    rest = re.sub(r"^\s*[,:;]", "", rest)
+                    rest = re.sub(r"\s*\b" + re.escape(deck[:-4]) + r"\b\s*p?\.?\s*N?\d*\b", "", rest)
+                    label = f"{deck[:-4]} p.{page}"
+                    new = (f"{lm.group(1)}[[{deck}#page={page}|{label}]]"
+                           f"{rest.rstrip()}")
+                    fixed += 1
+                    if (deck, page) not in cited:
+                        cited.append((deck, page))
         out_lines.append(new)
     return head + "\n".join(out_lines), fixed
 

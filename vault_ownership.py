@@ -48,10 +48,10 @@ from pathlib import Path
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 SECRET_FILE = re.compile(
     r"(^\.env|\.env$|\.env\.|\.key$|gemini[-_]keys|api[_-]?key|credential|"
-    r"secret|token|keyfile)", re.I)
+    r"secret|keyfile|(?<!\w)token(?!\w).*(?<!\.md)$)", re.I)
 SECRET_DIR = re.compile(
     r"(^\.env|\.env$|\.env\.|\.key$|gemini[-_]keys|api[_-]?key|credential|"
-    r"secret|token|keyfile|^\.obsidian$|^\.config$)", re.I)
+    r"secret|keyfile|^\.obsidian$|^\.config$)", re.I)
 GIT_ENV = {
     "GIT_OPTIONAL_LOCKS": "0",
     "GIT_LITERAL_PATHSPECS": "1",

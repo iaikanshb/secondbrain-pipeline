@@ -69,7 +69,10 @@ Write ONE note that teaches this page:
   * the symbols the page defines, marked 'observed' or 'inferred';
   * the relationships the page supports, each marked 'observed' or
     'inferred', and any teaching interpretation marked 'inferred';
-  * the assumptions the page makes explicit.
+  * the assumptions the page makes explicit;
+  * any inbuilt questions, class exercises, quiz/tutorial prompts, or worked
+    examples shown on this page (verbatim givens, subparts, marks, and any
+    shown solution steps) in 'inbuilt_questions'.
 
 Answer with JSON only, in exactly this shape:
 {{"notes": [{{"page_ids": ["{page_id}"], "title": "...", "central_question":
@@ -79,7 +82,8 @@ Answer with JSON only, in exactly this shape:
 "observed|inferred", "meaning": "...", "meaning_source": "observed|inferred"}}],
 "relationships": [{{"claim": "...", "evidence": "observed|inferred"}}],
 "teaching_interpretation": [{{"claim": "...", "evidence": "inferred"}}],
-"assumptions": ["..."]}}]}}"""
+"assumptions": ["..."],
+"inbuilt_questions": [{{"prompt": "...", "solution": "...", "kind": "exercise|example|quiz|question"}}]}}]}}"""
 
 
 def _inventory_for(page_id: str) -> Optional[Dict[str, Any]]:
@@ -111,14 +115,16 @@ def _native_text(path: str, page: int) -> str:
 
 
 def _call_gemini(prompt: str, image: bytes) -> str:
-    """One authoring call through the ordinary route (accounted, fail-closed)."""
-    import gemini_client
-    old_model = config.GEMINI_MODEL
-    config.GEMINI_MODEL = AUTHOR_MODEL
-    try:
-        return gemini_client.vision_call(prompt, image, "image/png")
-    finally:
-        config.GEMINI_MODEL = old_model
+    """One page-extraction vision call routed through the 2-model chain
+    (opencode-go/deepseek-v4.1-flash low primary -> gemini-4-hydrogen LOW fallback)."""
+    import providers
+    return providers.call(
+        "vision_extract",
+        prompt,
+        images=[("image/png", image)],
+        json_mode=True,
+        stage="slice_author",
+    )
 
 
 COMPACT_PROMPT = """You are authoring a SHORT concept note for ONE lecture page.

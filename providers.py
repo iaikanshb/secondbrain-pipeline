@@ -1,58 +1,108 @@
-"""Provider routing for text calls — Gemini first, z.ai subscription fallback.
+"""Provider routing for SecondBrainPipelineV2 — strictly 2 models:
+  1. gemini-4-hydrogen (free rotating keys -> optional paid credit key)
+  2. opencode-go/deepseek-v4.1-flash (1017; vision + fast text)
 
-Every model call in the pipeline goes through the existing clients
-(gemini_client / zai_client); this module only picks the order for the
-creation/text role and logs failovers.
+All z.ai / glm dependencies are retired.
 """
-import os
+from __future__ import annotations
+
+import base64
+from typing import Any
 
 import config
 
-# The chain is configured once, in config.py's CLOUD AI block.
 ROLES: dict[str, str] = {
-    role: providers[0] for role, providers in config.AI_PROVIDER_CHAIN.items()}
+    role: providers[0] for role, providers in config.AI_PROVIDER_CHAIN.items()
+}
 FALLBACKS: dict[str, list[str]] = {
-    role: list(providers[1:]) for role, providers in
-    config.AI_PROVIDER_CHAIN.items()}
+    role: list(providers[1:]) for role, providers in config.AI_PROVIDER_CHAIN.items()
+}
 
 
-def _text_gemini(prompt: str, json_mode: bool,
-                 timeout: int | None = None) -> str:
-    import gemini_client
-    payload: dict = {"contents": [{"parts": [{"text": prompt}]}]}
-    if json_mode:
-        payload["generationConfig"] = {"responseMimeType": "application/json"}
-    kwargs: dict = {}
-    if timeout is not None:
-        kwargs["timeout"] = timeout
-    return gemini_client._text_of(gemini_client._post(
-        payload, validate=gemini_client._require_text, role="text",
-        **kwargs))
+def _normalize_images(images: list[tuple[str, str | bytes]] | None) -> list[tuple[str, str]] | None:
+    if not images:
+        return None
+    out: list[tuple[str, str]] = []
+    for mime, data in images:
+        if isinstance(data, bytes):
+            out.append((mime, base64.b64encode(data).decode()))
+        else:
+            out.append((mime, data))
+    return out
 
 
-def _text_zai(prompt: str, json_mode: bool,
-              timeout: int | None = None) -> str:
-    import zai_client
-    return zai_client.chat(prompt, timeout=timeout or 120)
+def call_detailed(
+    role: str,
+    prompt: str,
+    *,
+    images: list[tuple[str, str | bytes]] | None = None,
+    json_mode: bool | None = None,
+    timeout: int | None = None,
+    max_tokens: int | None = None,
+    session_id: str | None = None,
+    course: str = "",
+    stage: str = "",
+) -> dict[str, Any]:
+    """Dispatch a logical role through its configured 2-model chain."""
+    rcfg = config.ROLE_CONFIG.get(role) or config.ROLE_CONFIG["author_heavy"]
+    chain = list(rcfg["chain"])
+    norm_images = _normalize_images(images)
+    use_json = rcfg["json_mode"] if json_mode is None else bool(json_mode)
 
-
-_TEXT = {"gemini": _text_gemini, "zai": _text_zai}
-
-
-def text(prompt: str, json_mode: bool = False,
-         timeout: int | None = None) -> str:
-    """The creation/text call -- Gemini with z.ai fallback by default.
-    timeout overrides the client default read timeout (large structuring
-    prompts need minutes, not the 90s default)."""
-    chain = [ROLES["creation"]] + FALLBACKS["creation"]
     last: Exception | None = None
     for index, provider in enumerate(chain):
         try:
-            result = _TEXT[provider](prompt, json_mode, timeout)
-            if index:
-                print(f"  [fallback] creation: served by {provider}", flush=True)
-            return result
-        except Exception as e:  # noqa: BLE001 -- failover is the point
-            last = e
-            print(f"  [fallback] creation: {provider} unavailable ({str(e)[:100]})")
-    raise RuntimeError(f"creation: all providers failed ({last})")
+            if provider == "opencode_go":
+                import opencode_client
+                res = opencode_client.chat_detailed(
+                    prompt,
+                    thinking=rcfg["opencode_thinking"],
+                    images=norm_images,
+                    json_mode=use_json,
+                    max_tokens=max_tokens or rcfg["max_tokens"],
+                    temperature=rcfg["temperature"],
+                    timeout=timeout or 180,
+                    session_id=session_id,
+                    role=role,
+                    course=course,
+                    stage=stage or role,
+                )
+                if index:
+                    print(f"  [fallback] {role}: served by opencode-go", flush=True)
+                return {**res, "provider": "opencode-go", "model": config.OPENCODE_GO_MODEL}
+
+            if provider == "gemini":
+                import gemini_client
+                res = gemini_client.native_text_call_detailed(
+                    prompt,
+                    model=rcfg["gemini_model"],
+                    max_tokens=max_tokens or rcfg["gemini_max_tokens"],
+                    timeout=timeout or 240,
+                    images=norm_images,
+                    thinking_level=rcfg["gemini_thinking"],
+                    json_mode=use_json,
+                    temperature=rcfg["temperature"],
+                    role=role,
+                    course=course,
+                    stage=stage or role,
+                )
+                if index:
+                    print(f"  [fallback] {role}: served by gemini", flush=True)
+                return {**res, "provider": res.get("provider", "gemini"), "model": rcfg["gemini_model"]}
+
+            raise ValueError(f"unknown provider {provider!r}")
+        except Exception as exc:  # noqa: BLE001 -- failover is the point
+            last = exc
+            print(f"  [fallback] {role}: {provider} unavailable ({str(exc)[:110]})", flush=True)
+    raise RuntimeError(f"{role}: all providers failed ({last})")
+
+
+def call(role: str, prompt: str, **kwargs) -> str:
+    return call_detailed(role, prompt, **kwargs)["text"]
+
+
+def text(prompt: str, json_mode: bool = False,
+         timeout: int | None = None,
+         role: str = "author_heavy") -> str:
+    """Backward-compatible creation/text call routed through the 2-model chain."""
+    return call(role, prompt, json_mode=json_mode, timeout=timeout)

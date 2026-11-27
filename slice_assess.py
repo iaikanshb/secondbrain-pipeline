@@ -34,7 +34,7 @@ import tempfile
 from typing import Any
 
 import config
-import zai_client
+import gemini_client
 from h1_request import GuardDenied, ReconcileRequired, RequestGuard
 
 SLICE_ROOT = os.path.expanduser(
@@ -140,14 +140,39 @@ def load_expectations() -> dict[str, Any]:
     return _read_json(os.path.join(here, "docs", "PHASE1_SLICE_EXPECTATIONS.json"))
 
 
+_FILE_SHA_CACHE: dict[tuple[str, int, int], str] = {}
+
+
 def _render_page(spec: dict[str, Any], page: int, dpi: int = 200) -> bytes:
-    """Render the ORIGINAL page of the source PDF (read-only source)."""
+    """Render the ORIGINAL page of the source PDF, disk-cached by (doc_sha, page, dpi)."""
+    doc_sha = str(spec.get("document_sha256") or "")
+    cache_path = None
+    if doc_sha and ACTIVE_ROOT:
+        renders_dir = os.path.join(ACTIVE_ROOT, "renders")
+        cache_path = os.path.join(renders_dir, f"{doc_sha[:12]}-p{page:04d}-d{dpi}.png")
+        if os.path.exists(cache_path):
+            try:
+                with open(cache_path, "rb") as fh:
+                    return fh.read()
+            except OSError:
+                pass
     import pymupdf
-    with pymupdf.open(spec["file"]) as doc:
+    src_path = _resolve_source(spec["file"])
+    with pymupdf.open(src_path) as doc:
         if not 1 <= page <= doc.page_count:
             raise ValueError(f"page {page} is outside the document")
         pixmap = doc[page - 1].get_pixmap(dpi=dpi)
-        return pixmap.tobytes("png")
+        png_bytes = pixmap.tobytes("png")
+    if cache_path:
+        try:
+            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+            tmp = cache_path + ".tmp"
+            with open(tmp, "wb") as fh:
+                fh.write(png_bytes)
+            os.replace(tmp, cache_path)
+        except OSError:
+            pass
+    return png_bytes
 
 
 def _accepted_render(render_sha256: str) -> bytes | None:
@@ -168,6 +193,14 @@ def _accepted_render(render_sha256: str) -> bytes | None:
 
 
 def _file_sha(path: str) -> str:
+    try:
+        st = os.stat(path)
+        cache_key = (os.path.abspath(path), st.st_mtime_ns, st.st_size)
+        hit = _FILE_SHA_CACHE.get(cache_key)
+        if hit is not None:
+            return hit
+    except OSError:
+        cache_key = None
     digest = hashlib.sha256()
     try:
         with open(path, "rb") as handle:
@@ -176,7 +209,10 @@ def _file_sha(path: str) -> str:
     except OSError as exc:
         raise ValueError(f"trusted source unreadable: {path}: {exc}") \
             from exc
-    return digest.hexdigest()
+    res = digest.hexdigest()
+    if cache_key is not None:
+        _FILE_SHA_CACHE[cache_key] = res
+    return res
 
 
 def _resolve_source(path: str) -> str:
@@ -625,7 +661,7 @@ def run(root: str = SLICE_ROOT, dispatch: bool = False,
                 # and the guard handles cache/unknown/caps before any send
                 count = {"total_tokens": None}
                 for ck in keys:
-                    count = zai_client.count_gemini_tokens(
+                    count = gemini_client.count_gemini_tokens(
                         prompt, [("image/png", b64)], ck, model)
                     if isinstance(count.get("total_tokens"), int) and count["total_tokens"] > 0:
                         break

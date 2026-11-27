@@ -80,7 +80,7 @@ TASK: partition ALL of these pages into {min_units}-{max_units} examinable CONCE
 
 * Units follow the subject's conceptual structure, not the deck layout. One deck usually spans several units; a unit may legitimately gather a lecture deck's core pages AND the tutorial/quiz pages that drill the same idea.
 * Merge micro-continuations (a derivation spread over 6 slides, the same diagram re-explained, "example part 2") into the ONE unit they serve. Divider, admin, roadmap and "slide-use policy" pages attach to the adjacent unit that follows them.
-* Typical unit: 5-25 pages. Do not slice a coherent idea into fragments; do not glue two unrelated exam topics into one unit to stay under the count.
+* Typical unit: 8-16 pages (a 15-20 minute study chunk). Split 25+ page mega-topics into 2 coherent units; do not slice a coherent idea into tiny 2-page fragments, and do not glue two unrelated exam topics into one unit to stay under the count.
 * Order units the way the theory builds. Mark prerequisites: the concept_ids of units a student must already know (only ids from your own output{extra_prereq_note}; no cycles; the first unit(s) have none).
 * concept_id: short stable kebab-case (e.g. "tcp-congestion-control"). canonical_title: how an exam syllabus would name it, <= 70 chars (avoid secret-file substrings like "token", "secret", "credential", "api_key", "keyfile" in the title).
 
@@ -137,8 +137,8 @@ def build_prompt(area: str,
             + ", ".join(existing_ids))
     else:
         prompt = SPINE_PROMPT.format(
-            min_units=max(12, count // 20),
-            max_units=max(20, count // 10),
+            min_units=max(12, count // 14),
+            max_units=max(20, count // 8),
             count=count, inventory=inventory, extra_prereq_note="")
     return prompt, records
 
@@ -283,8 +283,15 @@ def run(area: str, refresh: bool = False,
     # the default 90s read timeout times out before the model answers
     # native text lane (the ordinary route's failure ceiling
     # self-perpetuates); a whole-course structuring prompt needs minutes
-    call = caller or (lambda p: gemini_client.native_json_call(
-        p, max_tokens=32768, timeout=900))
+    def _default_spine_call(p: str) -> Any:
+        import providers
+        raw_txt = providers.call(
+            "author_heavy", p, json_mode=True, max_tokens=32768, timeout=900,
+            course=str(manifest.get("course") or ""), stage="build_spine",
+        )
+        return json.loads(gemini_client._extract_json_block(raw_txt))
+
+    call = caller or _default_spine_call
     # The model occasionally mis-types a page id.  _validate refusing it is
     # right, but a whole-course answer is too expensive to throw away over
     # one bad id: re-ask ONCE with the validator's complaint attached.
@@ -352,8 +359,15 @@ def extend(area: str, new_page_ids: list[str] | set[str] | None = None,
     prompt, new_records = build_prompt(
         area, records=new_records, existing_concepts=existing_concepts)
     id_map = _short_id_map(new_records)
-    call = caller or (lambda p: gemini_client.native_json_call(
-        p, max_tokens=32768, timeout=900))
+    def _default_spine_call(p: str) -> Any:
+        import providers
+        raw_txt = providers.call(
+            "author_heavy", p, json_mode=True, max_tokens=32768, timeout=900,
+            course=str(manifest.get("course") or ""), stage="build_spine",
+        )
+        return json.loads(gemini_client._extract_json_block(raw_txt))
+
+    call = caller or _default_spine_call
     last_error: ValueError | None = None
     for _attempt in range(2):
         ask = prompt if last_error is None else (

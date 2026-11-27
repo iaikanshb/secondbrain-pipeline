@@ -39,7 +39,7 @@ from typing import NoReturn, TypeGuard
 
 import config
 import gemini_client
-import zai_client
+import opencode_client
 
 RESERVED = "reserved"            # durably reserved, pre-send not yet fired
 SENT_AMBIGUOUS = "sent_ambiguous"  # intent persisted, outcome unknown/failed
@@ -120,9 +120,11 @@ def _parse_usage(u) -> tuple[float, float] | None:
 
 def _sanitize(msg: str) -> str:
     """Best-effort removal of credential material from error strings."""
-    key = os.environ.get("ZAI_API_KEY", "").strip()
-    if key and key in msg:
-        msg = msg.replace(key, "[redacted]")
+    for env_name, val in os.environ.items():
+        if env_name.endswith("_API_KEY") or env_name in ("GEMINI_API_KEY", "GEMINI_PAID_API_KEY", "OPENCODE_GO_API_KEY"):
+            key = val.strip()
+            if key and len(key) >= 8 and key in msg:
+                msg = msg.replace(key, "[redacted]")
     return msg
 
 
@@ -167,7 +169,7 @@ class RequestGuard:
         self.token_ceiling = token_ceiling
         self.spend_ceiling = spend_ceiling
         self.source_manifest = source_manifest
-        self.client = client or zai_client
+        self.client = client or opencode_client
         self._now = clock or time.time
         with self.locked():
             self._mark_established()
@@ -470,10 +472,8 @@ class RequestGuard:
         if not task or not isinstance(task, str):
             _fail("stable logical task key required")
         images_b64 = images_b64 or []
-        model = (os.environ.get("ZAI_MODEL", "").strip()
-                 or self.client.DEFAULT_MODEL)
-        endpoint = (os.environ.get("ZAI_URL", "").strip()
-                    or self.client.DEFAULT_URL)
+        model = getattr(self.client, "DEFAULT_MODEL", config.OPENCODE_GO_MODEL)
+        endpoint = getattr(self.client, "DEFAULT_URL", config.OPENCODE_GO_ENDPOINT)
         ident = identity(prompt, images_b64, model, endpoint, max_tokens,
                          0.1, self.source_manifest)
 
