@@ -47,6 +47,7 @@ if REPO not in sys.path:
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import connections  # noqa: E402
 import moc_metadata  # noqa: E402
 import obsidian_hygiene  # noqa: E402
 import study_plan  # noqa: E402
@@ -697,6 +698,7 @@ def run_upgrade(vault_path: str) -> dict[str, Any]:
             continue
         syl = json.loads(sp.read_text(encoding="utf-8"))
         syllabi[c] = syl
+        connections.apply(str(area), str(vault))
         ordered = list(syl.get("concepts") or [])
         if mp.exists():
             try:

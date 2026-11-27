@@ -362,6 +362,16 @@ def run_course(course: str = "CN", area: str | None = None,
         except Exception as exc:  # noqa: BLE001 -- additive, recorded
             summary["stages"]["linking"] = {"error": str(exc)[:140]}
 
+    # Restore/refresh unified `> [!info] Connections` spine callout across
+    # repaired and newly published notes (absorbing any `## Related notes`).
+    if publish and fresh_vault:
+        try:
+            import connections
+            summary["stages"]["connections"] = connections.apply(
+                area, fresh_vault)
+        except Exception as exc:  # noqa: BLE001 -- additive, recorded
+            summary["stages"]["connections"] = {"error": str(exc)[:140]}
+
     # MOC metadata + the course hub: the MOC layer carries properties so a
     # `course:` filter navigates it (the user's primary navigation), and
     # the hub replaces the study plan as the course entry point
