@@ -404,8 +404,9 @@ def upgrade_note(note_path: Path, vault: Path, textbook_ref: str = "") -> dict[s
 
     # 4) Fix broken [!danger] callout bullets & normalize Obsidian MathJax/Markdown
     new_body, danger_fixed = _fix_broken_danger_callout(new_body)
-    new_body, currency_fixed = _escape_currency_dollars(new_body)
+    pre_esc = len(re.findall(r"(?<!\\)\\\$", new_body))
     new_body = obsidian_hygiene.sanitize_obsidian_markdown(new_body)
+    currency_fixed = max(0, len(re.findall(r"(?<!\\)\\\$", new_body)) - pre_esc)
 
     # 5) Rebuild ## Sources with clickable [[Deck.pdf#page=N|Deck p.N]] + collapsed Coverage
     src_m = re.search(r"^## Sources\s*$", new_body, re.M)

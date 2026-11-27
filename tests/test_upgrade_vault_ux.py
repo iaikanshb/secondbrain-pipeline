@@ -376,6 +376,20 @@ class HygieneSurgicalFixTests(unittest.TestCase):
         out, n = u._escape_currency_dollars(line)
         self.assertEqual(n, 2)
         self.assertEqual(out, r"It costs \$5 per unit and \$10 per box.")
+        # Valid numeric/fractional inline math must NEVER be escaped as currency.
+        math_line = (
+            "Near $1.0$, around $3,000$, ratio $1/N$, pair ($1,u$), "
+            "window $1, 1, 1, 0, 1$, rate $0.10$, and cost $100/kg ($200/ton)."
+        )
+        out2, n2 = u._escape_currency_dollars(math_line)
+        self.assertEqual(n2, 2)
+        self.assertIn("$1.0$", out2)
+        self.assertIn("$3,000$", out2)
+        self.assertIn("$1/N$", out2)
+        self.assertIn("($1,u$)", out2)
+        self.assertIn("$1, 1, 1, 0, 1$", out2)
+        self.assertIn("$0.10$", out2)
+        self.assertIn(r"\$100/kg (\$200/ton)", out2)
 
     def test_inline_code_wikilink_and_windows_path_survive_sanitize(self):
         import obsidian_hygiene as oh

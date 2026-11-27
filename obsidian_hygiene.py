@@ -12,11 +12,16 @@ from __future__ import annotations
 import re
 
 # Bare currency tokens like `$100/kg`, `$100,000`, `$40 billion`, `$1000/month`.
-# Lookahead excludes math continuations (`\`, `^`, `_`, `{`, `+`, `-`, `*`, `=`, `<`, `>`).
+# Lookahead excludes math continuations (`\`, `^`, `_`, `{`, `+`, `-`, `*`, `=`, `<`, `>`),
+# mathematical fractions (`$1/N$`, `$1/k$`), and decimal/comma continuations (`$1.0$`, `$3,000$`).
 CURRENCY_RE = re.compile(
     r"(?<!\\)\$(\d[\d,]*(?:\.\d+)?)"
-    r"(?=\s*(?:/\w+|in\b|billion\b|million\b|trillion\b|thousand\b|per\b|"
-    r"kg\b|ton\b|yr\b|year\b|month\b|[,.)]|$))"
+    r"(?=\s*(?:/(?:kg|g|lb|ton|tonne|yr|year|mo|month|wk|week|day|hr|hour|min|"
+    r"unit|item|piece|capita|person|user|req|token|kwh|mwh|gb|tb|mb|barrel|bbl|"
+    r"acre|ha|sqm|sqft|liter|litre|gal)\b|"
+    r"in\b|billion\b|million\b|trillion\b|thousand\b|per\b|"
+    r"kg\b|ton\b|yr\b|year\b|month\b|[,.)](?![\dA-Za-z])|$))",
+    re.I,
 )
 
 # Unambiguous LaTeX commands outside math delimiters (skipping URLs/paths/code).
@@ -44,6 +49,15 @@ _OCR_QUOTED_FORMULA_RE = re.compile(
 )
 
 _BLOCKQUOTE_PREFIX_RE = re.compile(r"^((?:>\s?)*)(.*)$")
+
+_CURRENCY_UNIT_RE = re.compile(
+    r"^\d[\d,]*(?:\.\d+)?\s*(?:/(?:kg|g|lb|ton|tonne|yr|year|mo|month|wk|week|"
+    r"day|hr|hour|min|unit|item|piece|capita|person|user|req|token|kwh|mwh|"
+    r"gb|tb|mb|barrel|bbl|acre|ha|sqm|sqft|liter|litre|gal)\b|"
+    r"billion\b|million\b|trillion\b|thousand\b|per\b|"
+    r"kg\b|ton\b|yr\b|year\b|month\b)",
+    re.I,
+)
 
 
 def _split_frontmatter(text: str) -> tuple[str, str]:
@@ -463,6 +477,8 @@ def _wrap_bare_latex(text: str, bucket: list[str] | None = None) -> str:
         qm = _OCR_QUOTED_FORMULA_RE.match(line)
         if qm and _BARE_TRIGGER_RE.search(qm.group(2)):
             inner = qm.group(2).strip()
+            if len(inner) >= 2 and inner.startswith("$") and inner.endswith("$"):
+                inner = inner.strip("$").strip()
             prefix_word = ""
             if inner.lower().startswith("where "):
                 prefix_word = inner[:6]
@@ -609,14 +625,18 @@ def escape_currency_dollars(text: str) -> tuple[str, int]:
             out_lines.append(line)
             continue
 
-        # Hold balanced inline math spans so a currency-looking token inside
-        # one (`$5$`, `$1\text{ MSS}$`, `$\$300\text{ billion/year}$`) is kept.
+        # Hold balanced inline math spans (`$1.0$`, `$1/N$`, `$3,000$`,
+        # `$1\text{ MSS}$`, `$\$300\text{ billion/year}$`) while leaving
+        # non-math currency prose (`$5 per unit and $10`, `$100/kg ($200/ton)`)
+        # exposed for escaping.
         held: list[str] = []
 
         def _hold(m: re.Match) -> str:
             inner = m.group(1)
-            if not re.search(r"[\\^_=<>]|\d\s*[-+*/]\s*\d", inner):
-                return m.group(0)  # plain prose/counts such as `$5 per unit and`
+            if inner[0].isspace() or inner[-1].isspace():
+                return m.group(0)
+            if _CURRENCY_UNIT_RE.match(inner) and not re.search(r"[\\^_=<>]", inner):
+                return m.group(0)
             held.append(m.group(0))
             return f"\x00SPAN{len(held) - 1}\x00"
 
