@@ -111,8 +111,10 @@ AI_FREE_MIN_GAP_S = 1.5       # gentle per-key spacing to avoid burst 429s
 AI_BATCH_THRESHOLD = 40       # auto-batch threshold when paid batch is enabled
 
 # Paid credit key budget ceilings (also overridable in logs/request_budget.json).
+# Hard-capped below Rs. 850/month (~$8.50 at ~Rs. 93-94/USD) with $0.50/day
+# spillover pacing so monthly Google AI Pro credits last the full cycle.
 AI_PAID_DEFAULT_ENABLED = False
-AI_PAID_DAILY_BUDGET_USD = 1.00
+AI_PAID_DAILY_BUDGET_USD = 0.50
 AI_PAID_MONTHLY_BUDGET_USD = 8.50
 
 # Role-based routing table (the single place every stage resolves its lane).
@@ -138,6 +140,16 @@ ROLE_CONFIG: dict[str, dict] = {
         "json_mode": True,
     },
     "author_heavy": {
+        "chain": ("gemini", "opencode_go"),
+        "gemini_model": AI_MODEL,
+        "gemini_thinking": "MEDIUM",
+        "opencode_thinking": "max",
+        "max_tokens": 24576,
+        "gemini_max_tokens": 16384,
+        "temperature": 0.2,
+        "json_mode": False,
+    },
+    "plan_deep": {
         "chain": ("gemini", "opencode_go"),
         "gemini_model": AI_MODEL,
         "gemini_thinking": "HIGH",

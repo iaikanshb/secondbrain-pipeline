@@ -1197,7 +1197,7 @@ def _json_from_text(raw: str) -> Any:
 def _v3_payload(llm_fn: Any, prompt: str, label: str) -> dict[str, Any]:
     if llm_fn is None:
         import providers
-        raw = providers.call("author_heavy", prompt, json_mode=True,
+        raw = providers.call("plan_deep", prompt, json_mode=True,
                              course=label, stage="concept_linking_v3")
     else:
         raw = llm_fn(prompt, label)

@@ -392,6 +392,13 @@ class OverhaulProvidersTests(unittest.TestCase):
         for raw in ("free-key-1", "free-key-2", paid):
             self.assertNotIn(raw, dumped)
 
+    def test_thinking_split_and_inr850_budget_defaults(self):
+        self.assertEqual(config.ROLE_CONFIG["author_heavy"]["gemini_thinking"], "MEDIUM")
+        self.assertEqual(config.ROLE_CONFIG["plan_deep"]["gemini_thinking"], "HIGH")
+        self.assertEqual(config.AI_PAID_DAILY_BUDGET_USD, 0.50)
+        self.assertEqual(config.AI_PAID_MONTHLY_BUDGET_USD, 8.50)
+        self.assertFalse(config.AI_PAID_DEFAULT_ENABLED)
+
 
 if __name__ == "__main__":
     unittest.main()

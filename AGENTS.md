@@ -123,12 +123,14 @@ git diff experimental HEAD -- . ':(exclude)tests' ':(exclude)AGENTS.md' \
   `backfill/build_course_v2.py`) still seeds page-truth caches for V3;
   `docs/TEACHING_POLICY_V2.md` is kept as history.
 - **Strictly 2 models, single config source (`config.py` `CLOUD AI` block):**
-  1. `gemini-4-hydrogen` (`gemini_client.py` / `gemini_batch.py`) — header
-     auth (`x-goog-api-key`, never in URLs), smart overnight free-key pacing
+  1. `gemini-4-hydrogen` (`gemini_client.py` / `gemini_batch.py`) — `MEDIUM`
+     thinking for routine authoring/cheat sheets (`author_heavy`), `HIGH`
+     strictly for spines/V3 linking/repairs (`plan_deep`); header auth
+     (`x-goog-api-key`, never in URLs), smart overnight free-key pacing
      (`AI_FREE_WAIT_MAX_S=180s`), optional fail-closed paid credit key gated
      by SHA-256 fingerprint (`request_ledger.guard_key_tier`,
      `config.py --audit-keys`) and `logs/request_budget.json` (`paid_enabled`
-     default `false`, `$1/day`, `$8.50/month`).
+     default `false`, `$0.50/day`, `$8.50/month` ≤ ₹850 cap).
   2. `opencode-go/deepseek-v4.1-flash` (`opencode_client.py`, `thinking` in
      `low|high|max` only, mandatory `x-opencode-session` header, `max_tokens
      >= 16384`) — handles bulk vision extraction, page-image `SUPPORTED`

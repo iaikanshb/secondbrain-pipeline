@@ -23,14 +23,15 @@ Assessments ───► ingest_practice (Exam Bank + note injection) ─┤
 ## What the pipeline guarantees
 
 - **2-model role-routed stack (`config.py` `CLOUD AI`):**
-  1. **`gemini-4-hydrogen`** (`HIGH` thinking) — reserved for high-intelligence
-     synthesis (~4% of calls): theory spines, concept authoring/repairs, V3
-     whole-vault concept linking (6 calls for 5 courses), and 1-call course
-     cheat sheets. Uses header auth (`x-goog-api-key`, never in URLs), smart
-     overnight free-key rotation/pacing (`AI_FREE_WAIT_MAX_S=180s`), and an
-     optional fail-closed paid credit key / Batch API (50% off) gated by
-     SHA-256 fingerprint + `logs/request_budget.json` (disabled by default:
-     `paid_enabled: false`, daily `$1.00`, monthly `$8.50`).
+  1. **`gemini-4-hydrogen`** (`MEDIUM` thinking for routine concept authoring &
+     cheat sheets; `HIGH` via `plan_deep` only for theory spines, V3
+     whole-vault concept linking, and repair rounds) — reserved for
+     high-intelligence synthesis (~4% of calls). Uses header auth
+     (`x-goog-api-key`, never in URLs), smart overnight free-key
+     rotation/pacing (`AI_FREE_WAIT_MAX_S=180s`), and an optional fail-closed
+     paid credit key / Batch API (50% off) gated by SHA-256 fingerprint +
+     `logs/request_budget.json` (disabled by default: `paid_enabled: false`,
+     daily `$0.50`, monthly `$8.50` ≤ ₹850 hard cap).
   2. **`opencode-go/deepseek-v4.1-flash`** (`low` for vision, `high`/`max` for
      fast text) — absorbs ~96% of call volume: page vision extraction,
      page-image `SUPPORTED` assessment, figure curation, and assessment PDF
