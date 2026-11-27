@@ -48,6 +48,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import moc_metadata  # noqa: E402
+import obsidian_hygiene  # noqa: E402
 import study_plan  # noqa: E402
 
 COURSES = ("BDA", "CMM", "CN", "EML", "EVS")
@@ -55,10 +56,15 @@ STATE_ROOT = Path(os.path.expanduser("~/.local/state/secondbrain-development"))
 
 
 def _area_for(course: str) -> Path:
-    # Prefer newer CN-20261127 area if its syllabus matches the vault's 40 CN notes
-    cand_new = STATE_ROOT / f"v2-concepts-{course}-20261127"
-    if cand_new.is_dir() and (cand_new / "syllabus-manifest.json").exists():
-        return cand_new
+    # Prefer the newest dated concept area that contains a syllabus manifest
+    # (e.g. `v2-concepts-CN-20261127b` > `v2-concepts-CN-20261127` > base).
+    cands = sorted(
+        (p for p in STATE_ROOT.glob(f"v2-concepts-{course}*")
+         if p.is_dir() and (p / "syllabus-manifest.json").exists()),
+        key=lambda p: p.name,
+    )
+    if cands:
+        return cands[-1]
     return STATE_ROOT / f"v2-concepts-{course}"
 
 
@@ -73,54 +79,8 @@ def _parse_coverage_refs(text: str) -> list[tuple[str, int]]:
     return sorted(seen, key=lambda x: (x[0], x[1]))
 
 
-# A currency token: `$100`, `$100/kg`, `$100,000`, `$40 billion`, `$1.5 trillion`.
-# The lookahead deliberately excludes LaTeX continuations (`\`, `^`, `_`, `{`,
-# `+`, `-`, `*`, `=`, `<`, `>`), so `$1\text{ MSS}$` / `$6\text{CO}_2$` /
-# `$9 + 1 = 10$` are never treated as currency.
-_CURRENCY_RE = re.compile(
-    r"(?<!\\)\$(\d[\d,]*(?:\.\d+)?)"
-    r"(?=\s*(?:/\w+|in\b|billion\b|million\b|trillion\b|thousand\b|per\b|"
-    r"kg\b|ton\b|yr\b|year\b|[,.)]|$))"
-)
-
-
-def _escape_currency_dollars(text: str) -> tuple[str, int]:
-    """Escape bare currency like `$100/kg` or `$100,000` outside fenced code,
-    `$$...$$` display math, and balanced inline `$...$` math spans.
-
-    A line is only a currency candidate when it carries an ODD number of
-    unescaped `$` (i.e. no balanced inline math can account for that `$`).
-    """
-    blocks: list[str] = []
-
-    def _stash(m):
-        blocks.append(m.group(0))
-        return f"\x00MATHBLOCK{len(blocks) - 1}\x00"
-
-    # Fenced code blocks and display math are never touched.
-    protected = re.sub(r"```.*?```", _stash, text, flags=re.S)
-    protected = re.sub(r"\$\$.*?\$\$", _stash, protected, flags=re.S)
-
-    count = 0
-    out_lines = []
-    for line in protected.splitlines():
-        if len(re.findall(r"(?<!\\)\$", line)) % 2 == 0:
-            out_lines.append(line)  # balanced `$...$` math: leave untouched
-            continue
-
-        def _repl(m):
-            nonlocal count
-            count += 1
-            return r"\$" + m.group(1)
-
-        out_lines.append(_CURRENCY_RE.sub(_repl, line))
-
-    restored = "\n".join(out_lines)
-    if text.endswith("\n"):
-        restored += "\n"
-    for idx, blk in enumerate(blocks):
-        restored = restored.replace(f"\x00MATHBLOCK{idx}\x00", blk)
-    return restored, count
+_CURRENCY_RE = obsidian_hygiene.CURRENCY_RE
+_escape_currency_dollars = obsidian_hygiene.escape_currency_dollars
 
 
 def _fix_broken_danger_callout(body: str) -> tuple[str, bool]:
@@ -163,13 +123,15 @@ def _collect_callout(lines: list[str], start: int) -> tuple[int, list[str]]:
     """
     end = start + 1
     while end < len(lines) and lines[end].startswith(">"):
+        if "<!-- exam-bank:" in lines[end]:
+            break
         end += 1
     if end == start + 1 and re.match(r"^>\s*\[!(?:example|question)\]-", lines[start], re.I):
         body_end = end
         while body_end < len(lines):
             ln = lines[body_end]
             if re.match(r"^#{1,2} ", ln) or re.match(r"^>\s*\[!", ln) \
-                    or re.match(r"^---\s*$", ln):
+                    or re.match(r"^---\s*$", ln) or "<!-- exam-bank:" in ln:
                 break
             body_end += 1
         body = lines[end:body_end]
@@ -300,12 +262,19 @@ def _split_drill_callout(block: list[str]) -> list[str]:
     return out
 
 
+_INJECTED_DRILL_HEADER_RE = re.compile(
+    r"^>\s*\[!example\]-?\s*\[(?:INBUILT|EXAM|QUIZ|TUTORIAL|TUTORIAL SOLUTION|ASSIGNMENT):",
+    re.I,
+)
+
+
 def _extract_qa_and_drill(body: str) -> tuple[tuple[str, str] | None, tuple[str, str, str] | None]:
     """Extract (recall_q, recall_a) and (drill_title, drill_problem, drill_solution)
     from an upgraded note body for Spaced Warmups and Interleaved Mixed Drills."""
     lines = body.splitlines()
     recall = None
     drill = None
+    fallback_drill = None
     i = 0
     while i < len(lines):
         if re.match(r"^>\s*\[!question\]", lines[i], re.I) and recall is None:
@@ -328,6 +297,10 @@ def _extract_qa_and_drill(body: str) -> tuple[tuple[str, str] | None, tuple[str,
             continue
         if re.match(r"^>\s*\[!example\]", lines[i], re.I) and drill is None:
             end, blk = _collect_callout(lines, i)
+            is_injected = (
+                (i > 0 and "<!-- exam-bank:" in lines[i - 1])
+                or bool(_INJECTED_DRILL_HEADER_RE.match(blk[0]))
+            )
             title = re.sub(r"^>\s*\[!example\]-?\s*", "", blk[0], flags=re.I).strip()
             p_lines, s_lines = [], []
             in_sol = False
@@ -342,11 +315,15 @@ def _extract_qa_and_drill(body: str) -> tuple[tuple[str, str] | None, tuple[str,
             p = "\n".join(p_lines).strip()
             s = "\n".join(s_lines).strip()
             if p and s:
-                drill = (title, p, s)
+                if is_injected:
+                    if fallback_drill is None:
+                        fallback_drill = (title, p, s)
+                else:
+                    drill = (title, p, s)
             i = end
             continue
         i += 1
-    return recall, drill
+    return recall, (drill or fallback_drill)
 
 
 def upgrade_note(note_path: Path, vault: Path, textbook_ref: str = "") -> dict[str, Any]:
@@ -412,9 +389,11 @@ def upgrade_note(note_path: Path, vault: Path, textbook_ref: str = "") -> dict[s
 
     new_body = "\n".join(out_lines).strip() + "\n"
 
-    # 4) Fix broken [!danger] callout bullets & bare currency $ MathJax hazards
+    # 4) Fix broken [!danger] callout bullets & normalize Obsidian MathJax/Markdown
     new_body, danger_fixed = _fix_broken_danger_callout(new_body)
+    pre_currency_body = new_body
     new_body, currency_fixed = _escape_currency_dollars(new_body)
+    new_body = obsidian_hygiene.sanitize_obsidian_markdown(new_body)
 
     # 5) Rebuild ## Sources with clickable [[Deck.pdf#page=N|Deck p.N]] + collapsed Coverage
     src_m = re.search(r"^## Sources\s*$", new_body, re.M)
@@ -546,7 +525,10 @@ def build_sessionized_study_plan(
                 prior_pool.append((base, q, a))
         lines.append("")
 
-    out_path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+    out_path.write_text(
+        obsidian_hygiene.sanitize_obsidian_markdown("\n".join(lines).rstrip() + "\n"),
+        encoding="utf-8",
+    )
     return {"sessions": len(sessions), "concepts": len(ordered), "minutes": total_min}
 
 
@@ -602,7 +584,10 @@ def build_mixed_drills(
                 lines.append(f"> > {ln}" if ln.strip() else "> >")
             lines.append("")
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+    out_path.write_text(
+        obsidian_hygiene.sanitize_obsidian_markdown("\n".join(lines).rstrip() + "\n"),
+        encoding="utf-8",
+    )
     return len(items)
 
 
@@ -770,7 +755,14 @@ def run_upgrade(vault_path: str) -> dict[str, Any]:
             "drills": n_drills,
         }
 
-    # 3) Remove dangling links in Concept Index.md (until Phase 4 rebuilds clean Concept Index)
+    # 3) Normalize Cheat Sheets (table pipes in math, inline $$) & Concept Index
+    for cs in sorted(mocs_dir.glob("*Cheat Sheet.md")):
+        cs_raw = cs.read_text(encoding="utf-8")
+        cs_clean = obsidian_hygiene.sanitize_obsidian_markdown(cs_raw)
+        if cs_clean != cs_raw:
+            cs.write_text(cs_clean, encoding="utf-8")
+
+    # Remove dangling links in Concept Index.md (until Phase 4 rebuilds clean Concept Index)
     ci_path = mocs_dir / "Concept Index.md"
     ci_fixed = 0
     if ci_path.exists():
