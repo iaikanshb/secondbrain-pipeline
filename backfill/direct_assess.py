@@ -311,6 +311,8 @@ def curate_figures(area: str, limit: int = 10 ** 6,
     if os.path.exists(out_path):
         curated = _read_json(out_path)
     candidates_all = {}
+    concept_pages = {c["concept_id"]: c["assigned_slide_ids"]
+                     for c in syllabus["concepts"]}
     for cid, concept in [(c["concept_id"], c) for c in syllabus["concepts"]]:
         if cid in curated:
             continue
@@ -331,13 +333,14 @@ def curate_figures(area: str, limit: int = 10 ** 6,
             tail = page_id.rsplit(":p", 1)
             n = int(tail[1]) if len(tail) == 2 and tail[1].isdigit() else 0
             cands.append({"page_id": page_id, "deck": deck, "page": n,
+                          "title": str(rec.get("title") or ""),
                           "what": " ".join(str(v) for f in rich[:2]
                                            for v in (f.values() if isinstance(f, dict) else [f]))[:220]})
         candidates_all[cid] = {"title": concept["canonical_title"],
                                "candidates": cands}
     todo = {k: v for k, v in candidates_all.items() if k not in curated}
     for cid, payload in list(todo.items())[:limit]:
-        lines = [f"- {c['page_id']} [{c['deck']} p.{c['page']}] shows: {c['what']}"
+        lines = [f"- {c['page_id']} [{c['deck']} p.{c['page']}] (slide title: {c['title']}) shows: {c['what']}"
                  for c in payload["candidates"]]
         if not lines:
             curated[cid] = {"figures": []}
@@ -363,9 +366,12 @@ def curate_figures(area: str, limit: int = 10 ** 6,
         if not isinstance(figures, list):
             continue
         valid = {c["page_id"] for c in payload["candidates"]}
-        curated[cid] = {"figures": [f for f in figures
-                                    if isinstance(f, dict)
-                                    and f.get("page_id") in valid]}
+        kept = [f for f in figures
+                if isinstance(f, dict) and f.get("page_id") in valid]
+        import figure_align
+        pages = {p: figure_align._page_info(records[p])
+                 for p in concept_pages[cid] if p in records}
+        curated[cid] = {"figures": figure_align.align(kept, pages)}
         with open(out_path, "w", encoding="utf-8") as handle:
             json.dump(curated, handle, indent=1, sort_keys=True)
     with open(out_path, "w", encoding="utf-8") as handle:
@@ -385,6 +391,7 @@ def project_page_records(area: str) -> list[dict[str, Any]]:
         if page_ids:
             out.append({"page_id": page_ids[0],
                         "source_name": payload.get("source_name"),
+                        "title": payload.get("title"),
                         "figure_observations": payload.get("figure_observations")})
     return out
 
