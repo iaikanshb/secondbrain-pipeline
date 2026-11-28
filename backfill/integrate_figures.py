@@ -55,23 +55,40 @@ def _deck_stem(deck: str) -> str:
     return deck[:-4] if deck.lower().endswith(".pdf") else deck
 
 
+_SHA_CACHE: dict[str, str] = {}
+
+
+def _deck_sha(vault: str, deck: str) -> str:
+    """sha256 of the deck PDF in 02-Resources ('' when not found)."""
+    import hashlib
+    key = f"{vault}\0{deck}"
+    if key not in _SHA_CACHE:
+        sha = ""
+        for root, _dirs, files in os.walk(os.path.join(vault, "02-Resources")):
+            if deck in files:
+                with open(os.path.join(root, deck), "rb") as fh:
+                    sha = hashlib.sha256(fh.read()).hexdigest()
+                break
+        _SHA_CACHE[key] = sha
+    return _SHA_CACHE[key]
+
+
 def _embed_name(vault: str, page_id: str, decks: list[str],
                 hint: str = "") -> str:
-    """The attachment file for a page, using the note's own deck names.
-
-    The old helper rebuilt the name from a prose regex, which truncated
-    every deck filename containing a space (`CN_L12- RDT-loss, GBN.pdf`
-    became `GBN-pNNN.png` and never resolved).  Now the note's frontmatter
-    decks are tried in order and the filesystem decides.
-    """
-    match = re.match(r"sha256:[0-9a-f]{64}:p(\d+)", page_id)
+    """The attachment file for a page, from the deck whose SHA the page_id
+    carries.  Page numbers repeat across decks, so the number alone must
+    never pick the deck (a note on L18+L19 embedded L18 p4 for L19 p4).
+    No cross-deck fallback: unresolved means skipped.  `hint` is unused,
+    kept for call compatibility."""
+    match = re.match(r"sha256:([0-9a-f]{64}):p(\d+)", page_id)
     if not match:
         return ""
-    number = int(match.group(1))
+    sha, number = match.group(1), int(match.group(2))
     attachments = os.path.join(vault, "03-Attachments")
-    ordered = sorted(decks, key=lambda d: (0 if hint and _deck_stem(d)
-                                           .endswith(hint) else 1, -len(d)))
-    for deck in ordered:
+    owners = [d for d in decks if _deck_sha(vault, d) == sha]
+    if not owners and len(decks) == 1:
+        owners = decks  # single-deck note: no ambiguity possible
+    for deck in owners:
         name = f"{_deck_stem(deck)}-p{number:03d}.png"
         if os.path.exists(os.path.join(attachments, name)):
             return name
