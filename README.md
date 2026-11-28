@@ -28,10 +28,12 @@ Assessments ───► ingest_practice (Exam Bank + note injection) ─┤
      whole-vault concept linking, and repair rounds) — reserved for
      high-intelligence synthesis (~4% of calls). Uses header auth
      (`x-goog-api-key`, never in URLs), smart overnight free-key
-     rotation/pacing (`AI_FREE_WAIT_MAX_S=180s`), and an optional fail-closed
-     paid credit key / Batch API (50% off) gated by SHA-256 fingerprint +
-     `logs/request_budget.json` (disabled by default: `paid_enabled: false`,
-     daily `$0.50`, monthly `$8.50` ≤ ₹850 hard cap).
+     rotation/pacing (`config.py`: `AI_FREE_WAIT_MAX_S=180s`,
+     `AI_FREE_MIN_GAP_S`, `AI_GLOBAL_MIN_GAP_S` anti-flagging jitter), and an
+     optional fail-closed paid credit key / Batch API (50% off) gated by
+     SHA-256 fingerprint + `logs/request_budget.json` (disabled by default:
+     `paid_enabled: false`, daily `$0.50`, monthly `$8.50` ≤ ₹800 hard cap at
+     `AI_INR_PER_USD=94`).
   2. **`opencode-go/deepseek-v4.1-flash`** (`low` for vision, `high`/`max` for
      fast text) — absorbs ~96% of call volume: page vision extraction,
      page-image `SUPPORTED` assessment, figure curation, and assessment PDF
@@ -84,7 +86,8 @@ Vault & budget defaults (overridable via `.env` / environment):
 | `logs/request_budget.json` | fail-closed defaults | `paid_enabled`, `paid_not_before`, daily/monthly caps, `paid_key_sha256` pin |
 
 Register courses in [docs/COURSES_V2.json](docs/COURSES_V2.json)
-(`decks`, `tutorials`, `quizzes`, `exams`, `assignments`, `readings`, `textbook`),
+(`decks`, `tutorials`, `tutorial_solutions`, `quizzes`, `exams`, `assignments`,
+`readings`, `textbook`),
 then run:
 
 ```bash
@@ -119,6 +122,7 @@ grounding — never page-authored.
 | `assess_prose_notes.py` / `slice_assess.py` | Per-page image `SUPPORTED` verification gate |
 | `concept_linking.py` | V3 whole-vault synthesis (`--stage v3`), analogy ban, zombie pruning, Concept MOCs |
 | `backfill/upgrade_vault_ux.py` | Deterministic (0-LLM) UX repair, Sources, Dashboard, Study Plans & Mixed Drills |
+| `obsidian_hygiene.py` | Deterministic (0-LLM) Obsidian Markdown, MathJax & callout hygiene shared by the UX, practice and cheat-sheet passes |
 | `backfill/ingest_practice.py` | Professor exam/quiz/tutorial/assignment PDF & photo ingestion + lecture rescue |
 | `backfill/build_cheat_sheets.py` | 1-call-per-course exam-eve comparison tables, formulas & traps |
 | `backfill/build_course_concepts.py` | V3 end-to-end course driver (seed → spine → audit → author → gates → publish) |
