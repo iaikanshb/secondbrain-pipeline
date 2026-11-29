@@ -15,12 +15,12 @@ import sys
 MIN_EACH = 2    # a moved figure gains >= 1 unique title token
 STRONG = 3     # gain that lets a move stand alone (else: shift chain only)
 WINDOW = 2     # the error is a slide-shift: only look +-2 pages (same deck)
-_ALIAS = {"fifo": "fcfs"}
+_ALIAS: dict[str, str] = {"fifo": "fcfs"}
 
 
 def _tokens(text: str) -> set[str]:
-    words = (_ALIAS.get(w, w) for w in re.findall(r"[a-z0-9]+",
-                                                  str(text).lower()))
+    words = [str(_ALIAS.get(w, w)) for w in re.findall(r"[a-z0-9]+",
+                                                    str(text).lower())]
     return {w[:4] for w in words
             if len(w) > 2 and w not in {"the", "and", "for", "with", "when",
                                          "how", "that", "this", "from"}}
@@ -152,63 +152,182 @@ def _ensure_render(inf, vault: str, page_id: str, decks: list[str]) -> str:
     m = re.match(r"sha256:([0-9a-f]{64}):p(\d+)", page_id)
     owner = next((d for d in decks if m and inf._deck_sha(vault, d) == m[1]),
                  None)
-    if not owner:
+    if not m or not owner:
         return ""
     import pymupdf
     page = int(m[2])
-    src = next(os.path.join(r, owner) for r, _d, fs in
-               os.walk(os.path.join(vault, "02-Resources")) if owner in fs)
+    src = next((os.path.join(r, owner) for r, _d, fs in
+                os.walk(os.path.join(vault, "02-Resources")) if owner in fs),
+               "")
+    if not src:
+        return ""
     name = f"{inf._deck_stem(owner)}-p{page:03d}.png"
-    with pymupdf.open(src) as doc:
-        if not 1 <= page <= len(doc):
+    dest = os.path.join(vault, "03-Attachments", name)
+    try:
+        doc = pymupdf.open(src)
+        if doc is None:
             return ""
-        doc[page - 1].get_pixmap(dpi=140).save(
-            os.path.join(vault, "03-Attachments", name))
+        try:
+            if not 1 <= page <= len(doc):
+                return ""
+            doc[page - 1].get_pixmap(dpi=140).save(dest)
+        finally:
+            doc.close()
+    except Exception:  # noqa: BLE001 -- a page that will not render costs
+        # one figure, never the run
+        return ""
     return name
 
 
+def _manifest(area: str) -> dict:
+    try:
+        with open(os.path.join(area, "syllabus-manifest.json"),
+                  encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
+def newer_sibling(area: str) -> str:
+    """A newer area for the same course, when one exists.
+
+    An old area's curation describes the figures as they were before a later
+    run, so applying it moves finished notes back (the CN-20261127b queueing
+    figures were undone exactly this way).
+    """
+    course = str(_manifest(area).get("course") or "")
+    generated = str(_manifest(area).get("generated") or "")
+    if not course or not generated:
+        return ""
+    parent = os.path.dirname(os.path.abspath(area))
+    try:
+        names = sorted(os.listdir(parent))
+    except OSError:
+        return ""
+    newer, newest = "", ""
+    for name in names:
+        if not name.startswith(f"v2-concepts-{course}"):
+            continue
+        other = os.path.join(parent, name)
+        if os.path.abspath(other) == os.path.abspath(area):
+            continue
+        made = str(_manifest(other).get("generated") or "")
+        if made > generated and made > newest:
+            newer, newest = other, made
+    return newer
+
+
+def _read(path: str) -> str:
+    """The file's text, or '' when it cannot be read."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    except OSError:
+        return ""
+
+
+def _write_json(path: str, payload) -> None:
+    """Write a JSON checkpoint; a failed write is fatal, not silent."""
+    try:
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, indent=1, sort_keys=True)
+    except OSError as exc:
+        raise RuntimeError(f"cannot write {os.path.basename(path)}: {exc}") from exc
+
+
+def _note_for(notes: str, cid: str) -> str:
+    """The note whose frontmatter carries this concept_id ('' when none)."""
+    try:
+        names = sorted(os.listdir(notes))
+    except OSError:
+        return ""
+    for name in names:
+        if not name.endswith(".md"):
+            continue
+        path = os.path.join(notes, name)
+        head = _read(path)
+        if re.search(rf"^concept_id:\s*{re.escape(cid)}\s*$", head, re.M):
+            return path
+    return ""
+
+
 def main(argv=None) -> int:
-    """python -m backfill.figure_align <area> <vault> [--apply]
-    Realigns figure-curation.json and swaps the embeds in the vault notes."""
+    """python -m backfill.figure_align <area> <vault> [--apply] [--force]
+
+    Realigns figure-curation.json and swaps the embeds in the vault notes.
+    A concept is applied whole or not at all: when one of its moves cannot be
+    resolved in the note, its curation keeps the old pairing, so the note and
+    the curation never disagree (a later integration run would otherwise add
+    a second figure instead of replacing the first).
+    """
     import integrate_figures as inf
-    args = [a for a in (argv or sys.argv[1:]) if not a.startswith("--")]
-    apply = "--apply" in (argv or sys.argv[1:])
+    argv = list(argv if argv is not None else sys.argv[1:])
+    args = [a for a in argv if not a.startswith("--")]
+    apply = "--apply" in argv
     area, vault = os.path.expanduser(args[0]), os.path.expanduser(args[1])
+    stale = newer_sibling(area)
+    if apply and stale and "--force" not in argv:
+        print(f"refusing --apply: {os.path.basename(stale)} is a newer "
+              f"{_manifest(area).get('course')} area (generated "
+              f"{_manifest(stale).get('generated')}); align that one, or "
+              f"pass --force")
+        return 2
     path = os.path.join(area, "figure-curation.json")
     cur = json.load(open(path, encoding="utf-8"))
     before = json.loads(json.dumps(cur))
     moved = align_curation(area, cur)
     notes = os.path.join(vault, "01-Notes")
     swaps = 0
+    applied: dict[str, list] = {}
     for cid, changes in moved.items():
-        note = next((os.path.join(notes, f) for f in os.listdir(notes)
-                     if f.endswith(".md") and re.search(
-                         rf"^concept_id:\s*{re.escape(cid)}\s*$",
-                         open(os.path.join(notes, f), encoding="utf-8").read(),
-                         re.M)), None)
-        text = open(note, encoding="utf-8").read() if note else ""
-        decks = inf._note_decks(text) if note else []
+        note = _note_for(notes, cid)
+        if not note:
+            print(f"{cid}: skipped, no note carries this concept_id")
+            continue
+        text = _read(note)
+        decks = inf._note_decks(text)
         pairs = []
         for old, new in changes:
             a = inf._embed_name(vault, old, decks)
-            b = _ensure_render(inf, vault, new, decks) if apply else \
-                inf._embed_name(vault, new, decks) or "(render)"
+            if not a or f"![[{a}]]" not in text:
+                pairs = []
+                print(f"{cid}: skipped, the old embed is not in the note "
+                      f"({old[-8:]})")
+                break
+            b = (_ensure_render(inf, vault, new, decks) if apply
+                 else inf._embed_name(vault, new, decks) or "<render>")
+            if not b:
+                pairs = []
+                print(f"{cid}: skipped, cannot render the new page "
+                      f"({new[-8:]})")
+                break
             print(f"{cid}: {old[-8:]} -> {new[-8:]}  {a} -> {b}")
-            if a and b:
-                pairs.append((a, b))
+            pairs.append((a, b))
+        if len(pairs) != len(changes):
+            continue  # keep this concept's curation with the note
         # swap through placeholders so a chain (A->B, B->C) cannot collide
-        for k, (a, b) in enumerate(pairs):
+        for k, (a, _b) in enumerate(pairs):
             text = text.replace(f"![[{a}]]", f"![[@@{k}@@]]")
-        for k, (a, b) in enumerate(pairs):
+        for k, (_a, b) in enumerate(pairs):
             text = text.replace(f"![[@@{k}@@]]", f"![[{b}]]")
-        if apply and note and pairs:
+        if apply:
             open(note, "w", encoding="utf-8").write(text)
-            swaps += len(pairs)
+        swaps += len(pairs)
+        applied[cid] = changes
+    for cid in moved:
+        if cid not in applied:
+            cur[cid] = before[cid]
     if apply:
-        json.dump(cur, open(path, "w", encoding="utf-8"), indent=1,
-                  sort_keys=True)
-    print(f"{'applied' if apply else 'dry-run'}: {len(moved)} concepts, "
-          f"{swaps} embeds swapped")
+        _write_json(path, cur)
+        caps = {cid: {f.get("page_id"): str(f.get("caption") or "")
+                      for f in ((before.get(cid) or {}).get("figures") or [])}
+                for cid in applied}
+        receipt = {cid: [{"from": o, "to": n, "caption": caps[cid].get(o, "")}
+                         for o, n in changes]
+                   for cid, changes in applied.items()}
+        _write_json(os.path.join(area, "figure-align.json"), receipt)
+    print(f"{'applied' if apply else 'dry-run'}: {len(applied)} concepts, "
+          f"{swaps} embeds, {len(moved) - len(applied)} skipped")
     return 0
 
 
