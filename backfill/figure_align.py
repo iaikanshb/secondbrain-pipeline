@@ -226,13 +226,26 @@ def _read(path: str) -> str:
         return ""
 
 
-def _write_json(path: str, payload) -> None:
-    """Write a JSON checkpoint; a failed write is fatal, not silent."""
+def _load(path: str) -> dict:
+    """Parse a JSON checkpoint; a missing or broken file is fatal."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"cannot read {os.path.basename(path)}: {exc}") from exc
+
+
+def _write_text(path: str, text: str) -> None:
+    """Write a file; a failed write is fatal, not silent."""
     try:
         with open(path, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, indent=1, sort_keys=True)
+            handle.write(text)
     except OSError as exc:
         raise RuntimeError(f"cannot write {os.path.basename(path)}: {exc}") from exc
+
+
+def _write_json(path: str, payload) -> None:
+    _write_text(path, json.dumps(payload, indent=1, sort_keys=True))
 
 
 def _note_for(notes: str, cid: str) -> str:
@@ -273,7 +286,7 @@ def main(argv=None) -> int:
               f"pass --force")
         return 2
     path = os.path.join(area, "figure-curation.json")
-    cur = json.load(open(path, encoding="utf-8"))
+    cur = _load(path)
     before = json.loads(json.dumps(cur))
     moved = align_curation(area, cur)
     notes = os.path.join(vault, "01-Notes")
@@ -311,7 +324,7 @@ def main(argv=None) -> int:
         for k, (_a, b) in enumerate(pairs):
             text = text.replace(f"![[@@{k}@@]]", f"![[{b}]]")
         if apply:
-            open(note, "w", encoding="utf-8").write(text)
+            _write_text(note, text)
         swaps += len(pairs)
         applied[cid] = changes
     for cid in moved:
