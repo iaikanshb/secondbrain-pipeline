@@ -128,6 +128,7 @@ def _strip_figure_lines(text: str) -> str:
 _FIG_HEAD = re.compile(r"^> \[!figure\][-+]?(?:[ \t].*)?$")
 _EMBED = re.compile(r"^> !\[\[([^\]|]+?)\]\]\s*$")
 _ATTACH = re.compile(r"^> !([^\[\]\s]+\.(?:png|jpe?g|gif|svg|webp))\s*$")
+_INLINE = re.compile(r"^> !\[\[([^\]|]+?)\]\]\s+(\S.*)$")
 
 
 def tidy_figures(text: str, resolve=None) -> str:
@@ -139,13 +140,13 @@ def tidy_figures(text: str, resolve=None) -> str:
     `resolve` maps a basename that is not an attachment to the real file.
     """
     lines = text.split("\n")
-    blocks = []  # (start, end, image, normalised lines)
+    blocks = []  # (start, end, image, trailing prose, normalised lines)
     index = 0
     while index < len(lines):
         if not _FIG_HEAD.match(lines[index]):
             index += 1
             continue
-        start, end, image = index, index + 1, None
+        start, end, image, trailing = index, index + 1, None, None
         block = [lines[index]]
         while end < len(lines):
             line = lines[end]
@@ -165,12 +166,25 @@ def tidy_figures(text: str, resolve=None) -> str:
                     image = name
                     block.append(f"> ![[{image}]]")
             else:
+                inline = _INLINE.match(line)
+                if inline and image is None:
+                    # a block inserted mid-sentence left the rest of the
+                    # paragraph on the embed's line: the image belongs to
+                    # the callout, the sentence back in the body
+                    name = os.path.basename(inline.group(1))
+                    if resolve is not None:
+                        name = resolve(name) or name
+                    image = name
+                    block.append(f"> ![[{image}]]")
+                    trailing = inline.group(2).strip()
+                    end += 1
+                    break
                 block.append(line)
             end += 1
-        blocks.append((start, end, image, block))
+        blocks.append((start, end, image, trailing, block))
         index = end
     out, cursor, seen = [], 0, set()
-    for start, end, image, block in blocks:
+    for start, end, image, trailing, block in blocks:
         # always keep the text BEFORE the block; a drop removes only the
         # block's own lines (advancing the cursor here would delete the
         # note's head -- it ate three notes during the CN repair)
@@ -178,6 +192,9 @@ def tidy_figures(text: str, resolve=None) -> str:
         if image is not None and image not in seen:
             seen.add(image)
             out.extend(block)
+        if trailing:
+            # the prose survives even when the block was a duplicate
+            out.extend(["", trailing, ""])
         cursor = end
     out.extend(lines[cursor:])
     cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(out))
@@ -256,6 +273,12 @@ def integrate_note(area: str, vault: str, note_path: str,
             continue  # anchor not verbatim -- drop rather than guess
         used.add(anchor)
         insert_at = pos + len(anchor)
+        # never split a paragraph: the block starts on its own line, so the
+        # insertion moves to the end of the anchor's line (a mid-sentence
+        # insert left "`> ![[x]]` rest of the sentence" on one line)
+        line_end = base_text.find("\n", insert_at)
+        if line_end != -1:
+            insert_at = line_end
         cap = f"> [!figure]- {cand['caption']}" if cand["caption"] else "> [!figure]"
         block = (f"\n\n{cap}\n> ![[{cand['name']}]]")
         blocks.append((insert_at, block))

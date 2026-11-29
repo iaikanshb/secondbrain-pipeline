@@ -214,9 +214,9 @@ def dispatch(area: str, limit: int = 10 ** 6,
     concept_sessions: dict[str, str] = {}
     course_name = str(manifest.get("course") or "")
 
-    def _concept_key(item):
+    def _concept_key(item) -> tuple[str, str]:
         sel = by_page.get(item[0], [])
-        return (sel[0].get("title") if sel else "", item[0])
+        return (str((sel[0].get("title") if sel else "") or ""), str(item[0]))
 
     todo.sort(key=_concept_key)
     for item in todo:
@@ -297,6 +297,15 @@ Return JSON only: {"figures": [{"page_id": "<id>", "caption": "<<=90 chars: what
 Include 0 figures if none are load-bearing. Maximum 6."""
 
 
+def _save_curation(path: str, curated: dict[str, Any]) -> None:
+    """Checkpoint the curation file; a failed write is fatal, not silent."""
+    try:
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(curated, handle, indent=1, sort_keys=True)
+    except OSError as exc:
+        raise RuntimeError(f"cannot write {os.path.basename(path)}: {exc}") from exc
+
+
 def curate_figures(area: str, limit: int = 10 ** 6,
                    caller: Callable[[str], str] | None = None) -> dict:
     """One lightweight call per concept; writes <area>/figure-curation.json."""
@@ -311,8 +320,6 @@ def curate_figures(area: str, limit: int = 10 ** 6,
     if os.path.exists(out_path):
         curated = _read_json(out_path)
     candidates_all = {}
-    concept_pages = {c["concept_id"]: c["assigned_slide_ids"]
-                     for c in syllabus["concepts"]}
     for cid, concept in [(c["concept_id"], c) for c in syllabus["concepts"]]:
         if cid in curated:
             continue
@@ -368,14 +375,9 @@ def curate_figures(area: str, limit: int = 10 ** 6,
         valid = {c["page_id"] for c in payload["candidates"]}
         kept = [f for f in figures
                 if isinstance(f, dict) and f.get("page_id") in valid]
-        import figure_align
-        pages = {p: figure_align._page_info(records[p])
-                 for p in concept_pages[cid] if p in records}
-        curated[cid] = {"figures": figure_align.align(kept, pages)}
-        with open(out_path, "w", encoding="utf-8") as handle:
-            json.dump(curated, handle, indent=1, sort_keys=True)
-    with open(out_path, "w", encoding="utf-8") as handle:
-        json.dump(curated, handle, indent=1, sort_keys=True)
+        curated[cid] = {"figures": kept}
+        _save_curation(out_path, curated)
+    _save_curation(out_path, curated)
     return {"concepts": len(candidates_all), "curated": len(curated)}
 
 

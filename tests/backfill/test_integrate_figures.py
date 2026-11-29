@@ -74,6 +74,22 @@ class TidyFigures(unittest.TestCase):
         once = integrate_figures.tidy_figures(NOTE)
         self.assertEqual(once, integrate_figures.tidy_figures(once))
 
+    def test_prose_glued_to_an_embed_returns_to_the_body(self):
+        """A block inserted mid-sentence left the rest of the paragraph on
+        the embed's line (26 lines in the CN notes)."""
+        text = ("---\ntitle: Demo\n---\n\n"
+                "> [!figure]- Priority scheduling\n"
+                "> ![[D-p001.png]] The scheduler always serves the highest "
+                "priority queue.\n"
+                "- Next bullet.\n")
+        out = integrate_figures.tidy_figures(text)
+        self.assertIn("> ![[D-p001.png]]\n", out)
+        self.assertNotIn("![[D-p001.png]] The scheduler", out)
+        self.assertIn("The scheduler always serves the highest priority "
+                      "queue.", out)
+        self.assertIn("- Next bullet.", out)
+        self.assertEqual(out, integrate_figures.tidy_figures(out))
+
 
 if __name__ == "__main__":
     unittest.main()
