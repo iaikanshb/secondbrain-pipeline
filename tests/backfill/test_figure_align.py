@@ -38,9 +38,47 @@ class AlignTest(unittest.TestCase):
         self.assertEqual(fa.align(figs, PAGES), figs)
 
 
+class CurationTest(unittest.TestCase):
+    """A caption must not be moved onto a slide that only talks about it."""
+
+    CAPTION = ("DGP flow chain showing how real-world physical processes "
+               "generate observed data")
+
+    def setUp(self):
+        self.area = tempfile.mkdtemp()
+        _dump(os.path.join(self.area, "syllabus-manifest.json"), {
+            "concepts": [{"concept_id": "zz", "canonical_title": "Z",
+                          "assigned_slide_ids": [f"{SHA}:p000001",
+                                                 f"{SHA}:p000002"]}]})
+        self.cur = {"zz": {"figures": [dict(fig(1, self.CAPTION),
+                                             importance="essential")]}}
+
+    def _records(self, second_page_has_a_figure):
+        return [{"page_id": f"{SHA}:p000001",
+                 "title": "Engineering Analogy: DGP Perspective vs Model-Based",
+                 "figure_observations": [{"axes": "the chain"}]},
+                {"page_id": f"{SHA}:p000002",
+                 "title": "Distinction Between Data Generation and DGP",
+                 "figure_observations": [{"regions": "a box"}]
+                 if second_page_has_a_figure else []}]
+
+    def test_text_slide_is_not_a_move_target(self):
+        self.assertEqual(fa.align_curation(self.area, self.cur,
+                                           records=self._records(False)), {})
+        self.assertEqual(self.cur["zz"]["figures"][0]["page_id"],
+                         f"{SHA}:p000001")
+
+    def test_a_figure_slide_is_a_move_target(self):
+        moved = fa.align_curation(self.area, self.cur, records=self._records(True))
+        self.assertEqual(moved, {"zz": [(f"{SHA}:p000001", f"{SHA}:p000002")]})
+        self.assertEqual(self.cur["zz"]["figures"][0]["page_id"],
+                         f"{SHA}:p000002")
+
+
 @mock.patch("backfill.integrate_figures._embed_name")
 class MainTest(unittest.TestCase):
     """--apply must never leave the curation ahead of the note."""
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.area = os.path.join(self.tmp, "v2-concepts-ZZ")

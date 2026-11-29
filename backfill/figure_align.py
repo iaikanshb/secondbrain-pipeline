@@ -53,8 +53,19 @@ def _near(a: str, b: str) -> bool:
                 and abs(int(ma[2]) - int(mb[2])) <= WINDOW)
 
 
-def align(figures: list[dict], pages: dict[str, dict]) -> list[dict]:
-    """`pages`: page_id -> {"title"} for the concept's pages.
+def _df(pages: dict[str, dict]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for info in pages.values():
+        for t in _tokens(info["title"]):
+            out[t] = out.get(t, 0) + 1
+    return out
+
+
+def align(figures: list[dict], pages: dict[str, dict],
+          df: dict[str, int] | None = None) -> list[dict]:
+    """`pages`: page_id -> {"title"} for the pages a figure may move onto;
+    `df`: token counts over every titled page of the concept (the weights
+    must not change just because a page is not a move target).
 
     Finds the one-page-per-figure assignment with the best total caption/
     title score (a run of one-slide-shifted captions is undone as a unit)
@@ -65,10 +76,7 @@ def align(figures: list[dict], pages: dict[str, dict]) -> list[dict]:
     if len(out) > 6 or not all(f.get("page_id") in pages for f in out):
         return out
     ids = list(pages)
-    df: dict = {}
-    for p in ids:
-        for t in _tokens(pages[p]["title"]):
-            df[t] = df.get(t, 0) + 1
+    df = _df(pages) if df is None else df
     sc = [[score(str(f.get("caption") or ""), pages[p]["title"], df)
            for p in ids]
           for f in out]
@@ -119,22 +127,34 @@ def _page_info(rec: dict) -> dict:
     return {"title": str(rec.get("title") or "")}
 
 
+def _has_figure(rec: dict) -> bool:
+    """True when the page's observations describe a figure.
+
+    A caption must not land on a text slide that merely repeats its words:
+    the EML DGP caption matched "Distinction Between Data Generation and
+    DGP" by title, while the chain itself is drawn on the page before it.
+    """
+    return any(isinstance(f, dict) and (f.get("axes") or f.get("curves_or_objects")
+                                        or f.get("regions"))
+               for f in (rec.get("figure_observations") or []))
+
+
 def align_curation(area: str, cur: dict, records=None) -> dict:
     """Align every concept in a figure-curation dict in place; returns
     {concept: [(old_page, new_page)]} for what moved."""
     import direct_assess
     area = os.path.expanduser(area)
-    syl = json.load(open(os.path.join(area, "syllabus-manifest.json"),
-                         encoding="utf-8"))
+    syl = _load(os.path.join(area, "syllabus-manifest.json"))
     recs = {r["page_id"]: r for r in (records or
             direct_assess.project_page_records(area))}
     moved = {}
     for c in syl["concepts"]:
         cid = c["concept_id"]
         figs = (cur.get(cid) or {}).get("figures") or []
-        pages = {p: _page_info(recs[p]) for p in c["assigned_slide_ids"]
-                 if p in recs and recs[p].get("title")}
-        new = align(figs, pages)
+        titled = {p: _page_info(recs[p]) for p in c["assigned_slide_ids"]
+                  if p in recs and recs[p].get("title")}
+        pages = {p: info for p, info in titled.items() if _has_figure(recs[p])}
+        new = align(figs, pages, _df(titled))
         ch = [(a["page_id"], b["page_id"]) for a, b in zip(figs, new)
               if a["page_id"] != b["page_id"]]
         if ch:
